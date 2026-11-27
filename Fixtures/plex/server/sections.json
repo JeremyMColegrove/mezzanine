@@ -1,0 +1,113 @@
+{
+  "MediaContainer" : {
+    "allowSync" : false,
+    "Directory" : [
+      {
+        "agent" : "tv.plex.agents.movie",
+        "allowSync" : true,
+        "content" : true,
+        "contentChangedAt" : 641747,
+        "createdAt" : 1771505843,
+        "directory" : true,
+        "filters" : true,
+        "hidden" : 0,
+        "key" : "2",
+        "language" : "en-US",
+        "Location" : [
+          {
+            "id" : 1,
+            "path" : "REDACTED-path-1"
+          }
+        ],
+        "metadataAgentProviderGroupId" : 1,
+        "refreshing" : false,
+        "scannedAt" : 1788274294,
+        "scanner" : "Plex Movie",
+        "title" : "REDACTED-title-1",
+        "type" : "movie",
+        "updatedAt" : 1795500058,
+        "uuid" : "REDACTED-uuid-1"
+      },
+      {
+        "agent" : "tv.plex.agents.series",
+        "allowSync" : true,
+        "content" : true,
+        "contentChangedAt" : 641785,
+        "createdAt" : 1771638494,
+        "directory" : true,
+        "filters" : true,
+        "hidden" : 0,
+        "key" : "3",
+        "language" : "en-US",
+        "Location" : [
+          {
+            "id" : 2,
+            "path" : "REDACTED-path-2"
+          }
+        ],
+        "metadataAgentProviderGroupId" : 2,
+        "refreshing" : false,
+        "scannedAt" : 1791140887,
+        "scanner" : "Plex TV Series",
+        "title" : "REDACTED-title-2",
+        "type" : "show",
+        "updatedAt" : 1795747800,
+        "uuid" : "REDACTED-uuid-2"
+      },
+      {
+        "agent" : "tv.plex.agents.music",
+        "allowSync" : true,
+        "content" : true,
+        "contentChangedAt" : 627575,
+        "createdAt" : 1771446929,
+        "directory" : true,
+        "filters" : true,
+        "hidden" : 0,
+        "key" : "1",
+        "language" : "en-US",
+        "Location" : [
+          {
+            "id" : 3,
+            "path" : "REDACTED-path-3"
+          }
+        ],
+        "metadataAgentProviderGroupId" : 8,
+        "refreshing" : false,
+        "scannedAt" : 1795024031,
+        "scanner" : "Plex Music",
+        "title" : "REDACTED-title-3",
+        "type" : "artist",
+        "updatedAt" : 1795024086,
+        "uuid" : "REDACTED-uuid-3"
+      },
+      {
+        "agent" : "tv.plex.agents.none",
+        "allowSync" : true,
+        "content" : true,
+        "contentChangedAt" : 348047,
+        "createdAt" : 1788300405,
+        "directory" : true,
+        "filters" : true,
+        "hidden" : 0,
+        "key" : "6",
+        "language" : "en-US",
+        "Location" : [
+          {
+            "id" : 4,
+            "path" : "REDACTED-path-4"
+          }
+        ],
+        "metadataAgentProviderGroupId" : 4,
+        "refreshing" : false,
+        "scannedAt" : 1788387943,
+        "scanner" : "Plex Video Files",
+        "title" : "REDACTED-title-4",
+        "type" : "movie",
+        "updatedAt" : 1791435722,
+        "uuid" : "REDACTED-uuid-4"
+      }
+    ],
+    "size" : 4,
+    "title1" : "Plex Library"
+  }
+}

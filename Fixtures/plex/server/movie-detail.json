@@ -1,0 +1,1243 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "identifier" : "com.plexapp.plugins.library",
+    "librarySectionID" : 2,
+    "librarySectionTitle" : "Movies",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1790382186,
+        "art" : "/library/metadata/3688/art/1790406149",
+        "audienceRating" : 8.6999999999999993,
+        "audienceRatingImage" : "rottentomatoes://image.rating.upright",
+        "Chapter" : [
+          {
+            "endTimeOffset" : 721221,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 1,
+            "startTimeOffset" : 0,
+            "thumb" : "REDACTED-thumb-1"
+          },
+          {
+            "endTimeOffset" : 1401650,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 2,
+            "startTimeOffset" : 721221,
+            "thumb" : "REDACTED-thumb-2"
+          },
+          {
+            "endTimeOffset" : 1914080,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 3,
+            "startTimeOffset" : 1401650,
+            "thumb" : "REDACTED-thumb-3"
+          },
+          {
+            "endTimeOffset" : 2504500,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 4,
+            "startTimeOffset" : 1914080,
+            "thumb" : "REDACTED-thumb-4"
+          },
+          {
+            "endTimeOffset" : 3096680,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 5,
+            "startTimeOffset" : 2504500,
+            "thumb" : "REDACTED-thumb-5"
+          },
+          {
+            "endTimeOffset" : 3612900,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 6,
+            "startTimeOffset" : 3096680,
+            "thumb" : "REDACTED-thumb-6"
+          },
+          {
+            "endTimeOffset" : 4232390,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 7,
+            "startTimeOffset" : 3612900,
+            "thumb" : "REDACTED-thumb-7"
+          },
+          {
+            "endTimeOffset" : 4715090,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 8,
+            "startTimeOffset" : 4232390,
+            "thumb" : "REDACTED-thumb-8"
+          },
+          {
+            "endTimeOffset" : 5354470,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 9,
+            "startTimeOffset" : 4715090,
+            "thumb" : "REDACTED-thumb-9"
+          },
+          {
+            "endTimeOffset" : 6153060,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 10,
+            "startTimeOffset" : 5354470,
+            "thumb" : "REDACTED-thumb-10"
+          },
+          {
+            "endTimeOffset" : 6736900,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 11,
+            "startTimeOffset" : 6153060,
+            "thumb" : "REDACTED-thumb-11"
+          },
+          {
+            "endTimeOffset" : 7100930,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 12,
+            "startTimeOffset" : 6736900,
+            "thumb" : "REDACTED-thumb-12"
+          },
+          {
+            "endTimeOffset" : 7779610,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 13,
+            "startTimeOffset" : 7100930,
+            "thumb" : "REDACTED-thumb-13"
+          },
+          {
+            "endTimeOffset" : 8474380,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 14,
+            "startTimeOffset" : 7779610,
+            "thumb" : "REDACTED-thumb-14"
+          },
+          {
+            "endTimeOffset" : 8851340,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 15,
+            "startTimeOffset" : 8474380,
+            "thumb" : "REDACTED-thumb-15"
+          },
+          {
+            "endTimeOffset" : 9516090,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 16,
+            "startTimeOffset" : 8851340,
+            "thumb" : "REDACTED-thumb-16"
+          },
+          {
+            "endTimeOffset" : 10018700,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 17,
+            "startTimeOffset" : 9516090,
+            "thumb" : "REDACTED-thumb-17"
+          },
+          {
+            "endTimeOffset" : 10571600,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 18,
+            "startTimeOffset" : 10018700,
+            "thumb" : "REDACTED-thumb-18"
+          }
+        ],
+        "chapterSource" : "media",
+        "Collection" : [
+          {
+            "filter" : "REDACTED-name-1=29201",
+            "guid" : "REDACTED-name-1://93c311f2-ca43-4131-bb0d-5aaa67488b86",
+            "id" : 2,
+            "tag" : "Trash"
+          }
+        ],
+        "CommonSenseMedia" : [
+          {
+            "AgeRating" : [
+              {
+                "age" : 14,
+                "rating" : 4,
+                "type" : "official"
+              }
+            ],
+            "id" : 3,
+            "oneLiner" : "Confident and mature yet dark, violent Batman reboot."
+          }
+        ],
+        "contentRating" : "PG-13",
+        "contentRatingAge" : 14,
+        "Country" : [
+          {
+            "filter" : "country=6",
+            "id" : 4,
+            "tag" : "United States of America"
+          }
+        ],
+        "Director" : [
+          {
+            "filter" : "director=27227",
+            "id" : 5,
+            "tag" : "Matt Reeves",
+            "tagKey" : "5d77682de6d55c002040bab6",
+            "thumb" : "https://metadata-static.plex.tv/8/people/8883027396f614e593ca38ecba8ce3b9.jpg"
+          }
+        ],
+        "duration" : 10571582,
+        "Field" : [
+          {
+            "locked" : true,
+            "name" : "REDACTED-name-1"
+          }
+        ],
+        "Genre" : [
+          {
+            "filter" : "genre=4887",
+            "id" : 6,
+            "tag" : "Action"
+          },
+          {
+            "filter" : "genre=633",
+            "id" : 7,
+            "tag" : "Mystery"
+          },
+          {
+            "filter" : "genre=4959",
+            "id" : 8,
+            "tag" : "Crime"
+          },
+          {
+            "filter" : "genre=631",
+            "id" : 9,
+            "tag" : "Thriller"
+          }
+        ],
+        "guid" : "plex://movie/5d776c6fad5437001f7be040",
+        "Guid" : [
+          {
+            "id" : "imdb://tt1877830"
+          },
+          {
+            "id" : "tmdb://414906"
+          },
+          {
+            "id" : "tvdb://15778"
+          }
+        ],
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-19"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "background",
+            "url" : "/library/metadata/3688/art/1790406149"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3688/clearLogo/1790406149"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3688/squareArt/1790406149"
+          }
+        ],
+        "key" : "/library/metadata/3688",
+        "lastViewedAt" : 1792074310,
+        "librarySectionID" : 2,
+        "librarySectionKey" : "/library/sections/2",
+        "librarySectionTitle" : "Movies",
+        "loudnessAnalysisVersion" : "0.02",
+        "Marker" : [
+          {
+            "Attributes" : {
+              "id" : 10,
+              "version" : 4
+            },
+            "endTimeOffset" : 10571582,
+            "final" : true,
+            "id" : 10,
+            "startTimeOffset" : 10022424,
+            "type" : "credits"
+          }
+        ],
+        "Media" : [
+          {
+            "aspectRatio" : 2.3500000000000001,
+            "audioChannels" : 8,
+            "audioCodec" : "aac",
+            "audioProfile" : "lc",
+            "bitrate" : 5750,
+            "container" : "mkv",
+            "duration" : 10571582,
+            "hasVoiceActivity" : false,
+            "height" : 804,
+            "id" : 22,
+            "Part" : [
+              {
+                "audioProfile" : "lc",
+                "container" : "mkv",
+                "duration" : 10571582,
+                "file" : "REDACTED-file-1",
+                "id" : 22,
+                "key" : "/library/parts/5669/1790382169/file.mkv",
+                "size" : 7576047910,
+                "Stream" : [
+                  {
+                    "bitDepth" : 10,
+                    "bitrate" : 5129,
+                    "chromaLocation" : "left",
+                    "chromaSubsampling" : "2001:db8::1",
+                    "codec" : "hevc",
+                    "codedHeight" : 808,
+                    "codedWidth" : 1920,
+                    "colorPrimaries" : "bt709",
+                    "colorRange" : "tv",
+                    "colorSpace" : "bt709",
+                    "colorTrc" : "bt709",
+                    "default" : true,
+                    "displayTitle" : "1080p",
+                    "extendedDisplayTitle" : "1080p (HEVC Main 10)",
+                    "frameRate" : 23.975999999999999,
+                    "height" : 804,
+                    "id" : 11,
+                    "index" : 0,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "level" : 120,
+                    "profile" : "main 10",
+                    "refFrames" : 1,
+                    "streamType" : 1,
+                    "width" : 1920
+                  },
+                  {
+                    "audioChannelLayout" : "7.1",
+                    "bitrate" : 564,
+                    "canNormalizeLoudness" : true,
+                    "channels" : 8,
+                    "codec" : "aac",
+                    "default" : true,
+                    "displayTitle" : "English (AAC 7.1)",
+                    "extendedDisplayTitle" : "English (AAC 7.1)",
+                    "gainOffset" : "2.06",
+                    "id" : 12,
+                    "index" : 1,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "loudness" : "-19.42",
+                    "loudnessAnalysisVersion" : "0.02",
+                    "lra" : "24.50",
+                    "peak" : "0.36",
+                    "profile" : "lc",
+                    "samplingRate" : 48000,
+                    "selected" : true,
+                    "streamType" : 2,
+                    "threshold" : "-32.55"
+                  },
+                  {
+                    "bitrate" : 9,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "English",
+                    "extendedDisplayTitle" : "English (VOBSUB)",
+                    "id" : 13,
+                    "index" : 2,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 7,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "Bulgarian",
+                    "extendedDisplayTitle" : "Bulgarian (VOBSUB)",
+                    "id" : 14,
+                    "index" : 3,
+                    "language" : "Bulgarian",
+                    "languageCode" : "bul",
+                    "languageTag" : "bg",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 6,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "Chinese",
+                    "extendedDisplayTitle" : "Chinese (VOBSUB)",
+                    "id" : 15,
+                    "index" : 4,
+                    "language" : "Chinese",
+                    "languageCode" : "zho",
+                    "languageTag" : "zh",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 6,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "Hungarian",
+                    "extendedDisplayTitle" : "Hungarian (VOBSUB)",
+                    "id" : 16,
+                    "index" : 5,
+                    "language" : "Hungarian",
+                    "languageCode" : "hun",
+                    "languageTag" : "hu",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 9,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "Italian",
+                    "extendedDisplayTitle" : "Italian (VOBSUB)",
+                    "id" : 17,
+                    "index" : 6,
+                    "language" : "Italian",
+                    "languageCode" : "ita",
+                    "languageTag" : "it",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 4,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "Korean",
+                    "extendedDisplayTitle" : "Korean (VOBSUB)",
+                    "id" : 18,
+                    "index" : 7,
+                    "language" : "Korean",
+                    "languageCode" : "kor",
+                    "languageTag" : "ko",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 7,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "Romanian",
+                    "extendedDisplayTitle" : "Romanian (VOBSUB)",
+                    "id" : 19,
+                    "index" : 8,
+                    "language" : "Romanian",
+                    "languageCode" : "ron",
+                    "languageTag" : "ro",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 7,
+                    "canAutoSync" : false,
+                    "codec" : "vobsub",
+                    "displayTitle" : "Spanish",
+                    "extendedDisplayTitle" : "Spanish (VOBSUB)",
+                    "id" : 20,
+                    "index" : 9,
+                    "language" : "Spanish",
+                    "languageCode" : "spa",
+                    "languageTag" : "es",
+                    "streamType" : 3
+                  },
+                  {
+                    "canAutoSync" : false,
+                    "codec" : "srt",
+                    "displayTitle" : "English",
+                    "extendedDisplayTitle" : "English (SRT External)",
+                    "format" : "srt",
+                    "id" : 21,
+                    "key" : "/library/streams/24332",
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "selected" : true,
+                    "streamType" : 3
+                  }
+                ],
+                "videoProfile" : "main 10"
+              }
+            ],
+            "videoCodec" : "hevc",
+            "videoFrameRate" : "24p",
+            "videoProfile" : "main 10",
+            "videoResolution" : "1080",
+            "width" : 1920
+          }
+        ],
+        "originallyAvailableAt" : "2022-03-01",
+        "primaryExtraKey" : "/library/metadata/3689",
+        "Producer" : [
+          {
+            "filter" : "producer=27313",
+            "id" : 23,
+            "tag" : "Matt Reeves",
+            "tagKey" : "5d77682de6d55c002040bab6",
+            "thumb" : "https://metadata-static.plex.tv/8/people/8883027396f614e593ca38ecba8ce3b9.jpg"
+          },
+          {
+            "filter" : "producer=27314",
+            "id" : 24,
+            "tag" : "Dylan Clark",
+            "tagKey" : "5d77682a880197001ec913eb",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7217a336231094bb8377b081f213d5b9.jpg"
+          }
+        ],
+        "rating" : 8.5,
+        "Rating" : [
+          {
+            "image" : "imdb://image.rating",
+            "type" : "audience",
+            "value" : 7.7999999999999998
+          },
+          {
+            "image" : "rottentomatoes://image.rating.ripe",
+            "type" : "critic",
+            "value" : 8.5
+          },
+          {
+            "image" : "rottentomatoes://image.rating.upright",
+            "type" : "audience",
+            "value" : 8.6999999999999993
+          },
+          {
+            "image" : "themoviedb://image.rating",
+            "type" : "audience",
+            "value" : 7.7000000000000002
+          }
+        ],
+        "ratingImage" : "rottentomatoes://image.rating.ripe",
+        "ratingKey" : "3688",
+        "Role" : [
+          {
+            "filter" : "actor=27230",
+            "id" : 25,
+            "role" : "Bruce Wayne / REDACTED-title-1",
+            "tag" : "Robert Pattinson",
+            "tagKey" : "5d77682785719b001f3a0f6e",
+            "thumb" : "https://metadata-static.plex.tv/b/people/bc3a6487ab2e75b1fd9646718ea8a1cf.jpg"
+          },
+          {
+            "filter" : "actor=27231",
+            "id" : 26,
+            "role" : "Selina Kyle",
+            "tag" : "Zoë Kravitz",
+            "tagKey" : "5d77682ee6d55c002040bc49",
+            "thumb" : "https://metadata-static.plex.tv/c/people/cd7e73cc7ebfe2518b67308987f4d9e4.jpg"
+          },
+          {
+            "filter" : "actor=27232",
+            "id" : 27,
+            "role" : "Lt. James Gordon",
+            "tag" : "Jeffrey Wright",
+            "tagKey" : "5d7768253c3c2a001fbca992",
+            "thumb" : "https://metadata-static.plex.tv/b/people/b88fd5d8dac97f3a84030970de4dd11b.jpg"
+          },
+          {
+            "filter" : "actor=1436",
+            "id" : 28,
+            "role" : "Oz / The Penguin",
+            "tag" : "Colin Farrell",
+            "tagKey" : "5d77682485719b001f3a04d5",
+            "thumb" : "https://metadata-static.plex.tv/8/people/898e1e90cf01a1d2149404441053fcb7.jpg"
+          },
+          {
+            "filter" : "actor=27233",
+            "id" : 29,
+            "role" : "The Riddler",
+            "tag" : "Paul Dano",
+            "tagKey" : "5d776828961905001eb916ed",
+            "thumb" : "https://metadata-static.plex.tv/5/people/5334c3c78cbe949a4db839940c76a3c5.jpg"
+          },
+          {
+            "filter" : "actor=27234",
+            "id" : 30,
+            "role" : "Carmine Falcone",
+            "tag" : "John Turturro",
+            "tagKey" : "5d776825961905001eb909ba",
+            "thumb" : "https://metadata-static.plex.tv/2/people/29837d436d9f88f288203b1333b77415.jpg"
+          },
+          {
+            "filter" : "actor=27235",
+            "id" : 31,
+            "role" : "Alfred",
+            "tag" : "Andy Serkis",
+            "tagKey" : "5d7768268a7581001f12be24",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7bc2d95acf3625b9100a52f554aabd02.jpg"
+          },
+          {
+            "filter" : "actor=27236",
+            "id" : 32,
+            "role" : "District Attorney Gil Colson",
+            "tag" : "Peter Sarsgaard",
+            "tagKey" : "5d7768267e9a3c0020c6a9fc",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9ed9b1ba6bf3b499f75d2075a2776d5c.jpg"
+          },
+          {
+            "filter" : "actor=12298",
+            "id" : 33,
+            "role" : "Unseen Arkham Prisoner",
+            "tag" : "Barry Keoghan",
+            "tagKey" : "5d7768b63ab0e7001f5088c8",
+            "thumb" : "https://metadata-static.plex.tv/2/cc68393fae/people/2365ffd686970217c983d53eff71d358.jpg"
+          },
+          {
+            "filter" : "actor=27237",
+            "id" : 34,
+            "role" : "Bella Reál",
+            "tag" : "Jayme Lawson",
+            "tagKey" : "5dd86e392247ae001d75c1f2",
+            "thumb" : "https://metadata-static.plex.tv/4/people/4bd14a28376e1cdcb49dae77b14325dd.jpg"
+          },
+          {
+            "filter" : "actor=27238",
+            "id" : 35,
+            "role" : "Officer Martinez",
+            "tag" : "Gil Perez-Abraham",
+            "tagKey" : "5d7770a59ab5440021536af1",
+            "thumb" : "https://metadata-static.plex.tv/1/people/144a0b98f65f087d36e7e1314a1a598e.jpg"
+          },
+          {
+            "filter" : "actor=27239",
+            "id" : 36,
+            "role" : "Kenzie",
+            "tag" : "Peter McDonald",
+            "tagKey" : "5d77683a2ec6b5001f6bcdc4",
+            "thumb" : "https://metadata-static.plex.tv/b/people/b063060735fc8f6caaa8d783a5b61f67.jpg"
+          },
+          {
+            "filter" : "actor=27240",
+            "id" : 37,
+            "role" : "Chief Mackenzie Bock",
+            "tag" : "Con O'Neill",
+            "tagKey" : "5d776853e870fd001f19e0f5",
+            "thumb" : "https://metadata-static.plex.tv/3/people/3592d3277a146b9b8ddc4b6d98b0a90c.jpg"
+          },
+          {
+            "filter" : "actor=27241",
+            "id" : 38,
+            "role" : "Commissioner Pete Savage",
+            "tag" : "Alex Ferns",
+            "tagKey" : "5d7768355af944001f1f9d17",
+            "thumb" : "https://metadata-static.plex.tv/6/people/6a1569cae202b3bf63d1bb4d6f2454b1.jpg"
+          },
+          {
+            "filter" : "actor=27242",
+            "id" : 39,
+            "role" : "Mayor Don Mitchell, Jr.",
+            "tag" : "Rupert Penry-Jones",
+            "tagKey" : "5d77682f6f4521001ea9aeae",
+            "thumb" : "https://metadata-static.plex.tv/4/cc68393fae/people/4961998073c53778d2e0107aa4dde072.jpg"
+          },
+          {
+            "filter" : "actor=27243",
+            "id" : 40,
+            "role" : "Mrs. Mitchell",
+            "tag" : "Kosha Engler",
+            "tagKey" : "5d776d94594b2b001e70c9a0",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1eddd494c0c8bc9c578e7eb36785def8.jpg"
+          },
+          {
+            "filter" : "actor=27244",
+            "id" : 41,
+            "role" : "Mitchell's Son",
+            "tag" : "Archie Barnes",
+            "tagKey" : "5d776d8396b655001fe4ad2f",
+            "thumb" : "https://metadata-static.plex.tv/5/people/59b9b8d3803b333a921b89f6a8b70dc2.jpg"
+          },
+          {
+            "filter" : "actor=27245",
+            "id" : 42,
+            "role" : "Carla",
+            "tag" : "Janine Harouni",
+            "tagKey" : "5d776d1c51dd69001fe4017d",
+            "thumb" : "https://metadata-static.plex.tv/6/people/684a4905f01a2469720eb3651952beb5.jpg"
+          },
+          {
+            "filter" : "actor=27246",
+            "id" : 43,
+            "role" : "Annika",
+            "tag" : "Hana Hrzic",
+            "tagKey" : "5f3fc2a003883a0040aa88c6",
+            "thumb" : "https://metadata-static.plex.tv/2/people/2946b2e4e40343a72a621a6edaaacc5d.jpg"
+          },
+          {
+            "filter" : "actor=27247",
+            "id" : 44,
+            "role" : "Young Riddler",
+            "tag" : "Joseph Walker",
+            "tagKey" : "6221c94d40323318d2ff4571"
+          },
+          {
+            "filter" : "actor=27248",
+            "id" : 45,
+            "role" : "Thomas Wayne",
+            "tag" : "Luke Roberts",
+            "tagKey" : "5d77682a961905001eb92013",
+            "thumb" : "https://metadata-static.plex.tv/people/5d77682a961905001eb92013.jpg"
+          },
+          {
+            "filter" : "actor=27249",
+            "id" : 46,
+            "role" : "Young Bruce Wayne",
+            "tag" : "Oscar Novak",
+            "tagKey" : "5f3fca7e537293003d369d6e",
+            "thumb" : "https://metadata-static.plex.tv/c/people/c39b9f319792f6fb008ab56a59f9cbe5.jpg"
+          },
+          {
+            "filter" : "actor=27250",
+            "id" : 47,
+            "role" : "Martha Wayne",
+            "tag" : "Stella Stocker",
+            "tagKey" : "5dcfd18aea896a0020a65153",
+            "thumb" : "https://metadata-static.plex.tv/6/people/689d828fcd3c725147702c894de8d176.jpg"
+          },
+          {
+            "filter" : "actor=27251",
+            "id" : 48,
+            "role" : "Dory",
+            "tag" : "Sandra Dickinson",
+            "tagKey" : "5d7768303c3c2a001fbcd010",
+            "thumb" : "https://metadata-static.plex.tv/8/people/81f4860b5ad50afc1755551f265586a3.jpg"
+          },
+          {
+            "filter" : "actor=27252",
+            "id" : 49,
+            "role" : "Travis",
+            "tag" : "Jack Bennett",
+            "tagKey" : "5faeae130b1ada002dc7ea0a",
+            "thumb" : "https://metadata-static.plex.tv/2/people/2e2027d5fc1d6ac28e01391643d34047.jpg"
+          },
+          {
+            "filter" : "actor=27253",
+            "id" : 50,
+            "role" : "Ritchie",
+            "tag" : "Andre Nightingale",
+            "tagKey" : "5d77688c51dd69001fe0de99"
+          },
+          {
+            "filter" : "actor=27254",
+            "id" : 51,
+            "role" : "Glen",
+            "tag" : "Richard James-Neale",
+            "tagKey" : "5f400df0ce2564003f8c02f9",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1f47ffa2ecbaf9fd525cee063a47379e.jpg"
+          },
+          {
+            "filter" : "actor=27255",
+            "id" : 52,
+            "role" : "Cheri",
+            "tag" : "Lorraine Tai",
+            "tagKey" : "5f403b68fea1a1003fa143ad"
+          },
+          {
+            "filter" : "actor=27256",
+            "id" : 53,
+            "role" : "Lead Detective",
+            "tag" : "Joseph Balderrama",
+            "tagKey" : "5d776826880197001ec906d5",
+            "thumb" : "https://metadata-static.plex.tv/b/people/b7d0cbba18db44869efe60c53788c928.jpg"
+          },
+          {
+            "filter" : "actor=27257",
+            "id" : 54,
+            "role" : "Another Officer",
+            "tag" : "James Eeles",
+            "tagKey" : "5d776c45fb0d55001f582954",
+            "thumb" : "https://metadata-static.plex.tv/0/people/0239e53ef35980fc191d262af427cc35.jpg"
+          },
+          {
+            "filter" : "actor=27258",
+            "id" : 55,
+            "role" : "Forensic Photographer",
+            "tag" : "Angela Yeoh",
+            "tagKey" : "5d777079bbb697001f65181b",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7e011b68eb467491ae86256ca6a094e2.jpg"
+          },
+          {
+            "filter" : "actor=27259",
+            "id" : 56,
+            "role" : "Muscle Cop",
+            "tag" : "Leemore Marrett Jr.",
+            "tagKey" : "5d776d7aad5437001f7d71de",
+            "thumb" : "https://metadata-static.plex.tv/people/5d776d7aad5437001f7d71de.jpg"
+          },
+          {
+            "filter" : "actor=27260",
+            "id" : 57,
+            "role" : "Tactical Medic",
+            "tag" : "Ezra Elliott",
+            "tagKey" : "5f3fd7ffcae2c60042e9472b"
+          },
+          {
+            "filter" : "actor=27261",
+            "id" : 58,
+            "role" : "Hushed G.C.P.D. Detective",
+            "tag" : "Itoya Osagiede",
+            "tagKey" : "5f402b4652f200004151abd5"
+          },
+          {
+            "filter" : "actor=27262",
+            "id" : 59,
+            "role" : "FBI Leader",
+            "tag" : "Stewart Alexander",
+            "tagKey" : "5d77682a3c3c2a001fbcbd73",
+            "thumb" : "https://metadata-static.plex.tv/6/people/659267af1a39d26b592c1449de03e192.jpg"
+          },
+          {
+            "filter" : "actor=27263",
+            "id" : 60,
+            "role" : "SWAT (City Hall)",
+            "tag" : "Adam Rojko Vega",
+            "tagKey" : "5d77709523d5a3001f53a928"
+          },
+          {
+            "filter" : "actor=27264",
+            "id" : 61,
+            "role" : "Officer (City Hall)",
+            "tag" : "Heider Ali",
+            "tagKey" : "5d77697b9ab54400214f26c9",
+            "thumb" : "https://image.tmdb.org/t/p/original/pIiyb3ZNRAPpzTXfTLPaIDFTyob.jpg"
+          },
+          {
+            "filter" : "actor=27265",
+            "id" : 62,
+            "role" : "Traffic Cop (City Hall)",
+            "tag" : "Marcus Onilude",
+            "tagKey" : "5d776b8c7a53e9001e729120",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7d6504e1a6e3e2faeae6e39793cad31d.jpg"
+          },
+          {
+            "filter" : "actor=27266",
+            "id" : 63,
+            "role" : "Detective on Phone",
+            "tag" : "Elena Saurel",
+            "tagKey" : "5d776e9e96b655001fe6ddbc",
+            "thumb" : "https://metadata-static.plex.tv/f/people/fc7fea20b7a88837383ba224f79fddb6.jpg"
+          },
+          {
+            "filter" : "actor=27267",
+            "id" : 64,
+            "role" : "Surly Cop",
+            "tag" : "Ed Kear",
+            "tagKey" : "5d776a0896b655001fde193c",
+            "thumb" : "https://metadata-static.plex.tv/people/5d776a0896b655001fde193c.jpg"
+          },
+          {
+            "filter" : "actor=27268",
+            "id" : 65,
+            "role" : "Digital Forensics Cop",
+            "tag" : "Sid Sagar",
+            "tagKey" : "5d776c32fb0d55001f57feff",
+            "thumb" : "https://metadata-static.plex.tv/people/5d776c32fb0d55001f57feff.jpg"
+          },
+          {
+            "filter" : "actor=27269",
+            "id" : 66,
+            "role" : "Command Crisis Tech",
+            "tag" : "Amanda Blake",
+            "tagKey" : "5ff4a9645c4d30002d7170a8",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9341541b515daeca11fb8d5479f4f9c5.jpg"
+          },
+          {
+            "filter" : "actor=27270",
+            "id" : 67,
+            "role" : "Fire Marshall",
+            "tag" : "Todd Boyce",
+            "tagKey" : "5d7768243c3c2a001fbca937",
+            "thumb" : "https://metadata-static.plex.tv/6/people/6f5cb572025da29c829b33060fe77155.jpg"
+          },
+          {
+            "filter" : "actor=27271",
+            "id" : 68,
+            "role" : "Young Officer",
+            "tag" : "Brandon Bassir",
+            "tagKey" : "5ec412f224bfc80041c342d1",
+            "thumb" : "https://metadata-static.plex.tv/5/people/5d0a127a0b07abe44206d38d63a41d0c.jpg"
+          },
+          {
+            "filter" : "actor=27272",
+            "id" : 69,
+            "role" : "Traffic Cop",
+            "tag" : "Will Austin",
+            "tagKey" : "5d776b2b96b655001fe069cc",
+            "thumb" : "https://metadata-static.plex.tv/d/people/de6ee4c8cd7287f4962d9e1cb58da56b.jpg"
+          },
+          {
+            "filter" : "actor=27273",
+            "id" : 70,
+            "role" : "Cop (Mayor's Memorial)",
+            "tag" : "Chabris Napier-Lawrence",
+            "tagKey" : "5e23e673270445003f7a5c1b",
+            "thumb" : "https://metadata-static.plex.tv/people/5e23e673270445003f7a5c1b.jpg"
+          },
+          {
+            "filter" : "actor=27274",
+            "id" : 71,
+            "role" : "Bitter Nobody",
+            "tag" : "Douglas Russell",
+            "tagKey" : "5d77686c594b2b001e68bab9",
+            "thumb" : "https://metadata-static.plex.tv/2/people/2d3fa9fa49052c76d464807df89883cc.jpg"
+          },
+          {
+            "filter" : "actor=6723",
+            "id" : 72,
+            "role" : "The Twins",
+            "tag" : "Charlie Carver",
+            "tagKey" : "5d77698d96b655001fdd20b3",
+            "thumb" : "https://metadata-static.plex.tv/1/people/157a71e9107be9a3831d47d6f16f1c2b.jpg"
+          },
+          {
+            "filter" : "actor=27275",
+            "id" : 73,
+            "role" : "The Twins",
+            "tag" : "Max Carver",
+            "tagKey" : "5d776a6996b655001fdee430",
+            "thumb" : "https://metadata-static.plex.tv/5/people/5ec97b7f810f43da40346cc4899ec594.jpg"
+          },
+          {
+            "filter" : "actor=27276",
+            "id" : 74,
+            "role" : "Falcone Bodyguard",
+            "tag" : "Phil Aizlewood",
+            "tagKey" : "5eacf2626cf9f100390efa42",
+            "thumb" : "https://metadata-static.plex.tv/d/people/d813f24fce2262af779267dbc7751af7.jpg"
+          },
+          {
+            "filter" : "actor=27277",
+            "id" : 75,
+            "role" : "Vinnie",
+            "tag" : "Mark Killeen",
+            "tagKey" : "5d77683b880197001ec94ad6",
+            "thumb" : "https://metadata-static.plex.tv/6/people/61aff94255208dd0b9dcb7e2d4ea30be.jpg"
+          },
+          {
+            "filter" : "actor=27278",
+            "id" : 76,
+            "role" : "Elevator Guard",
+            "tag" : "Philip Shaun McGuinness",
+            "tagKey" : "5f40509404a8650040a574ba",
+            "thumb" : "https://metadata-static.plex.tv/5/people/5b1c4af380694c18ab81d19b585895d1.jpg"
+          },
+          {
+            "filter" : "actor=27279",
+            "id" : 77,
+            "role" : "Doctor",
+            "tag" : "Lorna Brown",
+            "tagKey" : "5d7768ca0ea56a001e2aa489",
+            "thumb" : "https://metadata-static.plex.tv/d/people/dcdfd9d2d35a1e3cd948b191936a0b51.jpg"
+          },
+          {
+            "filter" : "actor=27280",
+            "id" : 78,
+            "role" : "Train Gang Leader",
+            "tag" : "Elliot Warren",
+            "tagKey" : "5ddba9f4c4a211001d9895f8",
+            "thumb" : "https://metadata-static.plex.tv/a/people/aa129e5c7bad3bdc5744fd6a4c4226e7.jpg"
+          },
+          {
+            "filter" : "actor=27281",
+            "id" : 79,
+            "role" : "Young Train Gang Member",
+            "tag" : "Jay Lycurgo",
+            "tagKey" : "5f241739e96ad600427b13c2",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1ecca451f20b15c096b3fa1085565b0f.jpg"
+          },
+          {
+            "filter" : "actor=27282",
+            "id" : 80,
+            "role" : "Train Gang Member #1",
+            "tag" : "Stefan Race",
+            "tagKey" : "5f3fcfe686422500427bc490",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1c7c2b817dccbd419ed610188c4e929c.jpg"
+          },
+          {
+            "filter" : "actor=27283",
+            "id" : 81,
+            "role" : "Train Gang Member #2",
+            "tag" : "Elijah Baker",
+            "tagKey" : "5f3f8fb34abd460041ee9a1e",
+            "thumb" : "https://metadata-static.plex.tv/f/people/fc6dc7ff6c524b5f96c31fc58fd0da0c.jpg"
+          },
+          {
+            "filter" : "actor=27284",
+            "id" : 82,
+            "role" : "Train Gang Member #3",
+            "tag" : "Craige Middleburg",
+            "tagKey" : "5f404650c63b480040e23a26",
+            "thumb" : "https://metadata-static.plex.tv/f/people/f527145bf3c6a8a6553287722dee20f9.jpg"
+          },
+          {
+            "filter" : "actor=27285",
+            "id" : 83,
+            "role" : "Lone Train Passenger",
+            "tag" : "Akie Kotabe",
+            "tagKey" : "5d776874eb5d26001f1ec1ac",
+            "thumb" : "https://metadata-static.plex.tv/0/people/07c2c346542d205b368b3b85f8aa8146.jpg"
+          },
+          {
+            "filter" : "actor=27286",
+            "id" : 84,
+            "role" : "Vandal",
+            "tag" : "Spike Fearn",
+            "tagKey" : "5d7770de6afb3d0020623cb2",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9a9f05fc66ede81216b21897a844e07c.jpg"
+          },
+          {
+            "filter" : "actor=27287",
+            "id" : 85,
+            "role" : "Cashier",
+            "tag" : "Urielle Klein-Mekongo",
+            "tagKey" : "5f3fdac21ae7100041fefde6"
+          },
+          {
+            "filter" : "actor=27288",
+            "id" : 86,
+            "role" : "Hooded Gunman",
+            "tag" : "Bronson Webb",
+            "tagKey" : "5d7768267e9a3c0020c6aa69",
+            "thumb" : "https://metadata-static.plex.tv/1/people/12288c56144d5d68ab8a653cc67d3f38.jpg"
+          },
+          {
+            "filter" : "actor=27289",
+            "id" : 87,
+            "role" : "Injured Woman",
+            "tag" : "Madeleine Gray",
+            "tagKey" : "5f40666302101b0040fd76e3"
+          },
+          {
+            "filter" : "actor=27290",
+            "id" : 88,
+            "role" : "Paparazzi",
+            "tag" : "Ste Johnston",
+            "tagKey" : "5d776c2fad5437001f7b61e5",
+            "thumb" : "https://metadata-static.plex.tv/people/5d776c2fad5437001f7b61e5.jpg"
+          },
+          {
+            "filter" : "actor=27291",
+            "id" : 89,
+            "role" : "Paparazzo",
+            "tag" : "Arthur Lee",
+            "tagKey" : "5d776d5c9ab544002151de1c",
+            "thumb" : "https://metadata-static.plex.tv/6/people/636fdb1accdad308096a2cff00bc7792.jpg"
+          },
+          {
+            "filter" : "actor=27292",
+            "id" : 90,
+            "role" : "Scared Drophead",
+            "tag" : "Parry Glasspool",
+            "tagKey" : "5d776bb4ad5437001f7a75a9",
+            "thumb" : "https://metadata-static.plex.tv/a/people/a001bbce4d8f9f0e0a7be3dcfe6a7b24.jpg"
+          },
+          {
+            "filter" : "actor=27293",
+            "id" : 91,
+            "role" : "Man in Suit",
+            "tag" : "Jordan Coulson",
+            "tagKey" : "5d776c5dad5437001f7bbeeb",
+            "thumb" : "https://metadata-static.plex.tv/f/people/ff7409bdae5e3a6d4476c7f5bb2cb201.jpg"
+          },
+          {
+            "filter" : "actor=27294",
+            "id" : 92,
+            "role" : "Newscaster",
+            "tag" : "Hadas Gold",
+            "tagKey" : "5f40410cc63b480040e19ef1",
+            "thumb" : "https://metadata-static.plex.tv/a/people/ac184ff6d28878d47daf94af61238d65.jpg"
+          },
+          {
+            "filter" : "actor=27295",
+            "id" : 93,
+            "role" : "Newscaster",
+            "tag" : "Pat Battle",
+            "tagKey" : "5f401a73ce2564003f8d1b5d"
+          },
+          {
+            "filter" : "actor=27296",
+            "id" : 94,
+            "role" : "Newscaster",
+            "tag" : "Bobby Cuza",
+            "tagKey" : "5f40595b537293003d3e6cfd",
+            "thumb" : "https://metadata-static.plex.tv/4/people/4e0488649231d3c8d04cfade10fa165e.jpg"
+          },
+          {
+            "filter" : "actor=27297",
+            "id" : 95,
+            "role" : "Newscaster",
+            "tag" : "Dean Meminger",
+            "tagKey" : "61bc4583989dbb0e04005764",
+            "thumb" : "https://metadata-static.plex.tv/8/people/863b76513b5f1173302edb4c9f223fc4.jpg"
+          },
+          {
+            "filter" : "actor=27298",
+            "id" : 96,
+            "role" : "Newscaster",
+            "tag" : "Roma Torre",
+            "tagKey" : "5d77683154c0f0001f302ffe",
+            "thumb" : "https://metadata-static.plex.tv/2/people/27661fda45664d48fc56957b72471351.jpg"
+          },
+          {
+            "filter" : "actor=27299",
+            "id" : 97,
+            "role" : "Mediator",
+            "tag" : "Mike Capozzola",
+            "tagKey" : "5ec80b9ff8f7ac0042938d52",
+            "thumb" : "https://metadata-static.plex.tv/d/people/d09ca0e3ae1c13b5a014fce0d79c9270.jpg"
+          },
+          {
+            "filter" : "actor=27300",
+            "id" : 98,
+            "role" : "Counterwoman",
+            "tag" : "Amanda Hurwitz",
+            "tagKey" : "5d776849eb5d26001f1e4de6",
+            "thumb" : "https://metadata-static.plex.tv/people/5d776849eb5d26001f1e4de6.jpg"
+          },
+          {
+            "filter" : "actor=27301",
+            "id" : 99,
+            "role" : "Patrol Cop",
+            "tag" : "Joshua Eldridge-Smith",
+            "tagKey" : "60e40f8cceb51b002c0db091"
+          },
+          {
+            "filter" : "actor=27302",
+            "id" : 100,
+            "role" : "Suspicious Man",
+            "tag" : "Daniel Rainford",
+            "tagKey" : "5f3fc04c5a76a80042cd1175"
+          },
+          {
+            "filter" : "actor=27303",
+            "id" : 101,
+            "role" : "ATF Leader",
+            "tag" : "Nathalie Armin",
+            "tagKey" : "5d776841961905001eb96534",
+            "thumb" : "https://metadata-static.plex.tv/0/people/0524c52e1ed49f4e0e818cf9e3b9effd.jpg"
+          },
+          {
+            "filter" : "actor=27304",
+            "id" : 102,
+            "role" : "Command Post #1",
+            "tag" : "Jose Palma",
+            "tagKey" : "5d777049f617c9002019ce3c",
+            "thumb" : "https://metadata-static.plex.tv/9/people/93705eab3dfc75733b5fbce9084d88ab.jpg"
+          },
+          {
+            "filter" : "actor=27305",
+            "id" : 103,
+            "role" : "Command Post #2",
+            "tag" : "Kazeem Tosin Amore",
+            "tagKey" : "5f404618cc4920003b319711",
+            "thumb" : "https://metadata-static.plex.tv/8/people/834952bd31e9903f6f75a448df21bdff.jpg"
+          },
+          {
+            "filter" : "actor=27306",
+            "id" : 104,
+            "role" : "Police Chief Hanrahan (uncredited)",
+            "tag" : "Dave Simon",
+            "tagKey" : "5d776ab0ad5437001f785b64",
+            "thumb" : "https://metadata-static.plex.tv/b/people/bada49fcb5623196d2174c1ea11cd16c.jpg"
+          },
+          {
+            "filter" : "actor=27307",
+            "id" : 105,
+            "role" : "Funeral VIP (uncredited)",
+            "tag" : "Rodrig Andrisan",
+            "tagKey" : "5d776cad7a53e9001e74a167"
+          },
+          {
+            "filter" : "actor=27308",
+            "id" : 106,
+            "role" : "Pallbearer (uncredited)",
+            "tag" : "Craig Douglas",
+            "tagKey" : "5de910f448da810020ac61b8",
+            "thumb" : "https://metadata-static.plex.tv/c/people/cecb9696223efcd4aa3f6b882efe9f53.jpg"
+          },
+          {
+            "filter" : "actor=27309",
+            "id" : 107,
+            "role" : "GCPD Cop (uncredited)",
+            "tag" : "Sophie Lamont",
+            "tagKey" : "639875dae3e4b10bc84a668f",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9b2d05870b6bdd5af56bde3041effae3.jpg"
+          },
+          {
+            "filter" : "actor=27310",
+            "id" : 108,
+            "role" : "Detective Lujack (uncredited)",
+            "tag" : "Kemal Shah",
+            "tagKey" : "5f3fc010bf3e560040afc5f0",
+            "thumb" : "https://metadata-static.plex.tv/1/people/12257ba82be2240140aea2d64d72b2ba.jpg"
+          },
+          {
+            "filter" : "actor=27311",
+            "id" : 109,
+            "role" : "Funeral VIP Guest (uncredited)",
+            "tag" : "Mark Addison",
+            "tagKey" : "5f3f8f0abf3e560040ad8761"
+          },
+          {
+            "filter" : "actor=27312",
+            "id" : 110,
+            "role" : "Journalist (uncredited)",
+            "tag" : "Tiago Martins",
+            "tagKey" : "6a0c04b6aaf75168d20a3953",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7a62431eb6badc29e2aa71a96a2b17f8.jpg"
+          }
+        ],
+        "slug" : "the-batman",
+        "studio" : "6th & Idaho Motion Picture Company",
+        "summary" : "When a sadistic serial killer begins murdering key political figures in Gotham, the Batman is forced to investigate the city's hidden corruption and question his family's involvement.",
+        "tagline" : "Unmask the truth.",
+        "thumb" : "REDACTED-thumb-19",
+        "title" : "REDACTED-title-1",
+        "titleSort" : "Batman",
+        "type" : "movie",
+        "UltraBlurColors" : {
+          "bottomLeft" : "9e330f",
+          "bottomRight" : "611d0b",
+          "topLeft" : "471006",
+          "topRight" : "310d04"
+        },
+        "updatedAt" : 1790406149,
+        "viewOffset" : 1399684,
+        "Writer" : [
+          {
+            "filter" : "writer=27228",
+            "id" : 111,
+            "tag" : "Peter Craig",
+            "tagKey" : "5d7768418a7581001f12efa4",
+            "thumb" : "https://metadata-static.plex.tv/people/5d7768418a7581001f12efa4.jpg"
+          },
+          {
+            "filter" : "writer=27229",
+            "id" : 112,
+            "tag" : "Matt Reeves",
+            "tagKey" : "5d77682de6d55c002040bab6",
+            "thumb" : "https://metadata-static.plex.tv/8/people/8883027396f614e593ca38ecba8ce3b9.jpg"
+          }
+        ],
+        "year" : 2022
+      }
+    ],
+    "size" : 1
+  }
+}

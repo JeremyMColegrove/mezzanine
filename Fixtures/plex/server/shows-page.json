@@ -1,0 +1,180 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "art" : "/:/resources/show-fanart.jpg",
+    "identifier" : "com.plexapp.plugins.library",
+    "librarySectionID" : 3,
+    "librarySectionTitle" : "TV Shows",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1791137345,
+        "art" : "/library/metadata/3847/art/1793786818",
+        "audienceRating" : 8.1999999999999993,
+        "audienceRatingImage" : "themoviedb://image.rating",
+        "childCount" : 1,
+        "Country" : [
+          {
+            "tag" : "Spain"
+          }
+        ],
+        "duration" : 2520000,
+        "Genre" : [
+          {
+            "tag" : "Documentary"
+          },
+          {
+            "tag" : "Mystery"
+          }
+        ],
+        "guid" : "plex://show/6a1ad6d0af0b73fedf8be7c4",
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-1"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "background",
+            "url" : "/library/metadata/3847/art/1793786818"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3847/clearLogo/1793786818"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3847/squareArt/1793786818"
+          }
+        ],
+        "index" : 1,
+        "key" : "/library/metadata/3847/children",
+        "lastViewedAt" : 1793066657,
+        "leafCount" : 2,
+        "originallyAvailableAt" : "2026-05-29",
+        "originalTitle" : "Abandonados",
+        "ratingKey" : "3847",
+        "Role" : [
+          {
+            "tag" : "Carles Porta"
+          },
+          {
+            "tag" : "Giles Tremlett"
+          },
+          {
+            "tag" : "Sven Tuytens"
+          }
+        ],
+        "slug" : "abandoned-2026",
+        "studio" : "Luminol Media",
+        "summary" : "In 1984, three children were abandoned at a Barcelona train station with no memory of their identity or past. Unclaimed, they were adopted into loving homes. As adults, they now search for their biological parents.",
+        "thumb" : "REDACTED-thumb-1",
+        "title" : "REDACTED-title-1",
+        "type" : "show",
+        "UltraBlurColors" : {
+          "bottomLeft" : "0d0a0b",
+          "bottomRight" : "ad191b",
+          "topLeft" : "121316",
+          "topRight" : "ad181b"
+        },
+        "updatedAt" : 1793786818,
+        "viewCount" : 1,
+        "viewedLeafCount" : 1,
+        "year" : 2026
+      },
+      {
+        "addedAt" : 1792072689,
+        "art" : "/library/metadata/3887/art/1794736126",
+        "audienceRating" : 8.1999999999999993,
+        "audienceRatingImage" : "themoviedb://image.rating",
+        "childCount" : 3,
+        "contentRating" : "TV-Y7",
+        "contentRatingAge" : 9,
+        "Country" : [
+          {
+            "tag" : "United States of America"
+          }
+        ],
+        "duration" : 1440000,
+        "Genre" : [
+          {
+            "tag" : "Animation"
+          },
+          {
+            "tag" : "Action"
+          }
+        ],
+        "guid" : "plex://show/5d9c081908fddd001f292332",
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-2"
+          },
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "background",
+            "url" : "/library/metadata/3887/art/1794736126"
+          },
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3887/clearLogo/1794736126"
+          },
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3887/squareArt/1794736126"
+          }
+        ],
+        "index" : 1,
+        "key" : "/library/metadata/3887/children",
+        "lastViewedAt" : 1792076770,
+        "leafCount" : 52,
+        "originallyAvailableAt" : "1999-01-10",
+        "ratingKey" : "3887",
+        "Role" : [
+          {
+            "tag" : "Will Friedle"
+          },
+          {
+            "tag" : "Kevin Conroy"
+          },
+          {
+            "tag" : "Cree Summer"
+          }
+        ],
+        "slug" : "batman-beyond",
+        "studio" : "Warner Bros. Animation",
+        "summary" : "The year is 2039; Bruce Wayne has retired as Batman and Gotham City is without a symbol of hope. However, like the Phoenix rising from the ashes, a new Batman will take Bruce's place: in the form of his newfound errand-boy, Terry McGinnis. The legend lives on. Batman goes beyond the Wayne legacy and into uncharted territory, making new enemies, friends, and reasons for why the world still needs Batman in it.",
+        "tagline" : "A New Hero For A New Era",
+        "theme" : "/library/metadata/3887/theme/1794736126",
+        "thumb" : "REDACTED-thumb-2",
+        "title" : "REDACTED-title-2",
+        "type" : "show",
+        "UltraBlurColors" : {
+          "bottomLeft" : "043068",
+          "bottomRight" : "055ea4",
+          "topLeft" : "112e53",
+          "topRight" : "0f2957"
+        },
+        "updatedAt" : 1794736126,
+        "viewCount" : 1,
+        "viewedLeafCount" : 1,
+        "year" : 1999
+      }
+    ],
+    "nocache" : true,
+    "offset" : 0,
+    "size" : 2,
+    "thumb" : "REDACTED-thumb-3",
+    "title1" : "TV Shows",
+    "title2" : "All Shows",
+    "totalSize" : 15,
+    "viewGroup" : "show",
+    "viewMode" : 65592
+  }
+}

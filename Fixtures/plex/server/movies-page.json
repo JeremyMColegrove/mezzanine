@@ -1,0 +1,274 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "art" : "/:/resources/movie-fanart.jpg",
+    "identifier" : "com.plexapp.plugins.library",
+    "librarySectionID" : 2,
+    "librarySectionTitle" : "Movies",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1790382186,
+        "art" : "/library/metadata/3688/art/1790406149",
+        "audienceRating" : 8.6999999999999993,
+        "audienceRatingImage" : "rottentomatoes://image.rating.upright",
+        "chapterSource" : "media",
+        "Collection" : [
+          {
+            "tag" : "Trash"
+          }
+        ],
+        "contentRating" : "PG-13",
+        "contentRatingAge" : 14,
+        "Country" : [
+          {
+            "tag" : "United States of America"
+          }
+        ],
+        "Director" : [
+          {
+            "tag" : "Matt Reeves"
+          }
+        ],
+        "duration" : 10571582,
+        "Genre" : [
+          {
+            "tag" : "Action"
+          },
+          {
+            "tag" : "Mystery"
+          }
+        ],
+        "guid" : "plex://movie/5d776c6fad5437001f7be040",
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-1"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "background",
+            "url" : "/library/metadata/3688/art/1790406149"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3688/clearLogo/1790406149"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3688/squareArt/1790406149"
+          }
+        ],
+        "key" : "/library/metadata/3688",
+        "lastViewedAt" : 1792074310,
+        "loudnessAnalysisVersion" : "0.02",
+        "Media" : [
+          {
+            "aspectRatio" : 2.3500000000000001,
+            "audioChannels" : 8,
+            "audioCodec" : "aac",
+            "audioProfile" : "lc",
+            "bitrate" : 5750,
+            "container" : "mkv",
+            "duration" : 10571582,
+            "hasVoiceActivity" : false,
+            "height" : 804,
+            "id" : 1,
+            "Part" : [
+              {
+                "audioProfile" : "lc",
+                "container" : "mkv",
+                "duration" : 10571582,
+                "file" : "REDACTED-file-1",
+                "id" : 1,
+                "key" : "/library/parts/5669/1790382169/file.mkv",
+                "size" : 7576047910,
+                "videoProfile" : "main 10"
+              }
+            ],
+            "videoCodec" : "hevc",
+            "videoFrameRate" : "24p",
+            "videoProfile" : "main 10",
+            "videoResolution" : "1080",
+            "width" : 1920
+          }
+        ],
+        "originallyAvailableAt" : "2022-03-01",
+        "primaryExtraKey" : "/library/metadata/3689",
+        "rating" : 8.5,
+        "ratingImage" : "rottentomatoes://image.rating.ripe",
+        "ratingKey" : "3688",
+        "Role" : [
+          {
+            "tag" : "Robert Pattinson"
+          },
+          {
+            "tag" : "Zoë Kravitz"
+          },
+          {
+            "tag" : "Jeffrey Wright"
+          }
+        ],
+        "slug" : "the-batman",
+        "studio" : "6th & Idaho Motion Picture Company",
+        "summary" : "When a sadistic serial killer begins murdering key political figures in Gotham, the Batman is forced to investigate the city's hidden corruption and question his family's involvement.",
+        "tagline" : "Unmask the truth.",
+        "thumb" : "REDACTED-thumb-1",
+        "title" : "REDACTED-title-1",
+        "titleSort" : "Batman",
+        "type" : "movie",
+        "UltraBlurColors" : {
+          "bottomLeft" : "9e330f",
+          "bottomRight" : "611d0b",
+          "topLeft" : "471006",
+          "topRight" : "310d04"
+        },
+        "updatedAt" : 1790406149,
+        "viewOffset" : 1399684,
+        "Writer" : [
+          {
+            "tag" : "Peter Craig"
+          },
+          {
+            "tag" : "Matt Reeves"
+          }
+        ],
+        "year" : 2022
+      },
+      {
+        "addedAt" : 1792524005,
+        "art" : "/library/metadata/4057/art/1795430101",
+        "audienceRating" : 7.7999999999999998,
+        "audienceRatingImage" : "rottentomatoes://image.rating.upright",
+        "chapterSource" : "media",
+        "contentRating" : "PG-13",
+        "contentRatingAge" : 14,
+        "Country" : [
+          {
+            "tag" : "United States of America"
+          }
+        ],
+        "Director" : [
+          {
+            "tag" : "Glenn Ficarra"
+          },
+          {
+            "tag" : "John Requa"
+          }
+        ],
+        "duration" : 7087102,
+        "Genre" : [
+          {
+            "tag" : "Comedy"
+          },
+          {
+            "tag" : "Drama"
+          }
+        ],
+        "guid" : "plex://movie/5d77688bdecfcd001f2ec182",
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-2"
+          },
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "background",
+            "url" : "/library/metadata/4057/art/1795430101"
+          },
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/4057/clearLogo/1795430101"
+          },
+          {
+            "alt" : "REDACTED-title-2",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/4057/squareArt/1795430101"
+          }
+        ],
+        "key" : "/library/metadata/4057",
+        "loudnessAnalysisVersion" : "0.02",
+        "Media" : [
+          {
+            "aspectRatio" : 2.3500000000000001,
+            "audioChannels" : 6,
+            "audioCodec" : "aac",
+            "audioProfile" : "lc",
+            "bitrate" : 6528,
+            "container" : "mkv",
+            "duration" : 7087102,
+            "hasVoiceActivity" : false,
+            "height" : 800,
+            "id" : 2,
+            "Part" : [
+              {
+                "audioProfile" : "lc",
+                "container" : "mkv",
+                "duration" : 7087102,
+                "file" : "REDACTED-file-2",
+                "id" : 2,
+                "key" : "/library/parts/6189/1792523942/file.mkv",
+                "size" : 5765837680,
+                "videoProfile" : "main 10"
+              }
+            ],
+            "videoCodec" : "hevc",
+            "videoFrameRate" : "24p",
+            "videoProfile" : "main 10",
+            "videoResolution" : "1080",
+            "width" : 1920
+          }
+        ],
+        "originallyAvailableAt" : "2011-07-28",
+        "primaryExtraKey" : "/library/metadata/4058",
+        "rating" : 7.9000000000000004,
+        "ratingImage" : "rottentomatoes://image.rating.ripe",
+        "ratingKey" : "4057",
+        "Role" : [
+          {
+            "tag" : "Steve Carell"
+          },
+          {
+            "tag" : "Ryan Gosling"
+          },
+          {
+            "tag" : "Julianne Moore"
+          }
+        ],
+        "slug" : "crazy-stupid-love-2011",
+        "studio" : "Warner Bros. Pictures",
+        "summary" : "A middle-aged husband's life changes dramatically when his wife asks him for a divorce. He seeks to rediscover his manhood with help from new acquaintance Jacob, who teaches him to pick up women at bars.",
+        "tagline" : "This is crazy. This is stupid. This is love.",
+        "thumb" : "REDACTED-thumb-2",
+        "title" : "REDACTED-title-2",
+        "type" : "movie",
+        "UltraBlurColors" : {
+          "bottomLeft" : "06303d",
+          "bottomRight" : "0e4957",
+          "topLeft" : "073531",
+          "topRight" : "0d3428"
+        },
+        "updatedAt" : 1795430101,
+        "Writer" : [
+          {
+            "tag" : "Dan Fogelman"
+          }
+        ],
+        "year" : 2011
+      }
+    ],
+    "offset" : 0,
+    "size" : 2,
+    "thumb" : "REDACTED-thumb-3",
+    "title1" : "Movies",
+    "title2" : "All Movies",
+    "totalSize" : 35,
+    "viewGroup" : "movie",
+    "viewMode" : 65592
+  }
+}

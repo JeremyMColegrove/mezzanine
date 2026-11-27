@@ -1,0 +1,78 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "art" : "/library/metadata/3847/art/1793786818",
+    "identifier" : "com.plexapp.plugins.library",
+    "key" : "3847",
+    "librarySectionID" : 3,
+    "librarySectionTitle" : "TV Shows",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1791137345,
+        "art" : "/library/metadata/3847/art/1793786818",
+        "guid" : "plex://season/6a1ad6d0af0b73fedf8be7cf",
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-1"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "background",
+            "url" : "/library/metadata/3847/art/1793786818"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3847/clearLogo/1793786818"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3847/squareArt/1793786818"
+          }
+        ],
+        "index" : 1,
+        "key" : "/library/metadata/3848/children",
+        "lastViewedAt" : 1793066657,
+        "leafCount" : 2,
+        "parentGuid" : "plex://show/6a1ad6d0af0b73fedf8be7c4",
+        "parentIndex" : 1,
+        "parentKey" : "/library/metadata/3847",
+        "parentRatingKey" : "3847",
+        "parentSlug" : "abandoned-2026",
+        "parentStudio" : "Luminol Media",
+        "parentThumb" : "REDACTED-thumb-2",
+        "parentTitle" : "Abandoned",
+        "parentYear" : 2026,
+        "ratingKey" : "3848",
+        "summary" : "",
+        "thumb" : "REDACTED-thumb-1",
+        "title" : "REDACTED-title-1",
+        "type" : "season",
+        "UltraBlurColors" : {
+          "bottomLeft" : "1d5977",
+          "bottomRight" : "9c1025",
+          "topLeft" : "5b0506",
+          "topRight" : "2f628b"
+        },
+        "updatedAt" : 1791137347,
+        "viewCount" : 1,
+        "viewedLeafCount" : 1
+      }
+    ],
+    "nocache" : true,
+    "parentIndex" : 1,
+    "parentTitle" : "Abandoned",
+    "parentYear" : 2026,
+    "size" : 1,
+    "summary" : "In 1984, three children were abandoned at a Barcelona train station with no memory of their identity or past. Unclaimed, they were adopted into loving homes. As adults, they now search for their biological parents.",
+    "thumb" : "REDACTED-thumb-2",
+    "title1" : "TV Shows",
+    "title2" : "Abandoned",
+    "viewGroup" : "season",
+    "viewMode" : 65593
+  }
+}

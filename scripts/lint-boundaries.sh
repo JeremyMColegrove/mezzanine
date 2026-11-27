@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Enforces the module boundaries from SCAFFOLD_INSTRUCTIONS.md that the compiler cannot.
+# Package dependency direction itself is enforced by the Package.swift manifests.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+status=0
+fail() { echo "boundary violation: $1"; echo "$2" | sed 's/^/    /'; status=1; }
+
+# check DESCRIPTION REGEX PATH... : fails if REGEX matches in any Swift file under PATH...
+check() {
+  local description="$1" regex="$2"; shift 2
+  local hits
+  # Comment lines don't count: mentioning plex.tv in a doc comment is not Plex knowledge.
+  hits=$(grep -rnE --include='*.swift' "$regex" "$@" 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+  [[ -n "$hits" ]] && fail "$description" "$hits"
+}
+
+OUTSIDE_PLEXKIT=(Packages/LibraryStore/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
+OUTSIDE_PLAYBACKKIT=(Packages/PlexKit/Sources Packages/LibraryStore/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
+
+# Rule 2: only PlexKit knows about Plex URLs and headers.
+check "Plex headers/hosts outside PlexKit" 'X-Plex-|plex\.tv|plex\.direct|/library/(sections|metadata|parts)' "${OUTSIDE_PLEXKIT[@]}"
+
+# Rule 3: player engines stay behind PlayerAdapter.
+check "player engine imported outside PlaybackKit" '^\s*(@preconcurrency\s+)?import\s+(AVKit|Libmpv|MPVKit)\b' "${OUTSIDE_PLAYBACKKIT[@]}"
+
+# Storage stays in LibraryStore.
+check "GRDB imported outside LibraryStore" '^\s*import\s+GRDB\b' Packages/PlexKit/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps
+
+# Rule 4: shared packages are platform-neutral. AppKit/UIKit only in files under a `Platform/`
+# directory, and those files must guard the import with #if os(...)/canImport(...).
+hits=$(grep -rlE --include='*.swift' '^\s*import\s+(AppKit|UIKit)\b' Packages/*/Sources 2>/dev/null | grep -v '/Platform/' || true)
+[[ -n "$hits" ]] && fail "AppKit/UIKit imported in a shared package outside a Platform/ directory" "$hits"
+for file in $(grep -rlE --include='*.swift' '^\s*import\s+(AppKit|UIKit)\b' Packages/*/Sources 2>/dev/null | grep '/Platform/' || true); do
+  grep -qE '^\s*#if\s+(os\(|canImport\()' "$file" || fail "unguarded AppKit/UIKit import" "$file"
+done
+
+# Rule 6: no tokens committed in fixtures.
+hits=$(grep -rnE 'X-Plex-Token=[A-Za-z0-9_-]{8,}|"(authToken|accessToken)"\s*:\s*"[A-Za-z0-9_-]{8,}"' Fixtures/plex 2>/dev/null | grep -v 'REDACTED' || true)
+[[ -n "$hits" ]] && fail "unscrubbed Plex token in fixtures" "$hits"
+
+[[ $status -eq 0 ]] && echo "boundaries OK"
+exit $status

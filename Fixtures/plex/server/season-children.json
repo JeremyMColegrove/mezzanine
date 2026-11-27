@@ -1,0 +1,228 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "art" : "/library/metadata/3847/art/1793786818",
+    "grandparentRatingKey" : 3847,
+    "grandparentStudio" : "Luminol Media",
+    "grandparentThumb" : "/library/metadata/3847/thumb/1793786818",
+    "grandparentTitle" : "Abandoned",
+    "identifier" : "com.plexapp.plugins.library",
+    "key" : "3848",
+    "librarySectionID" : 3,
+    "librarySectionTitle" : "TV Shows",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1791140886,
+        "art" : "/library/metadata/3847/art/1793786818",
+        "audienceRating" : 8,
+        "audienceRatingImage" : "themoviedb://image.rating",
+        "duration" : 2611168,
+        "grandparentArt" : "/library/metadata/3847/art/1793786818",
+        "grandparentGuid" : "plex://show/6a1ad6d0af0b73fedf8be7c4",
+        "grandparentKey" : "/library/metadata/3847",
+        "grandparentRatingKey" : "3847",
+        "grandparentSlug" : "abandoned-2026",
+        "grandparentThumb" : "/library/metadata/3847/thumb/1793786818",
+        "grandparentTitle" : "Abandoned",
+        "guid" : "plex://episode/6a1ad6d0af0b73fedf8be7d4",
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "coverPoster",
+            "url" : "/library/metadata/3847/thumb/1793786818"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "snapshot",
+            "url" : "REDACTED-thumb-1"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "background",
+            "url" : "/library/metadata/3847/art/1793786818"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3847/clearLogo/1793786818"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3847/squareArt/1793786818"
+          }
+        ],
+        "index" : 1,
+        "key" : "/library/metadata/3850",
+        "lastViewedAt" : 1793061496,
+        "loudnessAnalysisVersion" : "0.02",
+        "Media" : [
+          {
+            "aspectRatio" : 1.78,
+            "audioChannels" : 6,
+            "audioCodec" : "eac3",
+            "bitrate" : 1568,
+            "container" : "mkv",
+            "duration" : 2611168,
+            "hasVoiceActivity" : false,
+            "height" : 1080,
+            "id" : 1,
+            "Part" : [
+              {
+                "container" : "mkv",
+                "duration" : 2611168,
+                "file" : "REDACTED-file-1",
+                "id" : 1,
+                "key" : "/library/parts/5924/1791140837/file.mkv",
+                "size" : 513776697,
+                "videoProfile" : "main 10"
+              }
+            ],
+            "videoCodec" : "hevc",
+            "videoFrameRate" : "PAL",
+            "videoProfile" : "main 10",
+            "videoResolution" : "1080",
+            "width" : 1920
+          }
+        ],
+        "originallyAvailableAt" : "2026-05-29",
+        "originalTitle" : "Abandoned (2026)",
+        "parentGuid" : "plex://season/6a1ad6d0af0b73fedf8be7cf",
+        "parentIndex" : 1,
+        "parentKey" : "/library/metadata/3848",
+        "parentRatingKey" : "3848",
+        "parentThumb" : "REDACTED-thumb-3",
+        "parentTitle" : "Season 1",
+        "ratingKey" : "3850",
+        "summary" : "Three siblings seek to discover who their parents were and why they abandoned them in 1984.",
+        "thumb" : "REDACTED-thumb-1",
+        "title" : "REDACTED-title-1",
+        "type" : "episode",
+        "UltraBlurColors" : {
+          "bottomLeft" : "743629",
+          "bottomRight" : "973635",
+          "topLeft" : "451c15",
+          "topRight" : "672920"
+        },
+        "updatedAt" : 1791140888,
+        "viewCount" : 1,
+        "year" : 2026
+      },
+      {
+        "addedAt" : 1791137345,
+        "art" : "/library/metadata/3847/art/1793786818",
+        "audienceRating" : 8,
+        "audienceRatingImage" : "themoviedb://image.rating",
+        "duration" : 2461248,
+        "grandparentArt" : "/library/metadata/3847/art/1793786818",
+        "grandparentGuid" : "plex://show/6a1ad6d0af0b73fedf8be7c4",
+        "grandparentKey" : "/library/metadata/3847",
+        "grandparentRatingKey" : "3847",
+        "grandparentSlug" : "abandoned-2026",
+        "grandparentThumb" : "/library/metadata/3847/thumb/1793786818",
+        "grandparentTitle" : "Abandoned",
+        "guid" : "plex://episode/6a1ad6d0af0b73fedf8be7d1",
+        "Image" : [
+          {
+            "alt" : "Answers",
+            "type" : "coverPoster",
+            "url" : "/library/metadata/3847/thumb/1793786818"
+          },
+          {
+            "alt" : "Answers",
+            "type" : "snapshot",
+            "url" : "REDACTED-thumb-2"
+          },
+          {
+            "alt" : "Answers",
+            "type" : "background",
+            "url" : "/library/metadata/3847/art/1793786818"
+          },
+          {
+            "alt" : "Answers",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3847/clearLogo/1793786818"
+          },
+          {
+            "alt" : "Answers",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3847/squareArt/1793786818"
+          }
+        ],
+        "index" : 4,
+        "key" : "/library/metadata/3849",
+        "lastViewedAt" : 1793066657,
+        "loudnessAnalysisVersion" : "0.02",
+        "Media" : [
+          {
+            "aspectRatio" : 1.78,
+            "audioChannels" : 6,
+            "audioCodec" : "eac3",
+            "bitrate" : 6071,
+            "container" : "mkv",
+            "duration" : 2461248,
+            "hasVoiceActivity" : false,
+            "height" : 1080,
+            "id" : 2,
+            "Part" : [
+              {
+                "container" : "mkv",
+                "duration" : 2461248,
+                "file" : "REDACTED-file-2",
+                "id" : 2,
+                "key" : "/library/parts/5923/1791137308/file.mkv",
+                "size" : 1868977534,
+                "videoProfile" : "high"
+              }
+            ],
+            "videoCodec" : "h264",
+            "videoFrameRate" : "PAL",
+            "videoProfile" : "high",
+            "videoResolution" : "1080",
+            "width" : 1920
+          }
+        ],
+        "originallyAvailableAt" : "2026-05-29",
+        "originalTitle" : "Abandoned (2026)",
+        "parentGuid" : "plex://season/6a1ad6d0af0b73fedf8be7cf",
+        "parentIndex" : 1,
+        "parentKey" : "/library/metadata/3848",
+        "parentRatingKey" : "3848",
+        "parentThumb" : "REDACTED-thumb-3",
+        "parentTitle" : "Season 1",
+        "ratingKey" : "3849",
+        "Role" : [
+          {
+            "tag" : "Carles Porta"
+          },
+          {
+            "tag" : "Sven Tuytens"
+          }
+        ],
+        "summary" : "The siblings continue the search, now knowing who they are and who their parents are.",
+        "thumb" : "REDACTED-thumb-2",
+        "title" : "REDACTED-title-2",
+        "type" : "episode",
+        "UltraBlurColors" : {
+          "bottomLeft" : "1a1c1b",
+          "bottomRight" : "0f1315",
+          "topLeft" : "1b201e",
+          "topRight" : "232726"
+        },
+        "updatedAt" : 1791137347,
+        "viewOffset" : 1790881,
+        "year" : 2026
+      }
+    ],
+    "nocache" : true,
+    "parentIndex" : 1,
+    "parentTitle" : "",
+    "size" : 2,
+    "thumb" : "REDACTED-thumb-3",
+    "title1" : "Abandoned",
+    "title2" : "Season 1",
+    "viewGroup" : "episode",
+    "viewMode" : 65592
+  }
+}

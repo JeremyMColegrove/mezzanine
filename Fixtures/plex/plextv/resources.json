@@ -1,0 +1,48 @@
+[
+  {
+    "accessToken" : "REDACTED-TOKEN",
+    "clientIdentifier" : "REDACTED-clientIdentifier-1",
+    "connections" : [
+      {
+        "address" : "host-1.example.com",
+        "IPv6" : false,
+        "local" : false,
+        "port" : 443,
+        "protocol" : "https",
+        "relay" : false,
+        "uri" : "https://host-1.example.com:443"
+      },
+      {
+        "address" : "192.0.2.1",
+        "IPv6" : false,
+        "local" : true,
+        "port" : 32400,
+        "protocol" : "https",
+        "relay" : false,
+        "uri" : "https://192-0-2-1.redacted.plex.direct:32400"
+      }
+    ],
+    "createdAt" : "2026-02-27T15:58:33Z",
+    "device" : "Docker Container (LinuxServer.io)",
+    "dnsRebindingProtection" : false,
+    "home" : false,
+    "httpsRequired" : false,
+    "lastSeenAt" : "2026-11-26T17:41:16Z",
+    "name" : "REDACTED-name-1",
+    "natLoopbackSupported" : false,
+    "owned" : true,
+    "ownerId" : null,
+    "platform" : "Linux",
+    "platformVersion" : "7.0.0-44-generic",
+    "presence" : true,
+    "product" : "Plex Media Server",
+    "productVersion" : "1.43.6.11212-fa660d0cd",
+    "provides" : "server",
+    "publicAddress" : "REDACTED-publicAddress-1",
+    "publicAddressMatches" : true,
+    "relay" : false,
+    "searchEnabled" : true,
+    "sourceTitle" : null,
+    "synced" : false
+  }
+]

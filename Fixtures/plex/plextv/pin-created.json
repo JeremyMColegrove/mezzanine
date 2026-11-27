@@ -1,0 +1,26 @@
+{
+    "id": 666053728,
+    "code": "V8XB",
+    "product": "Streamarr",
+    "trusted": false,
+    "qr": "https://plex.tv/api/v2/pins/qr/V8XB",
+    "clientIdentifier": "REDACTED-CLIENT-ID",
+    "location": {
+        "code": "XX",
+        "european_union_member": false,
+        "continent_code": "XX",
+        "country": "REDACTED",
+        "city": "REDACTED",
+        "time_zone": "Etc/UTC",
+        "postal_code": "00000",
+        "in_privacy_restricted_country": false,
+        "in_privacy_restricted_region": false,
+        "subdivisions": "REDACTED",
+        "coordinates": "0, 0"
+    },
+    "expiresIn": 900,
+    "createdAt": "2026-11-27T04:02:56Z",
+    "expiresAt": "2026-11-27T04:17:56Z",
+    "authToken": null,
+    "newRegistration": null
+}
