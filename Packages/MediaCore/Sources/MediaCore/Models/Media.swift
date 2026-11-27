@@ -14,6 +14,11 @@ public struct MediaVersion: Sendable, Equatable, Codable {
     public var videoProfile: String?
     public var audioCodec: String?
     public var audioChannels: Int?
+    /// The version's video dynamic range. Nil when the backend didn't say (and for audio-only media).
+    /// Listings may report Dolby Vision without a profile; item detail has the full stream info.
+    public var dynamicRange: DynamicRange?
+    /// Dolby Atmos audio, as reported by the backend.
+    public var isAtmos = false
     public var parts: [MediaPart] = []
 
     public init(id: String) {
@@ -98,7 +103,7 @@ public struct MediaStream: Sendable, Equatable, Codable {
     public var isExternal: Bool { key != nil }
 }
 
-public enum DynamicRange: Sendable, Equatable, Codable {
+public enum DynamicRange: Sendable, Hashable, Codable {
     case sdr, hdr10, hdr10Plus, hlg
     case dolbyVision(profile: Int?)
 }
@@ -114,6 +119,8 @@ public extension DynamicRange {
         default: return .sdr
         }
     }
+
+    var isHDR: Bool { self != .sdr }
 }
 
 /// Dolby Vision configuration of a video stream.

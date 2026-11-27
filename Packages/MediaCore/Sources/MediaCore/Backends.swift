@@ -24,8 +24,12 @@ public protocol MediaServerBackend: Sendable {
     var serverID: String { get }
     func libraries() async throws -> [Library]
     /// Pages through a library. `type` nil means the library's own type (movies, shows, artists).
-    /// `updatedSince` limits to items changed at or after that time (for incremental sync).
+    /// `updatedSince` limits to items whose metadata or watch state changed at or after that time
+    /// (for incremental sync), in the server's clock. An item may be yielded more than once.
     func items(in library: Library, type: ItemType?, updatedSince: Date?) -> AsyncThrowingStream<[MediaItem], Error>
+    /// How many items of `type` (nil: the library's own type) the library holds, without listing them.
+    /// Sync compares it with the cache to notice deletions.
+    func itemCount(in library: Library, type: ItemType?) async throws -> Int
     func item(_ id: ItemID) async throws -> MediaItemDetail
     /// Seasons of a show, episodes of a season, albums of an artist, tracks of an album.
     func children(of id: ItemID) async throws -> [MediaItem]

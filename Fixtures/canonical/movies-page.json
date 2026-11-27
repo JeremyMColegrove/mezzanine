@@ -51,6 +51,7 @@
         "duration" : 10571.582,
         "height" : 804,
         "id" : "1",
+        "isAtmos" : false,
         "parts" : [
           {
             "container" : "mkv",
@@ -136,6 +137,7 @@
         "duration" : 7087.102,
         "height" : 800,
         "id" : "2",
+        "isAtmos" : false,
         "parts" : [
           {
             "container" : "mkv",

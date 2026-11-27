@@ -11,8 +11,8 @@ We ship LGPL libraries inside a closed app bundle. Before any public release we 
 
 1. Credit the libraries and include their licence texts in the app (an Acknowledgements screen).
 2. Say where to get the exact source we used (MPVKit tag `1.1.0-n9.0.2`, its build scripts and patches).
-3. Let users replace the LGPL libraries with their own builds. The usual way to meet this is **dynamic linking**: confirm in M3 whether MPVKit's xcframeworks are dynamic frameworks. If they are static, we must either switch to dynamic builds or provide our object files for relinking. On tvOS, App Store distribution makes relinking impractical; get legal advice before shipping there.
-4. Never use the `MPVKit-GPL` product. It brings in GPL-only components (Samba), which would put the whole app under the GPL.
+3. Let users replace the LGPL libraries with their own builds. The usual way to meet this is **dynamic linking**. **Checked in M3: every MPVKit 1.1.0 xcframework is a static library** (`ar` archives: libmpv, the FFmpeg libraries, libass, libplacebo, MoltenVK and the rest). Before a public release we must either build them as dynamic frameworks, or provide our object files for relinking. On tvOS, App Store distribution makes relinking impractical; get legal advice before shipping there.
+4. Never use the `MPVKit-GPL` product. **Checked in M3:** `Libsmbclient` is downloaded with the package's artifacts but belongs only to the `_FFmpeg-GPL` target; our linked binary contains no Samba symbols. It brings in GPL-only components (Samba), which would put the whole app under the GPL.
 
 Licence details still to be confirmed against each library's source before release.
 

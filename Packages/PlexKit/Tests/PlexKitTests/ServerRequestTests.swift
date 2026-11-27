@@ -28,6 +28,8 @@ import Testing
         let since = Date(timeIntervalSince1970: 1_790_406_149)
         let request = PlexServerAPI.Endpoint.items(api, library: .movies, type: .episode, updatedSince: since, start: 0, size: 50)
         #expect(url(request).contains("type=4&includeGuids=1&updatedAt%3E=1790406149&"))
+        let viewed = PlexServerAPI.Endpoint.changedSince(.lastViewedAt, since)
+        #expect(viewed == [URLQueryItem(name: "lastViewedAt>", value: "1790406149")])
     }
 
     @Test func detailAsksForMarkersAndChapters() {

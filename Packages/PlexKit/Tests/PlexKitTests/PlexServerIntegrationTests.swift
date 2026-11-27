@@ -87,6 +87,23 @@ struct PlexServerIntegrationTests {
         #expect(count == 0, "the updatedAt filter must be applied, not ignored")
     }
 
+    /// Listing HDR (from Plex's filters) agrees with what item detail says, and counts match listings.
+    @Test func listingDynamicRangeAndCount() async throws {
+        let api = try await backend()
+        let movies = try #require(try await api.libraries().first { $0.type == .movie })
+        var items: [MediaItem] = []
+        for try await page in api.items(in: movies) { items += page }
+        #expect(try await api.itemCount(in: movies, type: nil) == items.count)
+        let hdr = items.filter { $0.media.contains { $0.dynamicRange?.isHDR == true } }
+        let sdr = items.filter { $0.media.allSatisfy { $0.dynamicRange == .sdr } }
+        for item in [hdr.first, sdr.first].compactMap(\.self) {
+            let detail = try await api.item(item.id)
+            let listed = item.media.first?.dynamicRange
+            let exact = detail.item.media.first?.dynamicRange
+            if case .dolbyVision = exact { #expect(listed == .dolbyVision(profile: nil)) } else { #expect(listed == exact) }
+        }
+    }
+
     /// RECORD=1 PLEX_RECORD_ITEMS="dv-p8=3064,episode-intro=3903" saves those items' detail as
     /// Fixtures/plex/server/detail-<name>.json.
     @Test(.enabled(if: LiveSession.recording && ProcessInfo.processInfo.environment["PLEX_RECORD_ITEMS"] != nil))

@@ -148,6 +148,13 @@ make multi_track.mkv "${FF[@]}" "${VIDEO[@]}" "${AUDIO[@]}" \
   -metadata:s:a:0 language=eng -metadata:s:a:1 language=fre \
   -metadata:s:s:0 language=eng -metadata:s:s:1 language=fre "$WORK/multi_track.mkv"
 
+# The same for AVPlayer: two audio tracks (AAC, AC3) and two embedded text subtitles (mov_text).
+make multi_track.mp4 "${FF[@]}" "${VIDEO[@]}" "${AUDIO[@]}" \
+  -f lavfi -t "$DUR" -i "sine=frequency=880:sample_rate=48000" -i "$WORK/sub.srt" -i "$WORK/sub_fr.srt" \
+  -map 0:v -map 1:a -map 2:a -map 3:s -map 4:s "${H264[@]}" -c:a:0 aac -c:a:1 ac3 -c:s mov_text \
+  -metadata:s:a:0 language=eng -metadata:s:a:1 language=fre \
+  -metadata:s:s:0 language=eng -metadata:s:s:1 language=fre -movflags +faststart "$WORK/multi_track.mp4"
+
 # ---- MP4 with sidecar subtitles ---------------------------------------------------------------
 make sidecar.mp4 "${FF[@]}" "${VIDEO[@]}" "${AUDIO[@]}" "${H264[@]}" -c:a aac -movflags +faststart "$WORK/sidecar.mp4"
 for ext in srt ass vtt; do

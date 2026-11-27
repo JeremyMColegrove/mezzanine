@@ -581,8 +581,14 @@
         "bitrate" : 5750,
         "container" : "mkv",
         "duration" : 10571.582,
+        "dynamicRange" : {
+          "sdr" : {
+
+          }
+        },
         "height" : 804,
         "id" : "22",
+        "isAtmos" : false,
         "parts" : [
           {
             "container" : "mkv",

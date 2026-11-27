@@ -33,7 +33,7 @@ let package = Package(
         ),
         .testTarget(
             name: "PlaybackKitTests",
-            dependencies: ["PlaybackKit"]
+            dependencies: ["PlaybackKit", "MediaCore", .product(name: "MediaCoreTestSupport", package: "MediaCore")]
         ),
     ]
 )

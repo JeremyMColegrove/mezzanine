@@ -46,6 +46,8 @@ import Testing
         let truehd = try #require(streams(detail).first { $0.kind == .audio })
         #expect(truehd.codec == "truehd")
         #expect(truehd.isAtmos)
+        #expect(detail.item.media.first?.isAtmos == true, "versions carry Atmos too, for filtering")
+        #expect(detail.item.media.first?.dynamicRange == .dolbyVision(profile: 7))
         #expect(truehd.title?.isEmpty == false, "audio streams can carry a title (\"Surround 7.1\"; scrubbed in the fixture)")
         #expect(truehd.samplingRate == 48000)
     }

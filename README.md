@@ -1,6 +1,6 @@
 # Streamarr
 
-A native Plex client for macOS and tvOS (iOS later). See `SCAFFOLD_INSTRUCTIONS.md` for the brief.
+A native media-server client for macOS and tvOS (iOS later). Plex now; other backends (e.g. Jellyfin) plug in as adapters. See `SCAFFOLD_INSTRUCTIONS.md` for the brief.
 
 ## Setup
 
@@ -24,9 +24,18 @@ also runs the Plex integration tests. Re-record fixtures with
 ## Layout
 
 - `Apps/MacApp`, `Apps/TVApp`: app targets (thin; platform layouts only)
-- `Packages/PlexKit`: everything that knows about Plex
+- `Packages/MediaCore`: the app's own models, errors and backend protocols (`AccountProvider`, `MediaServerBackend`); knows no server API
+- `Packages/PlexKit`: the Plex backend, mapping Plex's API into MediaCore; the only module that knows Plex
 - `Packages/LibraryStore`: GRDB cache, sync, FTS5 search
 - `Packages/PlaybackKit`: `PlayerAdapter`, AVPlayer and libmpv engines
-- `Packages/AppCore`: view models, navigation, settings
+- `Packages/AppCore`: view models, navigation, settings; `Composition/` is the one place that picks a backend
 - `Packages/DesignSystem`: shared SwiftUI components
+- `Fixtures/plex`: recorded, scrubbed Plex responses (wire format, for PlexKit tests only)
+- `Fixtures/canonical`: what those responses must map to in MediaCore's models; other modules' tests use these
 - `docs/`: API notes, decisions, licences
+
+### Adding a backend
+
+1. A new package (e.g. `JellyfinKit`) depending only on MediaCore, with internal DTOs mapped into MediaCore's models, and a public `AccountProvider`.
+2. Record its responses into `Fixtures/<backend>/`, and test that they map to the files in `Fixtures/canonical/` (see `PlexKitTests/CanonicalMappingTests`).
+3. Add its provider in `AppCore/Composition/` and an import exception in `scripts/lint-boundaries.sh`.

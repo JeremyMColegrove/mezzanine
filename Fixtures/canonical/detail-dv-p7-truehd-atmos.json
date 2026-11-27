@@ -39,8 +39,14 @@
         "bitrate" : 68059,
         "container" : "mkv",
         "duration" : 74.583,
+        "dynamicRange" : {
+          "dolbyVision" : {
+            "profile" : 7
+          }
+        },
         "height" : 2160,
         "id" : "7",
+        "isAtmos" : true,
         "parts" : [
           {
             "container" : "mkv",

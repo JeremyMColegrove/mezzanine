@@ -406,8 +406,14 @@
         "bitrate" : 25859,
         "container" : "mp4",
         "duration" : 5981.058,
+        "dynamicRange" : {
+          "dolbyVision" : {
+            "profile" : 8
+          }
+        },
         "height" : 1606,
         "id" : "47",
+        "isAtmos" : true,
         "parts" : [
           {
             "container" : "mp4",

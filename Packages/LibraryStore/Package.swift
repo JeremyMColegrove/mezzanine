@@ -16,6 +16,13 @@ let package = Package(
             name: "LibraryStore",
             dependencies: ["MediaCore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
-        .testTarget(name: "LibraryStoreTests", dependencies: ["LibraryStore"]),
+        .testTarget(
+            name: "LibraryStoreTests",
+            dependencies: [
+                "LibraryStore", "MediaCore",
+                .product(name: "MediaCoreTestSupport", package: "MediaCore"),
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
     ]
 )

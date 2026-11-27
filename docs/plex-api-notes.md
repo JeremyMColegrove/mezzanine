@@ -53,7 +53,12 @@ Fixtures in `Fixtures/plex/server/`. Re-record with
 - `type` = 1 movie, 2 show, 4 episode, 8 artist (others per the brief, not yet exercised).
 - **Paging:** `X-Plex-Container-Start` / `X-Plex-Container-Size` work as **query parameters or headers**. The response has `size`, `totalSize`, `offset`. We always send both Start and Size.
 - **Incremental filter:** `updatedAt>=<unix seconds>` (URL-encoded `updatedAt%3E=`) is **inclusive**; `updatedAt>>=` is strictly greater; `updatedAt>` alone is **HTTP 400**. **Unknown filter fields are silently ignored** (`bogusField>>=1` returns everything), so the exact name is pinned by a unit test, and an integration test checks that a future timestamp returns nothing.
-- Listing items include `Media[]` → `Part[]` (with `key`, `file`, `size`, `container`) and tag arrays `Genre`, `Country`, `Collection`, `Director`, `Writer`, `Role` (top few only), but **no `Stream[]`** and no `Guid[]`; those need the detail call.
+- **Watching doesn't change `updatedAt`** (verified 2026-11-26: an item scrobbled after its last update has `lastViewedAt` > `updatedAt`). `lastViewedAt>=<seconds>` works as a filter (a future value returns nothing). So incremental listings run twice, once per field, and PlexKit merges them. **Unverified:** whether timeline updates (resume position) or `unscrobble` change `lastViewedAt`; M2's daily full re-list catches those regardless.
+- **Counting:** `X-Plex-Container-Size=0` returns no items but still `totalSize` (verified), which `itemCount` uses; sync compares it with the cache to notice deletions.
+- **`type` per section (verified):** a show section lists `type=3` (seasons, 59) and `type=4` (episodes, 994) directly; an artist section lists `type=9` (albums) and `type=10` (tracks). Tracks carry `Media[]`, `parentRatingKey`, `grandparentRatingKey`; albums carry `parentRatingKey`. Artists have no `leafCount` in listings.
+- **HDR in listings:** listing `Media[]` has no dynamic-range field, and listings have no streams. The section's `/filters` lists boolean filters **`hdr`, `dovi`, `hdr10plus` and `atmos`**, and they work on `/all` (verified, also combined with `updatedAt>=`): on the owner's server `dovi=1` matched the 10 DV movies, `hdr10plus=1` 4, and `hdr=1` 13 movies, which **includes DV profile 8 but not profile 5** (profile 5 has no HDR10 base layer). `hdr=1` with `type=2` also matches shows. PlexKit runs `dovi`, `hdr10plus` and `hdr` listings (movies and episodes only) and marks versions: DV (no profile) > HDR10+ > HDR10 > SDR. The filters match an item, not a version, so every version of a matched item gets the value; detail has the exact per-version range. HLG files would show as HDR10 (none to test). `includeFields=ratingKey` is **ignored** (full metadata comes back), so these listings cost as much as normal pages, but only HDR items are in them.
+- **Atmos in listings:** `Media.audioProfile` is present in listings (`dolby truehd + dolby atmos`, `dolby digital plus + dolby atmos`), so `MediaVersion.isAtmos` needs no extra request.
+- Listing items include `Media[]` → `Part[]` (with `key`, `file`, `size`, `container`) and tag arrays `Genre`, `Country`, `Collection`, `Director`, `Writer`, `Role` (top few only), but **no `Stream[]`**; that needs the detail call. **`Guid[]` (imdb/tmdb/tvdb) needs `includeGuids=1`** (verified 2026-11-26 on movie and show listings and on season and episode `children`); without it only the item's own `plex://` `guid` is present. PlexKit always sends it, because cross-server (and cross-backend) matching uses those IDs.
 - Movies also carry `Image[]`, `UltraBlurColors{topLeft,…}` (hex colours, useful for M7 backdrops), `chapterSource`, `primaryExtraKey` (trailer).
 
 ### `GET /library/metadata/{ratingKey}?includeMarkers=1&includeChapters=1`: detail
@@ -69,7 +74,7 @@ Fixtures in `Fixtures/plex/server/`. Re-record with
 - `Media.optimizedForStreaming` is an int (`0`) but `Part.optimizedForStreaming` is a bool (`false`). Not modelled; keep it that way or decode leniently.
 - **Not seen yet; mapped as optional:** `forced` on subtitle streams.
 
-### `GET /library/metadata/{ratingKey}/children`
+### `GET /library/metadata/{ratingKey}/children?includeGuids=1`
 Show → seasons (`type: season`, `index`, `parentRatingKey`); season → episodes (`index`, `parentIndex`, `grandparentRatingKey`, `grandparentTitle`). Verified.
 
 ### Images: `GET /photo/:/transcode?width=&height=&minSize=1&upscale=1&url={path}`
@@ -87,5 +92,5 @@ Server requests without a token get **401**.
 
 ## Not yet verified
 
-- **Remote-streaming refusal (`remoteStreamingNotAllowed`)**: not reproducible here, because the owner has a lifetime Plex Pass. **Assumed:** HTTP 403 on a non-local connection, detected by a one-byte pre-flight request (`checkDirectPlay`) before playback. Revisit when someone hits it.
-- Transcode decision and start (M5), `/api/v2/home/users` (M5), music item types 9/10, hubs/on deck (M7).
+- **Remote-streaming refusal (`remoteStreamingNotAllowed`)**: not reproducible here, because the owner has a lifetime Plex Pass. **Assumed:** HTTP 403 on a non-local connection, detected by a one-byte pre-flight request in `playbackSource(for:)` before playback. The pre-flight reads only the status (`URLSession.bytes`, then cancel), so a server or proxy that ignores `Range` can't make us download the file. Revisit when someone hits it.
+- Transcode decision and start (M5), `/api/v2/home/users` (M5), hubs/on deck (M7).

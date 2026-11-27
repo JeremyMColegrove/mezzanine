@@ -37,14 +37,49 @@ struct PlexServerAPI: MediaServerBackend {
         return (response.MediaContainer.Directory ?? []).compactValues().map { $0.library(serverID: serverID) }
     }
 
+    /// With `updatedSince`, runs two listings: `updatedAt>=` (metadata and files) and `lastViewedAt>=`
+    /// (watching doesn't change `updatedAt`, verified). Items in both are yielded once.
     func items(in library: Library, type: ItemType?, updatedSince: Date?) -> AsyncThrowingStream<[MediaItem], Error> {
+        let type = type ?? library.type
+        let windows: [[URLQueryItem]] = updatedSince.map { since in
+            [Endpoint.changedSince(.updatedAt, since), Endpoint.changedSince(.lastViewedAt, since)]
+        } ?? [[]]
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    var seen = Set<String>()
+                    for window in windows {
+                        let ranges = try await dynamicRanges(in: library, type: type, filters: window)
+                        for try await page in pages(in: library, type: type, filters: window) {
+                            var items = page.filter { seen.insert($0.id.key).inserted }
+                            if let ranges { items = items.map { ranges.annotate($0) } }
+                            if !items.isEmpty { continuation.yield(items) }
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func itemCount(in library: Library, type: ItemType?) async throws -> Int {
+        let request = Endpoint.items(self, library: library, type: type ?? library.type, filters: [], start: 0, size: 0)
+        let page = try await http.decode(ContainerResponse<MetadataContainer>.self, from: request, using: JSONDecoder()).MediaContainer
+        guard let total = page.totalSize ?? page.size else { throw MediaError.decoding(underlying: "no totalSize in count response") }
+        return total
+    }
+
+    /// Pages through one listing.
+    func pages(in library: Library, type: ItemType, filters: [URLQueryItem]) -> AsyncThrowingStream<[MediaItem], Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     var start = 0
                     while true {
-                        let request = Endpoint.items(self, library: library, type: type ?? library.type,
-                                                     updatedSince: updatedSince, start: start, size: pageSize)
+                        let request = Endpoint.items(self, library: library, type: type, filters: filters, start: start, size: pageSize)
                         let page = try await http.decode(ContainerResponse<MetadataContainer>.self, from: request,
                                                          using: JSONDecoder()).MediaContainer
                         let raw = page.Metadata ?? []
@@ -65,6 +100,21 @@ struct PlexServerAPI: MediaServerBackend {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// Listings carry no streams, so HDR comes from Plex's own boolean filters (verified): `dovi=1`,
+    /// `hdr10plus=1` and `hdr=1` (HDR10-compatible: includes DV profile 8 but not profile 5).
+    /// Nil for types without video.
+    func dynamicRanges(in library: Library, type: ItemType, filters: [URLQueryItem]) async throws -> ListingDynamicRanges? {
+        guard type == .movie || type == .episode else { return nil }
+        func keys(_ flag: String) async throws -> Set<String> {
+            var keys = Set<String>()
+            for try await page in pages(in: library, type: type, filters: filters + [URLQueryItem(name: flag, value: "1")]) {
+                keys.formUnion(page.map(\.id.key))
+            }
+            return keys
+        }
+        return ListingDynamicRanges(dolbyVision: try await keys("dovi"), hdr10Plus: try await keys("hdr10plus"), hdr: try await keys("hdr"))
     }
 
     func item(_ id: ItemID) async throws -> MediaItemDetail {
@@ -144,17 +194,27 @@ struct PlexServerAPI: MediaServerBackend {
             request(api, "/library/sections")
         }
 
+        enum ChangeField: String {
+            case updatedAt, lastViewedAt
+        }
+
+        /// Encodes as `updatedAt%3E=<seconds>`, i.e. field >= seconds (inclusive). Plex silently ignores
+        /// unknown filter names, so a typo here would quietly turn every sync into a full sync.
+        static func changedSince(_ field: ChangeField, _ date: Date) -> [URLQueryItem] {
+            [URLQueryItem(name: "\(field.rawValue)>", value: String(Int(date.timeIntervalSince1970)))]
+        }
+
+        static func items(_ api: PlexServerAPI, library: Library, type: ItemType, updatedSince: Date?, start: Int, size: Int) -> PlexRequest {
+            items(api, library: library, type: type, filters: updatedSince.map { changedSince(.updatedAt, $0) } ?? [], start: start, size: size)
+        }
+
         /// `includeGuids=1` adds `Guid[]` (imdb/tmdb/tvdb) to every item (verified), which
         /// cross-server matching needs.
-        static func items(_ api: PlexServerAPI, library: Library, type: ItemType, updatedSince: Date?, start: Int, size: Int) -> PlexRequest {
+        static func items(_ api: PlexServerAPI, library: Library, type: ItemType, filters: [URLQueryItem], start: Int, size: Int) -> PlexRequest {
             var query: [URLQueryItem] = []
             if let number = type.plexTypeNumber { query.append(URLQueryItem(name: "type", value: String(number))) }
             query.append(URLQueryItem(name: "includeGuids", value: "1"))
-            if let updatedSince {
-                // Encodes as `updatedAt%3E=<seconds>`, i.e. updatedAt >= seconds. Plex silently ignores
-                // unknown filter names, so a typo here would quietly turn every sync into a full sync.
-                query.append(URLQueryItem(name: "updatedAt>", value: String(Int(updatedSince.timeIntervalSince1970))))
-            }
+            query += filters
             // Both are needed: without Start, Plex may omit totalSize.
             query.append(URLQueryItem(name: "X-Plex-Container-Start", value: String(start)))
             query.append(URLQueryItem(name: "X-Plex-Container-Size", value: String(size)))
@@ -194,5 +254,27 @@ struct PlexServerAPI: MediaServerBackend {
                 URLQueryItem(name: "identifier", value: "com.plexapp.plugins.library"),
             ])
         }
+    }
+}
+
+/// Which items of one listing Plex's HDR filters matched.
+struct ListingDynamicRanges: Sendable {
+    let dolbyVision: Set<String>
+    let hdr10Plus: Set<String>
+    let hdr: Set<String>
+
+    /// Plex filters match an item, not a version, so every video version of a matched item gets the
+    /// range. Item detail has the exact per-version value.
+    func annotate(_ item: MediaItem) -> MediaItem {
+        let key = item.id.key
+        let range: DynamicRange = if dolbyVision.contains(key) { .dolbyVision(profile: nil) }
+            else if hdr10Plus.contains(key) { .hdr10Plus }
+            else if hdr.contains(key) { .hdr10 }
+            else { .sdr }
+        var item = item
+        for index in item.media.indices where item.media[index].videoCodec != nil {
+            item.media[index].dynamicRange = range
+        }
+        return item
     }
 }

@@ -317,6 +317,11 @@ extension MediaDTO {
         version.audioCodec = audioCodec
         version.audioChannels = audioChannels
         version.parts = (Part ?? []).compactValues().map(\.part)
+        // Detail has streams: take the range from the first video stream. Listings have none; see
+        // `ListingDynamicRanges`.
+        version.dynamicRange = version.parts.lazy.flatMap(\.streams).first { $0.kind == .video }?.dynamicRange
+        // Plex reports Atmos only as text, e.g. "dolby truehd + dolby atmos" (also in listings).
+        version.isAtmos = audioProfile?.localizedCaseInsensitiveContains("atmos") ?? false
         return version
     }
 }
