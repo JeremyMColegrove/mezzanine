@@ -18,6 +18,6 @@ let package = Package(
     targets: [
         .target(name: "AppCore", dependencies: ["MediaCore", "PlexKit", "LibraryStore", "PlaybackKit", "DesignSystem"]),
         // The tests may name concrete backends (the live sync integration test uses PlexKit).
-        .testTarget(name: "AppCoreTests", dependencies: ["AppCore", "MediaCore", "PlexKit", "LibraryStore"]),
+        .testTarget(name: "AppCoreTests", dependencies: ["AppCore", "MediaCore", "PlexKit", "LibraryStore", "PlaybackKit"]),
     ]
 )

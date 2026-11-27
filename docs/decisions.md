@@ -119,3 +119,37 @@ These change the brief; later milestones follow them.
 - **Video quality, stability and freedom from bugs are the product's selling point.** Most files are MKV, so Dolby Vision, HDR and passthrough must work from MKV. Plan: `docs/native-engine-plan.md` (FFmpeg demux, then Apple's sample-buffer renderers, libdovi for DV profile 7 → 8.1, the app draws all subtitles, MPV only as a fallback).
 - **Milestone order:** M3 (done) → **native engine** (starts with the go/no-go spike) → M4. The background sync coordinator stays at the start of M4.
 - **Owner's test hardware:** Apple TV 4K, a Dolby Vision TV, 5.1 surround without Atmos, a Mac (M4 Pro), an iPhone 18 Pro. Atmos passthrough can be implemented, but the owner can't confirm the Atmos objects themselves.
+
+## Playback planner (2026-11-27)
+
+- **Conversion happens in the app, not on the server** (owner): the server only direct-plays the file's bytes, because other users' servers are unknown hardware and Plex versions. Server transcoding is only the bandwidth fallback (M5). The native sample-buffer engine is preferred over remuxing to HLS for AVPlayer (HLS can't carry TrueHD/DTS losslessly). See playback-architecture.md.
+- **New `PlaybackPlanner` package** (MediaCore only; the lint forbids other imports): `PlaybackPlanner.plan` turns facts + environment + preferences + track selection into a `PlaybackPlan`. It replaces `EngineSelector` and `SubtitlePolicy` (moved in, M3 rules unchanged with today's engines) and the session's own track picking. PlaybackKit re-exports it (`@_exported import`), so `EngineChoice` etc. need no extra import.
+- **The best plan wins, not the first engine:** each playable engine gets a plan; best picture, then Atmos, then channels; ties by native → AVPlayer → MPV. Found by the "more capability is never worse" property test (SDR-base Dolby Vision on an HDR display).
+- ~~HEVC level correction~~ (removed the same day): the spike's level-6.1 diagnosis was wrong; the real cause was an `hvcC` without parameter sets (see "Native engine core"). `MediaStream.level` stays, as information.
+- **Defaults chosen without asking (owner may change):** profile 7 → 8.1 conversion with a note; audio track = choice, then the preferred language (its selected, default, then first track), then the file's selected/default/first, without quality scoring yet; subtitles: the preferred language's non-forced track first.
+- **Session fallback:** an engine that fails to open (`cannotOpen`, `unsupported`, `engine`) is excluded and the session re-plans; network errors are thrown at once. The failed player is stopped.
+
+
+## Owner answers after the planner (2026-11-27)
+
+- **Profile 7: keep converting to 8.1 by default.** It is the best picture on Apple hardware for both FEL and MEL. MPV offers nothing better, since it can't output Dolby Vision. The "base layer" setting stays as a hidden escape hatch for a file whose conversion looks wrong; no "use MPV" option.
+- **Lossless audio first** (TrueHD/DTS-HD decoded to PCM over an EAC3 Atmos track) is the confirmed default.
+- **Minimum Apple TV: Apple TV 4K 3rd generation (2022, A15) and later.** That model is what is tested; older ones aren't. No Apple TV decodes AV1 in hardware, so AV1 on tvOS goes to MPV (software decoding), and Dolby Vision profile 10 with it.
+
+## Native engine core (2026-11-27)
+
+- **Built and passing the shared contract**; details and test list in native-engine-plan.md "Step 2". Plans reach engines on `PlayerSource.plan` (optional; engines have defaults), so the contract suite didn't change.
+- **`hvcC` without parameter sets is rebuilt from the first packet's in-band VPS/SPS/PPS.** This, not the HEVC level, was why the Blocks P5 file failed. The level rewriting was removed from the planner and the engine.
+- **Colour extensions are required** on the format description (VideoToolbox decodes HDR10 as BT.709 without them); taken from the stream's parameter sets first, then the container.
+- **`NativeFeature`** in `DeviceCapabilities` lists what the native engine can do; the planner plans only those. Built so far: none of the optional features.
+- **The native engine stays off in the app** until bitmap subtitles (step 5), so PGS isn't hidden on files MPV shows it for today.
+- **FFmpeg logging is limited to errors** (it writes to stderr and could print URLs with tokens).
+- **Test-code lesson:** an `NSWindow` made in code is released on `close()` unless `isReleasedWhenClosed = false`; that crashed the test process.
+
+## Native engine audio (2026-11-27, step 3)
+
+- **AC3/EAC3 are always handed to the system compressed** on the native engine (and AVPlayer), not only when the output is a receiver: the system bitstreams or decodes them, and its decoding keeps Atmos on spatial-audio headphones. The planner's `.passthrough` now means this; notes still say when the output can't keep Atmos. `NativeFeature.built = [.passthrough]`.
+- **Track switches and audio-delay changes restart only the audio**, so the picture never stops; the restarted audio starts 0.4 s ahead while playing.
+- **Audio session** configured by the native engine on iOS/tvOS (see native-engine-plan.md "Step 3").
+- **Native engine still off in the app** (owner, 2026-11-27: keep it off until PGS subtitles).
+

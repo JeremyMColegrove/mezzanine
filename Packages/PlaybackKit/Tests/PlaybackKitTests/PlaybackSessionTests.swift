@@ -22,6 +22,8 @@ final class FakePlayer: PlayerAdapter {
     var drawsSubtitles: Bool { engine == .mpv }
     var currentSubtitle: SubtitleText?
     private(set) var loaded: (source: PlayerSource, startAt: TimeInterval)?
+    /// Thrown by `load`, to test engine fallback.
+    var loadError: PlaybackError?
     private(set) var calls: [String] = []
     private let embeddedSubtitles: Int
 
@@ -33,6 +35,7 @@ final class FakePlayer: PlayerAdapter {
     }
 
     func load(_ source: PlayerSource, startAt: TimeInterval) async throws {
+        if let loadError { throw loadError }
         loaded = (source, startAt)
         currentTime = startAt
         availableSubtitleTracks = (0..<embeddedSubtitles).map { Track(id: TrackID(rawValue: "s\($0)"), kind: .subtitle) }
@@ -135,11 +138,13 @@ enum Episode {
     let clock = Clock()
     private(set) var created: [FakePlayer] = []
 
-    func session() -> (PlaybackSession, () -> [FakePlayer]) {
+    /// - Parameter failing: engines whose `load` throws that error.
+    func session(failing: [EngineChoice: PlaybackError] = [:]) -> (PlaybackSession, () -> [FakePlayer]) {
         var players: [FakePlayer] = []
         let clock = clock
         let session = PlaybackSession(backend: server, now: { clock.time }) { engine in
             let player = FakePlayer(engine: engine)
+            player.loadError = failing[engine]
             players.append(player)
             return player
         }
@@ -175,6 +180,48 @@ enum Episode {
         #expect(session.subtitleStreams.map(\.id) == ["s-en", "s-fr", "x-srt"], "PGS and ASS are not offered on AVPlayer")
         #expect(session.selectedAudio?.id == "a-en")
         #expect(player.selectedSubtitleTrack == nil, "subtitles off by default")
+    }
+
+    @Test func thePlanIsExposed() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail())
+        let plan = try #require(session.plan)
+        #expect(plan.engine == .avPlayer)
+        #expect(plan.fallbacks == [.mpv])
+        #expect(plan.audio?.streamID == "a-en")
+        #expect(plan.video?.dolbyVision == .baseLayer, "the conservative environment assumes an SDR display")
+    }
+
+    /// An engine that can't open the file hands over to the plan's next engine, at the same position.
+    @Test func failedOpenFallsBackToTheNextEngine() async throws {
+        let (session, players) = session(failing: [.avPlayer: .cannotOpen("refused")])
+        try await session.start(Episode.detail(resume: 400))
+        #expect(players().map(\.engine) == [.avPlayer, .mpv])
+        #expect(players()[0].calls == ["stop"], "the failed player is released")
+        let mpv = try player(session)
+        #expect(mpv.loaded?.startAt == 400)
+        #expect(mpv.calls == ["play"])
+        #expect(session.engine == .mpv)
+        #expect(session.plan?.engine == .mpv)
+        #expect(session.plan?.fallbacks == [])
+        #expect(session.subtitleStreams.count == 5, "MPV's subtitles, not AVPlayer's")
+    }
+
+    @Test func networkFailuresDontTryAnotherEngine() async throws {
+        let (session, players) = session(failing: [.avPlayer: .network("offline")])
+        await #expect(throws: PlaybackSession.SessionError.playback(.network("offline"))) {
+            try await session.start(Episode.detail())
+        }
+        #expect(players().map(\.engine) == [.avPlayer])
+    }
+
+    @Test func whenEveryEngineFailsTheLastErrorIsThrown() async throws {
+        let (session, players) = session(failing: [.avPlayer: .unsupported("a"), .mpv: .engine("b")])
+        await #expect(throws: PlaybackSession.SessionError.playback(.engine("b"))) {
+            try await session.start(Episode.detail())
+        }
+        #expect(players().map(\.engine) == [.avPlayer, .mpv])
+        #expect(session.player == nil)
     }
 
     @Test func explicitStartOverridesResume() async throws {
@@ -349,13 +396,5 @@ enum Episode {
         let (session, _) = session()
         let empty = MediaItemDetail(item: MediaItem(id: ItemID(serverID: "s", key: "1"), type: .movie, title: "M"))
         await #expect(throws: PlaybackSession.SessionError.noPlayableVersion) { try await session.start(empty) }
-    }
-}
-
-@Suite struct LanguageTests {
-    @Test(arguments: [("en", "eng", true), ("en-US", "en", true), ("fre", "fr", true), ("fre", "fra", true), ("ger", "de", true),
-                      ("chi", "zh", true), ("en", "fr", false), (nil, "en", false), ("", "en", false), ("und", "und", true)])
-    func matching(lhs: String?, rhs: String?, same: Bool) {
-        #expect(Language.same(lhs, rhs) == same)
     }
 }

@@ -16,8 +16,8 @@ check() {
   [[ -n "$hits" ]] && fail "$description" "$hits"
 }
 
-OUTSIDE_PLEXKIT=(Packages/MediaCore/Sources Packages/LibraryStore/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
-OUTSIDE_PLAYBACKKIT=(Packages/MediaCore/Sources Packages/PlexKit/Sources Packages/LibraryStore/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
+OUTSIDE_PLEXKIT=(Packages/MediaCore/Sources Packages/LibraryStore/Sources Packages/PlaybackPlanner/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
+OUTSIDE_PLAYBACKKIT=(Packages/MediaCore/Sources Packages/PlaybackPlanner/Sources Packages/PlexKit/Sources Packages/LibraryStore/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
 
 # Rule 2: only PlexKit knows about Plex URLs and headers.
 check "Plex headers/hosts outside PlexKit" 'X-Plex-|plex\.tv|plex\.direct|/library/(sections|metadata|parts)' "${OUTSIDE_PLEXKIT[@]}"
@@ -33,6 +33,12 @@ check "backend-specific code in MediaCore" '[Pp]lex|[Jj]ellyfin' Packages/MediaC
 
 # Rule 3: player engines stay behind PlayerAdapter.
 check "player engine imported outside PlaybackKit" '^\s*(@preconcurrency\s+)?import\s+(AVKit|Libmpv|MPVKit)\b' "${OUTSIDE_PLAYBACKKIT[@]}"
+
+# The playback planner is a pure function of value types: Foundation and MediaCore only, so every
+# decision is testable without a device (docs/playback-architecture.md).
+hits=$(grep -rnE --include='*.swift' '^\s*(@preconcurrency\s+|@_exported\s+|@testable\s+)?import\s+' Packages/PlaybackPlanner/Sources 2>/dev/null \
+  | grep -vE 'import\s+(Foundation|MediaCore)\s*$' || true)
+[[ -n "$hits" ]] && fail "PlaybackPlanner imports something other than Foundation/MediaCore" "$hits"
 
 # Storage stays in LibraryStore.
 check "GRDB imported outside LibraryStore" '^\s*import\s+GRDB\b' Packages/PlexKit/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps

@@ -59,14 +59,18 @@ public struct SidecarSubtitle: Sendable, Equatable {
 public struct PlayerSource: Sendable, Equatable {
     public var source: PlaybackSource
     public var sidecarSubtitles: [SidecarSubtitle]
+    /// How to play it (Dolby Vision handling, HEVC level…). Engines that need it (the native engine)
+    /// use sensible defaults without one.
+    public var plan: PlaybackPlan?
 
-    public init(source: PlaybackSource, sidecarSubtitles: [SidecarSubtitle] = []) {
+    public init(source: PlaybackSource, sidecarSubtitles: [SidecarSubtitle] = [], plan: PlaybackPlan? = nil) {
         self.source = source
         self.sidecarSubtitles = sidecarSubtitles
+        self.plan = plan
     }
 
-    public init(url: URL, sidecarSubtitles: [SidecarSubtitle] = []) {
-        self.init(source: PlaybackSource(url: url), sidecarSubtitles: sidecarSubtitles)
+    public init(url: URL, sidecarSubtitles: [SidecarSubtitle] = [], plan: PlaybackPlan? = nil) {
+        self.init(source: PlaybackSource(url: url), sidecarSubtitles: sidecarSubtitles, plan: plan)
     }
 }
 
@@ -132,7 +136,7 @@ public protocol PlayerAdapter: AnyObject {
     var supportsAudioDelay: Bool { get }
 
     /// True when the engine renders subtitles into the picture itself (MPV); false when the app
-    /// draws `currentSubtitle` over the video (AVPlayer).
+    /// draws `currentSubtitle` over the video (AVPlayer, native).
     var drawsSubtitles: Bool { get }
     /// The subtitle text to show now, for engines that don't draw subtitles. For MPV, the text of
     /// the current text subtitle (for tests and accessibility); nil for bitmap subtitles.

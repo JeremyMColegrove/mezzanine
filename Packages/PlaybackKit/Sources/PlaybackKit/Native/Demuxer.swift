@@ -1,0 +1,167 @@
+import Foundation
+import Libavcodec
+import Libavformat
+import Libavutil
+
+/// One open file or HTTP stream (libavformat). Not thread-safe: after `open`, only the native
+/// engine's demux thread uses it, and it closes it.
+final class Demuxer {
+    struct Stream {
+        enum Kind { case video, audio, subtitle, other }
+        let index: Int32
+        let kind: Kind
+        let codecID: AVCodecID
+        let codecName: String
+        let timeBase: AVRational
+        let language: String?
+        let title: String?
+        let isDefault: Bool
+        let isForced: Bool
+        /// Not a real track: cover art and other attached pictures.
+        let isAttachedPicture: Bool
+    }
+
+    private(set) var context: UnsafeMutablePointer<AVFormatContext>?
+    private let interrupt: InterruptFlag
+    private(set) var streams: [Stream] = []
+    /// The file's own start time, subtracted from every timestamp so playback times start at 0.
+    private(set) var startTime: TimeInterval = 0
+    private(set) var duration: TimeInterval?
+
+    init(interrupt: InterruptFlag) {
+        self.interrupt = interrupt
+        // FFmpeg logs to stderr; errors only, and never at a level that prints URLs with tokens.
+        Self.quietLogging
+    }
+
+    private static let quietLogging: Void = av_log_set_level(AV_LOG_ERROR)
+
+    deinit { close() }
+
+    /// Opens `url` and reads the stream headers. Throws `PlaybackError.cannotOpen` (or `.network`).
+    func open(url: URL, headers: [String: String], timeout: TimeInterval) throws {
+        close()
+        var context = avformat_alloc_context()
+        guard context != nil else { throw PlaybackError.engine("out of memory") }
+        context!.pointee.interrupt_callback = AVIOInterruptCB(
+            callback: InterruptFlag.callback, opaque: Unmanaged.passUnretained(interrupt).toOpaque())
+
+        var options: OpaquePointer?
+        defer { av_dict_free(&options) }
+        if !url.isFileURL {
+            let headerLines = headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)\r\n" }.joined()
+            if !headerLines.isEmpty { av_dict_set(&options, "headers", headerLines, 0) }
+            av_dict_set(&options, "user_agent", "Streamarr", 0)
+            av_dict_set(&options, "reconnect", "1", 0)
+            av_dict_set(&options, "reconnect_streamed", "1", 0)
+            av_dict_set(&options, "reconnect_on_network_error", "1", 0)
+            av_dict_set(&options, "reconnect_delay_max", "4", 0)
+            av_dict_set(&options, "rw_timeout", "15000000", 0)          // microseconds
+        }
+        let location = url.isFileURL ? url.path : url.absoluteString
+
+        interrupt.setDeadline(after: timeout)
+        defer { interrupt.setDeadline(after: nil) }
+        var result = avformat_open_input(&context, location, nil, &options)
+        guard result >= 0, let opened = context else {
+            throw Self.openError(result, interrupted: interrupt.shouldInterrupt)
+        }
+        self.context = opened
+        result = avformat_find_stream_info(opened, nil)
+        guard result >= 0 else {
+            close()
+            throw Self.openError(result, interrupted: interrupt.shouldInterrupt)
+        }
+
+        let format = opened.pointee
+        startTime = format.start_time == FFmpeg.noTimestamp ? 0 : Double(format.start_time) / Double(FFmpeg.timeBase)
+        duration = format.duration == FFmpeg.noTimestamp || format.duration <= 0 ? nil : Double(format.duration) / Double(FFmpeg.timeBase)
+        streams = (0..<Int(format.nb_streams)).compactMap { index in
+            guard let stream = format.streams[index], let parameters = stream.pointee.codecpar else { return nil }
+            let kind: Stream.Kind = switch parameters.pointee.codec_type {
+            case AVMEDIA_TYPE_VIDEO: .video
+            case AVMEDIA_TYPE_AUDIO: .audio
+            case AVMEDIA_TYPE_SUBTITLE: .subtitle
+            default: .other
+            }
+            let disposition = stream.pointee.disposition
+            return Stream(index: Int32(index), kind: kind, codecID: parameters.pointee.codec_id,
+                          codecName: FFmpeg.codecName(parameters.pointee.codec_id), timeBase: stream.pointee.time_base,
+                          language: Self.metadata(stream.pointee.metadata, "language"),
+                          title: Self.metadata(stream.pointee.metadata, "title"),
+                          isDefault: disposition & AV_DISPOSITION_DEFAULT != 0,
+                          isForced: disposition & AV_DISPOSITION_FORCED != 0,
+                          isAttachedPicture: disposition & AV_DISPOSITION_ATTACHED_PIC != 0)
+        }
+    }
+
+    func parameters(of index: Int32) -> UnsafeMutablePointer<AVCodecParameters>? {
+        guard let context, index >= 0, index < Int32(context.pointee.nb_streams) else { return nil }
+        return context.pointee.streams[Int(index)]?.pointee.codecpar
+    }
+
+    /// Reads the next packet into `packet`. Returns false at the end of the file; throws on errors.
+    func read(into packet: UnsafeMutablePointer<AVPacket>) throws -> Bool {
+        guard let context else { return false }
+        var damaged = 0
+        while true {
+            let result = av_read_frame(context, packet)
+            if result >= 0 { return true }
+            if result == FFmpeg.endOfFile { return false }
+            if interrupt.isStopped { throw CancellationError() }
+            if FFmpeg.isNetworkError(result) || result == FFmpeg.exit {
+                throw PlaybackError.network(FFmpeg.message(result))
+            }
+            // A damaged packet: libavformat moves on at the next read. The packet is blank, and
+            // handing it on would look like the end of the stream to a decoder, so read again.
+            if result == FFmpeg.invalidData, damaged < 1000 {
+                damaged += 1
+                av_packet_unref(packet)
+                continue
+            }
+            throw PlaybackError.engine("read failed: \(FFmpeg.message(result))")
+        }
+    }
+
+    /// Positions the file at the last keyframe of stream `index` at or before `time` (playback time).
+    func seek(to time: TimeInterval, keyframesOf index: Int32?) throws {
+        guard let context else { return }
+        let fileTime = max(0, time) + startTime
+        let result: Int32
+        if let index, let stream = streams.first(where: { $0.index == index }) {
+            result = av_seek_frame(context, index, FFmpeg.timestamp(fileTime, stream.timeBase), AVSEEK_FLAG_BACKWARD)
+        } else {
+            result = av_seek_frame(context, -1, Int64(fileTime * Double(FFmpeg.timeBase)), AVSEEK_FLAG_BACKWARD)
+        }
+        if result < 0 {
+            if interrupt.isStopped { throw CancellationError() }
+            // Some files can't seek backwards to before the first keyframe: go to the start instead.
+            if av_seek_frame(context, -1, Int64(startTime * Double(FFmpeg.timeBase)), AVSEEK_FLAG_BACKWARD) < 0 {
+                throw PlaybackError.engine("seek failed: \(FFmpeg.message(result))")
+            }
+        }
+    }
+
+    func close() {
+        if context != nil { avformat_close_input(&context) }
+        context = nil
+        streams = []
+    }
+
+    private static func metadata(_ dictionary: OpaquePointer?, _ key: String) -> String? {
+        guard let entry = av_dict_get(dictionary, key, nil, 0), let value = entry.pointee.value else { return nil }
+        let string = String(cString: value)
+        return string.isEmpty || string == "und" ? nil : string
+    }
+
+    private static func openError(_ code: Int32, interrupted: Bool) -> PlaybackError {
+        if interrupted { return .cannotOpen("timed out opening the file") }
+        switch code {
+        case FFmpeg.httpNotFound, -ENOENT: return .cannotOpen("not found")
+        case FFmpeg.httpUnauthorized, FFmpeg.httpForbidden: return .cannotOpen("access denied (HTTP \(code == FFmpeg.httpForbidden ? 403 : 401))")
+        case FFmpeg.invalidData: return .cannotOpen("not a media file")
+        default:
+            return FFmpeg.isNetworkError(code) ? .network(FFmpeg.message(code)) : .cannotOpen(FFmpeg.message(code))
+        }
+    }
+}

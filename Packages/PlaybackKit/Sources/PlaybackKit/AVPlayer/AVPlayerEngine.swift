@@ -18,7 +18,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
 
     /// For the video layer (`AVPlayerLayer`) of the player view.
     public let player = AVPlayer()
-    private let session: URLSession
+    private let sidecarLoader: SidecarLoader
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.AVPlayer")
 
     public private(set) var state: PlayerState = .idle { didSet { if state != oldValue { continuation.yield(.state(state)) } } }
@@ -40,7 +40,6 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     private var audioOptions: [TrackID: AVMediaSelectionOption] = [:]
     private var legibleOptions: [TrackID: AVMediaSelectionOption] = [:]
     private var sidecars: [TrackID: SidecarSubtitle] = [:]
-    private var sidecarTimelines: [TrackID: SubtitleTimeline] = [:]
     private var activeTimeline: SubtitleTimeline?
     private var legibleOutput: AVPlayerItemLegibleOutput?
     /// Embedded subtitle changes waiting for their (offset) display time.
@@ -52,7 +51,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     /// - Parameter muted: tests play without sound.
     public init(muted: Bool = false, session: URLSession = .shared) {
         (events, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
-        self.session = session
+        sidecarLoader = SidecarLoader(session: session)
         super.init()
         player.isMuted = muted
         // Track choices are ours (PlaybackSession applies the user's), not the system's.
@@ -217,7 +216,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         audibleGroup = nil
         legibleGroup = nil
         activeTimeline = nil
-        sidecarTimelines = [:]
+        sidecarLoader.removeAll()
         selectedSubtitleTrack = nil
         availableAudioTracks = []
         availableSubtitleTracks = []
@@ -270,31 +269,12 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         if let option = legibleOptions[id], let legibleGroup {
             item.select(option, in: legibleGroup)
         } else if let sidecar = sidecars[id] {
-            activeTimeline = try await timeline(for: sidecar)
+            activeTimeline = try await sidecarLoader.timeline(for: sidecar)
             updateSidecarSubtitle()
         } else {
             return
         }
         selectedSubtitleTrack = id
-    }
-
-    private func timeline(for sidecar: SidecarSubtitle) async throws -> SubtitleTimeline {
-        if let cached = sidecarTimelines[sidecar.trackID] { return cached }
-        do {
-            var request = URLRequest(url: sidecar.url, timeoutInterval: 30)
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                throw PlaybackError.cannotOpen("subtitle download failed (HTTP \(http.statusCode))")
-            }
-            let timeline = SubtitleTimeline(try SubtitleParser.parse(data, format: sidecar.format))
-            sidecarTimelines[sidecar.trackID] = timeline
-            return timeline
-        } catch let error as PlaybackError {
-            throw error
-        } catch {
-            throw PlaybackError.cannotOpen("subtitle: \(error.localizedDescription)")
-        }
     }
 
     public func setSubtitleOffset(_ seconds: Double) {

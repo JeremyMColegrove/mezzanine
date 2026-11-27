@@ -82,6 +82,9 @@ public struct MediaStream: Sendable, Equatable, Codable {
     public var width: Int?
     public var height: Int?
     public var frameRate: Double?
+    /// Codec level as the bitstream signals it: H.264 level × 10 (41 = 4.1), HEVC `general_level_idc`
+    /// = level × 30 (153 = 5.1, 183 = 6.1). For information (stats overlay).
+    public var level: Int?
     public var colorSpace: String?
     public var colorRange: String?
     public var dolbyVision: DolbyVision?

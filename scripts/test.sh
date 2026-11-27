@@ -12,7 +12,7 @@ LOGS="$ROOT/.build/test-logs"
 DERIVED="$ROOT/.build/DerivedData"
 mkdir -p "$LOGS"
 
-PACKAGES=(MediaCore PlexKit DesignSystem LibraryStore PlaybackKit AppCore)
+PACKAGES=(MediaCore PlexKit DesignSystem LibraryStore PlaybackPlanner PlaybackKit AppCore)
 [[ -n "${ONLY:-}" ]] && PACKAGES=("$ONLY")
 
 FAILED=()

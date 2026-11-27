@@ -87,6 +87,7 @@ struct StreamDTO: Decodable {
     let width: Int?
     let height: Int?
     let frameRate: Double?
+    let level: Int?
     let colorSpace: String?
     let colorRange: String?
     let samplingRate: Int?
@@ -103,7 +104,7 @@ struct StreamDTO: Decodable {
         case id, streamType, codec, index, language, languageCode, languageTag, title, displayTitle,
              extendedDisplayTitle, selected, forced, channels, audioChannelLayout, bitDepth,
              colorPrimaries, colorTrc, profile, key, format, codecID, width, height, frameRate,
-             colorSpace, colorRange, samplingRate, bitrate, DOVIPresent, DOVIProfile, DOVILevel,
+             level, colorSpace, colorRange, samplingRate, bitrate, DOVIPresent, DOVIProfile, DOVILevel,
              DOVIBLCompatID, DOVIELPresent, DOVIVersion, HDR10PlusPresent
         case isDefault = "default"
     }
@@ -373,6 +374,7 @@ extension StreamDTO {
         stream.width = width
         stream.height = height
         stream.frameRate = frameRate
+        if stream.kind == .video { stream.level = level }
         stream.colorSpace = colorSpace
         stream.colorRange = colorRange
         stream.samplingRate = samplingRate

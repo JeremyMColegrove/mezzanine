@@ -3,13 +3,13 @@ import MediaCore
 import Observation
 import os
 
-/// Owns one viewing: picks the version and audio track, chooses the engine, resumes, applies
-/// remembered tracks and offsets, reports progress to the server, and raises the skip and
-/// next-episode prompts from markers.
+/// Owns one viewing: plans it (`PlaybackPlanner`: engine, tracks, video and audio handling), opens
+/// it in the planned engine (falling back to the next one if that fails), resumes, applies offsets,
+/// reports progress to the server, and raises the skip and next-episode prompts from markers.
 ///
-/// Tracks are chosen here in the backend's terms (`MediaStream`s), then mapped to the engine's
-/// tracks by position: the n-th audio stream of the file is the engine's n-th audio track. Sidecar
-/// subtitles map by stream ID.
+/// Tracks are chosen by the planner in the backend's terms (`MediaStream`s), then mapped to the
+/// engine's tracks by position: the n-th audio stream of the file is the engine's n-th audio track.
+/// Sidecar subtitles map by stream ID.
 @MainActor
 @Observable
 public final class PlaybackSession {
@@ -48,6 +48,8 @@ public final class PlaybackSession {
     public private(set) var version: MediaVersion?
     public private(set) var part: MediaPart?
     public private(set) var engine: EngineChoice?
+    /// How the current file plays: engine, Dolby Vision/HDR handling, audio mode, notes (stats overlay).
+    public private(set) var plan: PlaybackPlan?
     public private(set) var audioStreams: [MediaStream] = []
     /// Only the subtitles the current engine can show (`SubtitlePolicy`).
     public private(set) var subtitleStreams: [MediaStream] = []
@@ -62,7 +64,13 @@ public final class PlaybackSession {
 
     private let backend: any MediaServerBackend
     private let makePlayer: @MainActor (EngineChoice) throws -> any PlayerAdapter
-    private let device: DeviceCapabilities
+    private let environment: PlaybackEnvironment
+    private var facts: MediaFacts?
+    /// Engines that couldn't open the current part: later re-plans (track switches) leave them out.
+    private var failedEngines: Set<EngineChoice> = []
+    /// Bumped by every subtitle selection, so a slow one (a sidecar download) can't win over a newer one.
+    private var subtitleRequest = 0
+    private var plannerPreferences = PlaybackPreferences()
     private let now: @MainActor () -> TimeInterval
     private let timelineInterval: TimeInterval
     private var next: MediaItem?
@@ -74,14 +82,17 @@ public final class PlaybackSession {
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Session")
 
     /// - Parameters:
-    ///   - makePlayer: builds the engine `EngineSelector` chose.
+    ///   - environment: the device's capabilities, display and audio route, for the planner.
+    ///   - makePlayer: builds the engine the plan chose. Throwing `PlaybackError` moves on to the
+    ///     plan's next engine.
     ///   - timelineInterval: progress reports while playing (the brief: every 10 s).
-    public init(backend: any MediaServerBackend, device: DeviceCapabilities = DeviceCapabilities(),
+    public init(backend: any MediaServerBackend,
+                environment: PlaybackEnvironment = .conservative(platform: .current),
                 timelineInterval: TimeInterval = 10,
                 now: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
                 makePlayer: @escaping @MainActor (EngineChoice) throws -> any PlayerAdapter) {
         self.backend = backend
-        self.device = device
+        self.environment = environment
         self.timelineInterval = timelineInterval
         self.now = now
         self.makePlayer = makePlayer
@@ -118,26 +129,23 @@ public final class PlaybackSession {
         nextUpDismissed = false
 
         audioStreams = part.streams.filter { $0.kind == .audio }
-        let audio = audioStreams.first { Language.same($0.languageTag ?? $0.languageCode, preferences.audioLanguage) }
-            ?? audioStreams.first(where: \.selected) ?? audioStreams.first(where: \.isDefault) ?? audioStreams.first
-        let engine = EngineSelector.choose(version: version, part: part, audio: audio, device: device)
-        let subtitle = preferences.subtitleLanguage.flatMap { language in
-            Self.offeredSubtitles(part, on: engine).first { Language.same($0.languageTag ?? $0.languageCode, language) && !$0.forced }
-                ?? Self.offeredSubtitles(part, on: engine).first { Language.same($0.languageTag ?? $0.languageCode, language) }
-        }
-        try await open(engine: engine, at: startAt ?? Self.resumePosition(for: detail.item), audio: audio,
-                       subtitle: subtitle, subtitleOffset: preferences.subtitleOffset)
+        failedEngines = []
+        let facts = MediaFacts(version: version, part: part)
+        self.facts = facts
+        plannerPreferences = PlaybackPreferences(audioLanguage: preferences.audioLanguage,
+                                                 subtitleLanguage: preferences.subtitleLanguage)
+        let plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences)
+        try await open(plan, at: startAt ?? Self.resumePosition(for: detail.item), selection: TrackSelection(),
+                       subtitleOffset: preferences.subtitleOffset)
         player?.play()
     }
 
-    private static func offeredSubtitles(_ part: MediaPart, on engine: EngineChoice) -> [MediaStream] {
-        part.streams.filter { SubtitlePolicy.isOffered($0, on: engine) }
-    }
-
-    /// Creates the engine, loads the part at `position` and applies the tracks.
-    private func open(engine: EngineChoice, at position: TimeInterval, audio: MediaStream?, subtitle: MediaStream?,
+    /// Opens the part in the plan's engine at `position` and applies the plan's tracks. If the
+    /// engine can't open it, re-plans without that engine and tries the next one; the error is
+    /// thrown only when no engine is left (or the failure is the network's, which every engine shares).
+    private func open(_ plan: PlaybackPlan, at position: TimeInterval, selection: TrackSelection,
                       subtitleOffset: Double) async throws {
-        guard let part else { throw SessionError.noPlayableVersion }
+        guard let part, let facts else { throw SessionError.noPlayableVersion }
         player?.stop()
         let source: PlaybackSource
         do {
@@ -151,19 +159,61 @@ public final class PlaybackSession {
             return SidecarSubtitle(id: stream.id, url: url, format: stream.format ?? stream.codec ?? "", language: stream.languageTag ?? stream.languageCode,
                                    title: stream.displayTitle)
         }
-        let player: any PlayerAdapter
-        do {
-            player = try makePlayer(engine)
-            try await player.load(PlayerSource(source: source, sidecarSubtitles: sidecars), startAt: position)
-        } catch let error as PlaybackError {
-            throw SessionError.playback(error)
+
+        var plan = plan
+        // The plan for the next engine after `plan.engine` failed with `error`; throws when there is none.
+        func fallback(after error: PlaybackError) throws -> PlaybackPlan {
+            failedEngines.insert(plan.engine)
+            let remaining = plannerEnvironment
+            let next = PlaybackPlanner.plan(facts, environment: remaining, preferences: plannerPreferences, choice: selection)
+            guard error.allowsEngineFallback, !remaining.device.engines.isEmpty, !failedEngines.contains(next.engine) else {
+                throw SessionError.playback(error)
+            }
+            Self.logger.error("""
+                \(plan.engine.rawValue, privacy: .public) couldn't open the file (\(String(describing: error), privacy: .public)); \
+                trying \(next.engine.rawValue, privacy: .public)
+                """)
+            return next
         }
+        while true {
+            let player: any PlayerAdapter
+            do {
+                player = try makePlayer(plan.engine)
+            } catch let error as PlaybackError {
+                plan = try fallback(after: error)
+                continue
+            }
+            do {
+                try await player.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan), startAt: position)
+            } catch let error as PlaybackError {
+                player.stop()
+                plan = try fallback(after: error)
+                continue
+            }
+            await adopt(player, plan: plan, part: part, subtitleOffset: subtitleOffset)
+            return
+        }
+    }
+
+    /// The environment for planning the current part: without the engines that couldn't open it.
+    private var plannerEnvironment: PlaybackEnvironment {
+        var remaining = environment
+        remaining.device.engines.subtract(failedEngines)
+        return remaining
+    }
+
+    /// Makes `player` the session's player and applies the plan's tracks.
+    private func adopt(_ player: any PlayerAdapter, plan: PlaybackPlan, part: MediaPart, subtitleOffset: Double) async {
         self.player = player
-        self.engine = engine
-        subtitleStreams = Self.offeredSubtitles(part, on: engine)
+        self.plan = plan
+        engine = plan.engine
+        let offered = Set(plan.subtitles.offered)
+        subtitleStreams = part.streams.filter { $0.kind == .subtitle && offered.contains($0.id) }
+        let audio = plan.audio.flatMap { audio in audioStreams.first { $0.id == audio.streamID } }
         if let audio { selectAudioTrack(audio, on: player) }
         selectedAudio = audio
         player.setSubtitleOffset(subtitleOffset)
+        let subtitle = plan.subtitles.streamID.flatMap { id in subtitleStreams.first { $0.id == id } }
         try? await selectSubtitleTrack(subtitle, on: player)
         observe(player)
     }
@@ -201,19 +251,23 @@ public final class PlaybackSession {
 
     // MARK: Tracks
 
-    /// Switching to audio the current engine can't play (DTS while on AVPlayer) reopens the file
-    /// in MPV at the same position.
+    /// Switching to audio the current engine can't play (DTS while on AVPlayer) re-plans with that
+    /// track and reopens the file in the engine the new plan picks, at the same position.
     public func selectAudio(_ stream: MediaStream) async throws {
-        guard let player, let engine else { return }
-        if !EngineSelector.engine(engine, plays: stream) {
-            Self.logger.info("Audio \(stream.codec ?? "?", privacy: .public) needs MPV; reopening")
-            let position = player.currentTime
-            let subtitle = selectedSubtitle.flatMap { SubtitlePolicy.isOffered($0, on: .mpv) ? $0 : nil }
-            try await open(engine: .mpv, at: position, audio: stream, subtitle: subtitle, subtitleOffset: player.subtitleOffset)
-            self.player?.play()
-        } else {
+        guard let player, let engine, let facts else { return }
+        let selection = TrackSelection(audio: stream.id, subtitle: selectedSubtitle.map { .stream($0.id) } ?? .off)
+        if PlaybackPlanner.engine(engine, plays: stream.id, in: facts) {
             selectAudioTrack(stream, on: player)
             selectedAudio = stream
+            // The same engine, so the plan for it alone: its audio part now describes this track.
+            var current = environment
+            current.device.engines = [engine]
+            plan = PlaybackPlanner.plan(facts, environment: current, preferences: plannerPreferences, choice: selection)
+        } else {
+            Self.logger.info("Audio \(stream.codec ?? "?", privacy: .public) can't play in \(engine.rawValue, privacy: .public); reopening")
+            let plan = PlaybackPlanner.plan(facts, environment: plannerEnvironment, preferences: plannerPreferences, choice: selection)
+            try await open(plan, at: player.currentTime, selection: selection, subtitleOffset: player.subtitleOffset)
+            self.player?.play()
         }
         rememberChoice()
     }
@@ -237,9 +291,11 @@ public final class PlaybackSession {
     }
 
     private func selectSubtitleTrack(_ stream: MediaStream?, on player: any PlayerAdapter) async throws {
+        subtitleRequest += 1
+        let request = subtitleRequest
         guard let stream else {
             try await player.selectSubtitleTrack(nil)
-            selectedSubtitle = nil
+            if request == subtitleRequest { selectedSubtitle = nil }
             return
         }
         let trackID: TrackID?
@@ -258,6 +314,8 @@ public final class PlaybackSession {
         } catch let error as PlaybackError {
             throw SessionError.playback(error)
         }
+        // A newer selection (or another engine) came while this one loaded: that one stands.
+        guard request == subtitleRequest, self.player === player else { return }
         selectedSubtitle = stream
     }
 

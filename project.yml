@@ -24,6 +24,8 @@ packages:
     path: Packages/PlexKit
   LibraryStore:
     path: Packages/LibraryStore
+  PlaybackPlanner:
+    path: Packages/PlaybackPlanner
   PlaybackKit:
     path: Packages/PlaybackKit
   AppCore:

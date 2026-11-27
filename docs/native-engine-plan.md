@@ -82,6 +82,10 @@ What this gives:
 
 ## Steps
 
+The decisions (which engine, DV handling, audio and subtitle paths) come from the `PlaybackPlanner`
+package in `docs/playback-architecture.md`; the engine only carries out a `PlaybackPlan`. Building the
+planner comes before step 1.
+
 Each step ends with tests passing; nothing moves on with a known bug.
 
 1. **Spike (de-risk first).** In a test target: open the owner's real DV files through FFmpeg (P5 MKV
@@ -102,6 +106,88 @@ Each step ends with tests passing; nothing moves on with a known bug.
 6. **Hardening.** Truncated and corrupt files, mid-stream network loss, seeks during buffering,
    rapid track switching, a long soak run checking memory stays flat, dropped-frame and decode-error
    counters for the stats overlay. Every bug found becomes a test.
+
+## Spike results, part 1 (2026-11-27, macOS 27.2, M4 Pro)
+
+Method: the first 12 s of 3343 (P5 MKV) and 3064 (P8.1 + HDR10+, `hev1` MP4) remuxed without
+re-encoding to `dvh1` MP4 with FFmpeg 9.1 (`-c copy -tag:v dvh1 -strict unofficial`; FFmpeg writes
+`dvcC`/`dvvC`). Then: AVFoundation inspection, decode through `AVAssetReader`, and the native engine's
+exact path — compressed samples re-wrapped with a **format description built by hand** from the raw
+`hvcC` + `dvcC`/`dvvC` bytes (what the MKV path will have), enqueued into `AVSampleBufferDisplayLayer`
+driven by `AVSampleBufferRenderSynchronizer`.
+
+- **P8.1 (`hev1` source): works.** Hardware decode, 10-bit, PQ/BT.2020, and every frame carries
+  `DolbyVisionRPUData`, `DolbyCompatibilityID` and `HDR10PlusData` attachments. Through the display
+  layer, in a window, all frames were displayed. The hand-built format description was accepted. So
+  P8 from MKV (and P7 once converted to 8.1) can use the native path. Offscreen layers display nothing
+  (expected: the layer must be in a window).
+- **P5: works once the `hvcC` carries the parameter sets.** The first attempt failed everywhere
+  (AVPlayer, `AVAssetReader`, the display layer) with `VTVideoDecoderSelection err=-12906` (no
+  decoder). **Cause: the Blocks MKV's `hvcC` (CodecPrivate) has no VPS/SPS/PPS; they are only
+  in-band.** `hvc1`/`dvh1` streams need them in the record (only `hev1`/`dvhe` may carry them in-band
+  alone), and Apple's Dolby Vision decoder refuses the stream without them.
+  - Corrections (owner pointed out the first one): this note first said macOS had no P5 decoder,
+    then that the file's HEVC level 6.1 was the cause. Both were wrong. FFmpeg's `hevc_metadata`
+    filter, used to change the level, also rebuilt the `hvcC` from the in-band units, which is what
+    fixed it. A clip with the full `hvcC` and level 6.1 unchanged plays without errors.
+- **Engine rule from this:** when an HEVC `hvcC` lacks parameter sets, the native engine reads the
+  first video packets after opening, takes the in-band VPS/SPS/PPS and rebuilds the record
+  (`HEVCParameterSets`). Lossless; the stream is untouched.
+- **Still to test:** P7 → 8.1 (libdovi; FFmpeg 9.1's `dovi_split` can drop the EL but can't convert the
+  RPU), P5/P8 on Apple TV, the DV mode switch on the TV.
+
+## Step 2 (engine core) as built, 2026-11-27
+
+`Packages/PlaybackKit/Sources/PlaybackKit/Native/`: `NativeEngine` (main actor, `PlayerAdapter`),
+`NativePipeline` (demux thread, bounded queues: 6 s per stream / 96 MB, two feed queues for
+`AVSampleBufferVideoRenderer` and `AVSampleBufferAudioRenderer`, one `AVSampleBufferRenderSynchronizer`,
+numbered seeks), `Demuxer` (libavformat; HTTP headers, reconnects, 15 s read timeout, interruptible),
+`VideoFormat` (format description + sample buffers), `AudioDecoder` (FFmpeg → float PCM, channel layout
+kept), `TextSubtitles` (embedded SRT/ASS/WebVTT/mov_text → cues), `HEVCParameterSets`.
+
+- **Passes the shared contract suite unchanged**, plus native tests: frames displayed in a window for
+  H.264, HEVC, HDR10 and AV1; every fixture audio codec (AC3, EAC3, TrueHD, DTS, FLAC, AAC); rapid
+  seeks; stop during load; reload; audio delay. Live test (AppCoreTests, read-only): Blocks (P5 MKV),
+  GOAT (P8.1 `hev1` MP4) and Art (P7 MKV, base layer) stream from the owner's server, 4K frames shown,
+  Dolby Vision metadata on P5/P8 frames, opened and positioned in ~1.3–1.6 s.
+- **Colour must be in the format description.** VideoToolbox doesn't read colour from the `hvcC`/`avcC`
+  atoms: without the extensions it tags HDR10 frames as BT.709 (washed-out SDR). The engine takes
+  primaries/transfer/matrix from the stream's own parameter sets
+  (`CMVideoFormatDescriptionCreateFromHEVCParameterSets`/`H264`), then from the container (FFmpeg's
+  codec parameters often lack the VUI values). Tested by decoding with VideoToolbox. **Open: AV1**
+  takes colour from the container only; check AV1 HDR in hardening.
+- **The display layer must be in a window before frames are enqueued**; frames handed over outside a
+  window are never shown. `redisplay()` re-enqueues from the current position (the player view calls
+  it when it moves to a window). `displayedPixelBuffer()` is already converted for the screen, so its
+  colour tags can't be used to check the stream.
+- **What the plan may ask of it** is limited by `NativeFeature` (PlaybackPlanner): none of passthrough,
+  profile 7 conversion, bitmap subtitles, libass or MPEG-TS are built, so plans don't use them
+  (ASS shows as plain text, PGS isn't offered, P7 plays its base layer, EAC3 is decoded). Each later
+  step adds its feature to `NativeFeature.built`.
+- **Not enabled in the app yet** (`PlaybackEnvironment.conservative` has AVPlayer and MPV only):
+  switching it on before bitmap subtitles would hide PGS on files MPV plays with them today.
+- Known limits for hardening: a seek waits for a blocking network read to finish (up to the 15 s read
+  timeout) before it starts; Annex B streams; **when the video renderer stops taking frames (display
+  off with the lid closed was seen; likely also a minimized window or an iOS app in the background),
+  playback stalls and seeks wait for their 10 s timeout** instead of carrying on with sound only.
+
+## Step 3 (audio) as built, 2026-11-27
+
+- **AC3/EAC3 go to `AVSampleBufferAudioRenderer` compressed** (`CompressedAudio`: one packet per
+  sample buffer, `TrimDurationAtStart` for the frame straddling a seek). The system bitstreams them
+  where the output takes them (HDMI: the receiver decodes, Atmos intact) and decodes them itself
+  otherwise, which keeps Atmos as spatial audio on headphones that support it. Verified on macOS:
+  the renderer accepts both with no error; the owner's EAC3 Atmos files (Blocks, GOAT) stream this
+  way. **To verify on the Apple TV: the receiver shows Dolby Digital Plus / Atmos.**
+- Everything else (TrueHD, DTS, FLAC, Opus, AAC…) is decoded by FFmpeg to float PCM with its channel
+  layout. The plan's `compressedAudio` says which formats go compressed, for any track.
+- **Audio-only restart** for track switches and delay changes: the audio queue and renderer are
+  cleared, the file is re-read from the keyframe before the restart point (0.4 s ahead while
+  playing) with already-queued video skipped by decode time, and buffering ignores audio until the
+  new audio arrives. Tested: state stays "playing" and the clock keeps moving through a switch.
+- **Audio session (iOS/tvOS):** playback category, movie mode (iOS: long-form video policy),
+  multichannel content, preferred output channels = the route's maximum (up to 8), so decoded
+  5.1/7.1 reaches a receiver as multichannel PCM. Build-verified only: check 5.1 PCM on the Apple TV.
 
 ## Testing
 

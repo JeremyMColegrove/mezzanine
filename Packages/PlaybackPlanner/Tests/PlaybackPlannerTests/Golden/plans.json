@@ -1,0 +1,7005 @@
+{
+  "Apple TV · DV TV · 5.1 receiver" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 60,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "profile7ConversionUnavailable",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "1"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 25,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "13"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "hdr10PlusShownAsHDR10" : {
+
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 50,
+        "signal" : "hlg"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "21"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "21"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "Apple TV · DV TV · 5.1 receiver · finished native engine (target)" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 60,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "enhancementLayerDropped" : {
+
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "convertToProfile8" : {
+
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "1"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "1"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayBitmap",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 25,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "13"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "hdr10PlusShownAsHDR10" : {
+
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "libass",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 50,
+        "signal" : "hlg"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21"
+        ],
+        "renderer" : "overlayBitmap",
+        "streamID" : "13"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "Apple TV · DV TV · 5.1 receiver · without the native engine" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 60,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1",
+        "toneMapping" : "mpv"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "engineCannotPassthrough",
+            "codec" : "eac3"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "avPlayer",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 25,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "engine",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "engineCannotPassthrough",
+            "codec" : "eac3"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "engine",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13",
+        "toneMapping" : "mpv"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58"
+        ],
+        "renderer" : "engine",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "hdr10PlusShownAsHDR10" : {
+
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "engineCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 50,
+        "signal" : "hlg"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 6
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21"
+        ],
+        "renderer" : "engine",
+        "streamID" : "13"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "avPlayer",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "Apple TV · DV TV · AirPods" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 60,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "profile7ConversionUnavailable",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "1"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 25,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "dolbyVision"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "13"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "hdr10PlusShownAsHDR10" : {
+
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 50,
+        "signal" : "hlg"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "21"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "21"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "Apple TV · HDR10+ TV · 7.1 receiver" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 8
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 60,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "hdr10"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "hdr10"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "hdr10"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 8
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hlg"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "hlg"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 25,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10Plus"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "hdr10Plus"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10Plus",
+        "streamID" : "13"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "hdr10Plus"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10Plus",
+        "streamID" : "v"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 50,
+        "signal" : "hlg"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 8
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "21"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "21"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 6
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "Apple TV · SDR TV · TV speakers" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hdr10",
+            "to" : "sdr"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 60,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "1",
+        "toneMapping" : "system"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "1",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "engineCannotOutputDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "mpvToneMapped" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "mpv"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 25,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "13",
+        "toneMapping" : "system"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hdr10",
+            "to" : "sdr"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "13",
+        "toneMapping" : "system"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hdr10Plus",
+            "to" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 50,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hlg",
+            "to" : "sdr"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "21"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "21"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "display" : {
+        "frameRate" : 23.976,
+        "signal" : "sdr"
+      },
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "Mac · HDR (EDR) display" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "profile7ConversionUnavailable",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "1"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "profileNotSupported",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "13"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "hdr10PlusShownAsHDR10" : {
+
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "21"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "21"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "Mac · SDR display" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hdr10",
+            "to" : "sdr"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "1",
+        "toneMapping" : "system"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "1",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "profileNotSupported",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "displayLacksDolbyVision",
+            "showing" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "13",
+        "toneMapping" : "system"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hdr10",
+            "to" : "sdr"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "13",
+        "toneMapping" : "system"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hdr10Plus",
+            "to" : "sdr"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "toneMapped" : {
+            "from" : "hlg",
+            "to" : "sdr"
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v",
+        "toneMapping" : "system"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "21"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "21"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  },
+  "iPhone" : {
+    "AV1 HDR10 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "Art: DV P7 MKV, TrueHD Atmos 7.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "profile7ConversionUnavailable",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "1"
+      }
+    },
+    "Blocks: DV P5 MKV, EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "2"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "1"
+      }
+    },
+    "DV P10 AV1 MKV, Opus" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "dolbyVisionNotShown" : {
+            "_0" : "profileNotSupported",
+            "showing" : "hdr10"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "baseLayer" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "DV P5 MP4 (dvh1), AAC, SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 5
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.1 MKV, TrueHD Atmos, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "platformCannotPassthrough",
+            "codec" : "truehd"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "DV P8.4 (HLG) MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "v"
+      }
+    },
+    "Episode (server)" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "3"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "6"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "2"
+      }
+    },
+    "GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "16"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "native" : {
+            "profile" : 8
+          }
+        },
+        "output" : "dolbyVision",
+        "streamID" : "13"
+      }
+    },
+    "HDR10 MKV, DTS-HD MA, PGS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "14"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "26",
+          "27"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "26"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "13"
+      }
+    },
+    "HDR10+ MKV, EAC3 Atmos 7.1, ASS" : {
+      "audio" : {
+        "mode" : {
+          "passthrough" : {
+            "_0" : "eac3"
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "hdr10PlusShownAsHDR10" : {
+
+          }
+        },
+        {
+          "atmosNotPassedThrough" : {
+            "_1" : "routeCannotPassthrough",
+            "codec" : "eac3"
+          }
+        },
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hdr10",
+        "streamID" : "v"
+      }
+    },
+    "HLG MKV, AAC" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "hlg",
+        "streamID" : "v"
+      }
+    },
+    "Movie (server)" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "12"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "mpv"
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 8,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+          "21"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "21"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "11"
+      }
+    },
+    "SDR H.264 High 10 MKV, FLAC, ASS" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1"
+        ],
+        "renderer" : "engine",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "SDR H.264 MP4, AAC, mov_text + SRT sidecar" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+        "ac3",
+        "eac3"
+      ],
+      "engine" : "native",
+      "fallbacks" : [
+        "avPlayer",
+        "mpv"
+      ],
+      "notes" : [
+
+      ],
+      "subtitles" : {
+        "offered" : [
+          "s1",
+          "s2"
+        ],
+        "renderer" : "overlayText",
+        "streamID" : "s1"
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    },
+    "VC-1 MKV, DTS 5.1" : {
+      "audio" : {
+        "mode" : {
+          "decode" : {
+            "channels" : 2
+          }
+        },
+        "streamID" : "a1"
+      },
+      "compressedAudio" : [
+
+      ],
+      "engine" : "mpv",
+      "fallbacks" : [
+
+      ],
+      "notes" : [
+        {
+          "downmixed" : {
+            "from" : 6,
+            "to" : 2
+          }
+        }
+      ],
+      "subtitles" : {
+        "offered" : [
+
+        ]
+      },
+      "video" : {
+        "dolbyVision" : {
+          "none" : {
+
+          }
+        },
+        "output" : "sdr",
+        "streamID" : "v"
+      }
+    }
+  }
+}

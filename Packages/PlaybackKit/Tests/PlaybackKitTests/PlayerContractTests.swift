@@ -20,6 +20,7 @@ struct PlayerContractTests {
             switch choice {
             case .avPlayer: AVPlayerEngine(muted: true)
             case .mpv: try MPVEngine(muted: true)
+            case .native: NativeEngine(muted: true)
             }
         }
     }
@@ -28,6 +29,8 @@ struct PlayerContractTests {
         Engine(choice: .avPlayer, basic: "h264_aac.mp4", multiTrack: "multi_track.mp4",
                subtitleTexts: ["Sidecar SRT subtitle", "Sous-titre SRT"]),
         Engine(choice: .mpv, basic: "audio_flac.mkv", multiTrack: "multi_track.mkv",
+               subtitleTexts: ["Styled ASS subtitle", "Sous-titre SRT"]),
+        Engine(choice: .native, basic: "audio_flac.mkv", multiTrack: "multi_track.mkv",
                subtitleTexts: ["Styled ASS subtitle", "Sous-titre SRT"]),
     ]
 
