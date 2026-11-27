@@ -1,7 +1,7 @@
 import os
-import PlexKit
+import MediaCore
 
-/// Local cache of the Plex library: GRDB schema, sync engine, FTS5 search and smart rows (Milestone 2).
+/// Local cache of every server's library: GRDB schema, sync engine, FTS5 search and smart rows (Milestone 2).
 public enum LibraryStore {
-    static let logger = Logger(subsystem: PlexKit.subsystem, category: "LibraryStore")
+    static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "LibraryStore")
 }

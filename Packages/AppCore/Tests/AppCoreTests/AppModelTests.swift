@@ -1,15 +1,16 @@
+import DesignSystem
 import Foundation
-import PlexKit
+import MediaCore
 import Testing
 @testable import AppCore
 
 @MainActor
 @Suite struct AppModelTests {
-    func model(saved: Bool, currentUser: Result<PlexUser, PlexError> = .success(.sample)) throws -> (AppModel, FakeAccountService, AccountStore) {
+    func model(saved: Bool, refresh: Result<Account, MediaError> = .success(.sample)) throws -> (AppModel, FakeAccountProvider, AccountStore) {
         let accounts = AccountStore(store: InMemorySecureStore())
-        if saved { try accounts.save(AuthSession(token: "saved-token", user: .sample)) }
-        let service = FakeAccountService(currentUser: currentUser)
-        return (AppModel(service: service, accounts: accounts), service, accounts)
+        if saved { try accounts.save(AccountSession(account: .sample, token: "saved-token")) }
+        let service = FakeAccountProvider(refresh: refresh)
+        return (AppModel(provider: service, accounts: accounts), service, accounts)
     }
 
     @Test func startsLaunching() throws {
@@ -23,21 +24,21 @@ import Testing
     }
 
     @Test func savedAccountIsRestoredAndRefreshed() async throws {
-        let (app, _, accounts) = try model(saved: true, currentUser: .success(.renamed))
+        let (app, _, accounts) = try model(saved: true, refresh: .success(.renamed))
         await app.start()
         #expect(app.phase == .signedIn(.renamed))
-        #expect(try accounts.load()?.user == .renamed)
+        #expect(try accounts.load()?.account == .renamed)
     }
 
     @Test func rejectedTokenSignsOut() async throws {
-        let (app, _, accounts) = try model(saved: true, currentUser: .failure(.unauthorized))
+        let (app, _, accounts) = try model(saved: true, refresh: .failure(.unauthorized))
         await app.start()
         #expect(app.phase == .signedOut)
         #expect(try accounts.load() == nil)
     }
 
     @Test func offlineKeepsSavedAccount() async throws {
-        let (app, _, accounts) = try model(saved: true, currentUser: .failure(.serverUnreachable))
+        let (app, _, accounts) = try model(saved: true, refresh: .failure(.serverUnreachable))
         await app.start()
         #expect(app.phase == .signedIn(.sample))
         #expect(try accounts.load() != nil)
@@ -50,11 +51,48 @@ import Testing
         let signIn = try #require(app.signIn)
 
         service.continuation.yield(.code(.sample(code: "V8XB")))
-        #expect(await eventually { if case .waiting(code: "V8XB", _) = signIn.state { true } else { false } })
+        #expect(await eventually { if case let .waiting(code) = signIn.state, code.code == "V8XB" { true } else { false } })
 
-        service.continuation.yield(.signedIn(AuthSession(token: "new-token", user: .sample)))
+        service.continuation.yield(.signedIn(AccountSession(account: .sample, token: "new-token")))
         #expect(await eventually { app.phase == .signedIn(.sample) })
         #expect(app.signIn == nil)
+        #expect(try accounts.load()?.token == "new-token")
+    }
+
+    /// Signing out while the launch check is still waiting must not bring the old sign-in back.
+    @Test func signOutDuringLaunchCheckStaysSignedOut() async throws {
+        let accounts = AccountStore(store: InMemorySecureStore())
+        try accounts.save(AccountSession(account: .sample, token: "saved-token"))
+        let provider = FakeAccountProvider(refresh: .success(.renamed), holdRefresh: true)
+        let app = AppModel(provider: provider, accounts: accounts)
+        let launch = Task { await app.start() }
+        #expect(await eventually { app.phase == .signedIn(.sample) })
+
+        app.signOut()
+        provider.releaseRefresh()
+        await launch.value
+
+        #expect(app.phase == .signedOut)
+        #expect(try accounts.load() == nil, "the old token must not be saved again")
+    }
+
+    /// Signing in as someone else while the launch check waits keeps the new account.
+    @Test func newSignInDuringLaunchCheckIsKept() async throws {
+        let accounts = AccountStore(store: InMemorySecureStore())
+        try accounts.save(AccountSession(account: .sample, token: "old-token"))
+        let provider = FakeAccountProvider(refresh: .failure(.unauthorized), holdRefresh: true)
+        let app = AppModel(provider: provider, accounts: accounts)
+        let launch = Task { await app.start() }
+        #expect(await eventually { app.phase == .signedIn(.sample) })
+
+        app.signOut()
+        app.beginSignIn()
+        provider.continuation.yield(.signedIn(AccountSession(account: .other, token: "new-token")))
+        #expect(await eventually { app.phase == .signedIn(.other) })
+        provider.releaseRefresh()  // the old token's rejection arrives late
+        await launch.value
+
+        #expect(app.phase == .signedIn(.other))
         #expect(try accounts.load()?.token == "new-token")
     }
 
@@ -70,18 +108,18 @@ import Testing
 @MainActor
 @Suite struct SignInModelTests {
     @Test func failureShowsMessageAndCanRetry() async throws {
-        let service = FakeAccountService()
-        let signIn = SignInModel(service: service) { _ in }
+        let service = FakeAccountProvider()
+        let signIn = SignInModel(provider: service) { _ in }
         signIn.start()
-        service.continuation.finish(throwing: PlexError.serverUnreachable)
+        service.continuation.finish(throwing: MediaError.serverUnreachable)
         #expect(await eventually { if case .failed = signIn.state { true } else { false } })
         if case let .failed(message) = signIn.state {
             #expect(message.contains("internet"))
         }
     }
 
-    @Test func linkConstantsComeFromPlexKit() {
-        #expect(SignInModel.linkDisplayText == "plex.tv/link")
+    @Test func serviceNameComesFromTheProvider() {
+        #expect(SignInModel(provider: FakeAccountProvider()) { _ in }.serviceName == "Fake")
     }
 }
 
@@ -109,11 +147,11 @@ import Testing
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let accounts = AccountStore(store: InMemorySecureStore())
-        let service = FakeAccountService()
-        let app = AppModel(service: service, accounts: accounts, developerSessionDirectory: directory)
+        let service = FakeAccountProvider()
+        let app = AppModel(provider: service, accounts: accounts, developerSessionDirectory: directory)
         await app.start()
         app.beginSignIn()
-        service.continuation.yield(.signedIn(AuthSession(token: "dev-token", user: .sample)))
+        service.continuation.yield(.signedIn(AccountSession(account: .sample, token: "dev-token")))
         #expect(await eventually { app.phase == .signedIn(.sample) })
 
         let file = directory.appendingPathComponent("session.json")
@@ -132,8 +170,8 @@ import Testing
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let accounts = AccountStore(store: InMemorySecureStore())
-        try accounts.save(AuthSession(token: "saved-token", user: .sample))
-        let app = AppModel(service: FakeAccountService(), accounts: accounts, developerSessionDirectory: directory)
+        try accounts.save(AccountSession(account: .sample, token: "saved-token"))
+        let app = AppModel(provider: FakeAccountProvider(), accounts: accounts, developerSessionDirectory: directory)
         await app.start()
         let data = try Data(contentsOf: directory.appendingPathComponent("session.json"))
         #expect(try JSONDecoder().decode(DeveloperSession.self, from: data).token == "saved-token")
@@ -141,7 +179,7 @@ import Testing
 
     @Test func disabledByDefault() async throws {
         // AppModel without a directory (tests, previews, Release) never writes a file.
-        let app = AppModel(service: FakeAccountService(), accounts: AccountStore(store: InMemorySecureStore()))
+        let app = AppModel(provider: FakeAccountProvider(), accounts: AccountStore(store: InMemorySecureStore()))
         await app.start()
         #expect(app.phase == .signedOut)
     }
@@ -150,5 +188,31 @@ import Testing
         let directory = try #require(DeveloperSession.defaultDirectory)
         #expect(directory.path.hasSuffix("Library/Application Support/StreamarrDev"))
         #expect(!directory.path.contains("/Containers/"))
+    }
+}
+
+@Suite struct ErrorAlertTests {
+    @Test func remoteStreamingRefusalExplainsTheFix() {
+        let alert = AlertContent.forError(MediaError.remoteStreamingNotAllowed, serverName: "Den")
+        #expect(alert.title == "Can't Stream Away from Home")
+        #expect(alert.message.contains("“Den”"))
+        #expect(alert.message.contains("Plex Pass"))
+        #expect(alert.retryTitle == nil, "retrying won't help; no retry button")
+    }
+
+    @Test func unreachableOffersRetry() {
+        #expect(AlertContent.forError(MediaError.serverUnreachable).retryTitle == "Try Again")
+    }
+
+    /// One server refusing us is not a sign-out.
+    @Test func serverAccessDeniedIsNotSignedOut() {
+        let alert = AlertContent.forError(MediaError.serverAccessDenied, serverName: "Den")
+        #expect(alert.title == "No Access")
+        #expect(alert.message.contains("“Den”"))
+        #expect(alert.retryTitle == nil)
+    }
+
+    @Test func undecodableResponseOffersNoRetry() {
+        #expect(AlertContent.forError(MediaError.decoding(underlying: "x")).retryTitle == nil)
     }
 }

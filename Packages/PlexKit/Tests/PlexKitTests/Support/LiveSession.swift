@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlexKit
 
@@ -40,8 +41,8 @@ struct LiveSession: Sendable {
         return LiveSession(token: token, clientIdentifier: clientIdentifier, serverURL: serverURL)
     }
 
-    var client: PlexClientInfo {
-        PlexClientInfo(version: "0.1.0-tests", clientIdentifier: clientIdentifier, platform: "macOS",
+    var client: ClientInfo {
+        ClientInfo(version: "0.1.0-tests", clientIdentifier: clientIdentifier, platform: "macOS",
                        platformVersion: "15.0", device: "Mac", deviceName: "Streamarr Integration Tests")
     }
 

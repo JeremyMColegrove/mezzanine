@@ -1,0 +1,246 @@
+{
+  "chapters" : [
+
+  ],
+  "item" : {
+    "addedAt" : "2026-09-01T21:29:32Z",
+    "backdrop" : "/library/metadata/3342/art/1788505266",
+    "cast" : [
+
+    ],
+    "collections" : [
+
+    ],
+    "countries" : [
+
+    ],
+    "directors" : [
+
+    ],
+    "duration" : 74.583,
+    "externalIDs" : [
+      {
+        "provider" : "tv.plex.agents.none",
+        "value" : "3342"
+      }
+    ],
+    "genres" : [
+
+    ],
+    "id" : {
+      "key" : "3342",
+      "serverID" : "machine-1"
+    },
+    "media" : [
+      {
+        "aspectRatio" : 1.78,
+        "audioChannels" : 8,
+        "audioCodec" : "truehd",
+        "bitrate" : 68059,
+        "container" : "mkv",
+        "duration" : 74.583,
+        "height" : 2160,
+        "id" : "7",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 74.583,
+            "file" : "REDACTED-file-1",
+            "id" : "7",
+            "key" : "/library/parts/5383/1788298172/file.mkv",
+            "size" : 634504415,
+            "streams" : [
+              {
+                "bitDepth" : 10,
+                "bitrate" : 65115,
+                "codec" : "hevc",
+                "colorPrimaries" : "bt2020",
+                "colorRange" : "tv",
+                "colorSpace" : "bt2020nc",
+                "colorTransfer" : "smpte2084",
+                "displayTitle" : "4K DoVi/HDR10",
+                "dolbyVision" : {
+                  "baseLayerCompatibility" : 6,
+                  "hasEnhancementLayer" : true,
+                  "level" : 9,
+                  "profile" : 7,
+                  "version" : "1.0"
+                },
+                "dynamicRange" : {
+                  "dolbyVision" : {
+                    "profile" : 7
+                  }
+                },
+                "extendedDisplayTitle" : "4K DoVi/HDR10 (HEVC Main 10)",
+                "forced" : false,
+                "frameRate" : 60,
+                "hdr10Plus" : false,
+                "height" : 2160,
+                "id" : "1",
+                "index" : 0,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "video",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "main 10",
+                "selected" : false,
+                "width" : 3840
+              },
+              {
+                "audioChannelLayout" : "7.1",
+                "bitDepth" : 24,
+                "channels" : 8,
+                "codec" : "truehd",
+                "displayTitle" : "English (TRUEHD 7.1 + Atmos)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "REDACTED-title-1 (English TRUEHD + Atmos)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "2",
+                "index" : 1,
+                "isAtmos" : true,
+                "isDefault" : true,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "dolby truehd + dolby atmos",
+                "samplingRate" : 48000,
+                "selected" : true,
+                "title" : "REDACTED-title-1"
+              },
+              {
+                "audioChannelLayout" : "5.1(side)",
+                "bitrate" : 640,
+                "channels" : 6,
+                "codec" : "ac3",
+                "displayTitle" : "English (AC3 5.1)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "REDACTED-title-2 (English AC3)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "3",
+                "index" : 2,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "samplingRate" : 48000,
+                "selected" : false,
+                "title" : "REDACTED-title-2"
+              },
+              {
+                "audioChannelLayout" : "7.1",
+                "bitrate" : 1024,
+                "channels" : 8,
+                "codec" : "eac3",
+                "displayTitle" : "English (EAC3 7.1 + Atmos)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "REDACTED-title-1 (English EAC3 + Atmos)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "4",
+                "index" : 3,
+                "isAtmos" : true,
+                "isDefault" : false,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "dolby digital plus + dolby atmos",
+                "samplingRate" : 48000,
+                "selected" : false,
+                "title" : "REDACTED-title-1"
+              },
+              {
+                "audioChannelLayout" : "5.1(side)",
+                "bitrate" : 640,
+                "channels" : 6,
+                "codec" : "ac3",
+                "displayTitle" : "English (AC3 5.1)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "REDACTED-title-2 (English AC3)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "5",
+                "index" : 4,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "samplingRate" : 48000,
+                "selected" : false,
+                "title" : "REDACTED-title-2"
+              },
+              {
+                "audioChannelLayout" : "5.1(side)",
+                "bitrate" : 640,
+                "channels" : 6,
+                "codec" : "ac3",
+                "displayTitle" : "English (AC3 5.1)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "REDACTED-title-2 (English AC3)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "6",
+                "index" : 5,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "samplingRate" : 48000,
+                "selected" : false,
+                "title" : "REDACTED-title-2"
+              }
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 3840
+      }
+    ],
+    "primaryImage" : "REDACTED-thumb-1",
+    "releaseDate" : "2024-03-14",
+    "sortTitle" : "Dolby] Art {4K DoVi HDR10 & Dolby Atmos TrueHD}",
+    "summary" : "",
+    "title" : "REDACTED-title-3",
+    "type" : "movie",
+    "updatedAt" : "2026-09-04T07:01:06Z",
+    "writers" : [
+
+    ],
+    "year" : 2024
+  },
+  "markers" : [
+
+  ]
+}

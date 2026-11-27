@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlexKit
 
@@ -19,14 +20,14 @@ import Testing
 
     @Test func itemsPageQuery() {
         let request = PlexServerAPI.Endpoint.items(api, library: .movies, type: .movie, updatedSince: nil, start: 400, size: 200)
-        #expect(url(request) == "https://pms.test:32400/library/sections/2/all?type=1&X-Plex-Container-Start=400&X-Plex-Container-Size=200")
+        #expect(url(request) == "https://pms.test:32400/library/sections/2/all?type=1&includeGuids=1&X-Plex-Container-Start=400&X-Plex-Container-Size=200")
     }
 
     /// Plex ignores unknown filter names silently, so pin the exact encoding (verified on a real server).
     @Test func updatedSinceFilterEncoding() {
         let since = Date(timeIntervalSince1970: 1_790_406_149)
         let request = PlexServerAPI.Endpoint.items(api, library: .movies, type: .episode, updatedSince: since, start: 0, size: 50)
-        #expect(url(request).contains("type=4&updatedAt%3E=1790406149&"))
+        #expect(url(request).contains("type=4&includeGuids=1&updatedAt%3E=1790406149&"))
     }
 
     @Test func detailAsksForMarkersAndChapters() {
@@ -35,12 +36,12 @@ import Testing
     }
 
     @Test func children() {
-        #expect(url(PlexServerAPI.Endpoint.children(api, ratingKey: "3847")) == "https://pms.test:32400/library/metadata/3847/children")
+        #expect(url(PlexServerAPI.Endpoint.children(api, ratingKey: "3847")) == "https://pms.test:32400/library/metadata/3847/children?includeGuids=1")
     }
 
     @Test func timelineUsesMilliseconds() {
-        let event = TimelineEvent(item: ItemID(serverID: "machine-1", ratingKey: "3688"), state: .paused, time: 61.5, duration: 10571.582)
-        let request = PlexServerAPI.Endpoint.timeline(api, event: event)
+        let progress = PlaybackProgress(item: ItemID(serverID: "machine-1", key: "3688"), state: .paused, position: 61.5, duration: 10571.582)
+        let request = PlexServerAPI.Endpoint.timeline(api, progress: progress)
         #expect(url(request) == "https://pms.test:32400/:/timeline?ratingKey=3688&key=/library/metadata/3688&state=paused&time=61500&duration=10571582")
     }
 
@@ -52,7 +53,7 @@ import Testing
     }
 
     @Test func imageURLForServerPathIncludesToken() throws {
-        let url = try #require(api.imageURL(for: "/library/metadata/3688/thumb/1790406149", width: 300, height: 450))
+        let url = try #require(api.imageURL(for: ImageRef(rawValue: "/library/metadata/3688/thumb/1790406149"), width: 300, height: 450))
         #expect(url.path == "/photo/:/transcode")
         #expect(queryValue(url, "url") == "/library/metadata/3688/thumb/1790406149")
         #expect(queryValue(url, "width") == "300")
@@ -62,19 +63,15 @@ import Testing
 
     @Test func absoluteImageURLIsUnchangedAndNeverGetsTheToken() throws {
         let external = "https://metadata-static.plex.tv/b/people/abc.jpg"
-        let url = try #require(api.imageURL(for: external, width: 100, height: 100))
+        let url = try #require(api.imageURL(for: ImageRef(rawValue: external), width: 100, height: 100))
         #expect(url.absoluteString == external)
     }
 
-    @Test func directPlayAndSubtitleURLs() {
-        var part = MediaPart(id: 1, key: "/library/parts/5669/1790382169/file.mkv")
-        part.container = "mkv"
-        #expect(api.directPlayURL(for: part)?.absoluteString ==
-                "https://pms.test:32400/library/parts/5669/1790382169/file.mkv?X-Plex-Token=server-token")
-        var sidecar = MediaStream(id: 2, kind: .subtitle)
+    @Test func subtitleURLs() {
+        var sidecar = MediaStream(id: "2", kind: .subtitle)
         sidecar.key = "/library/streams/24332"
         #expect(api.subtitleURL(for: sidecar)?.absoluteString == "https://pms.test:32400/library/streams/24332?X-Plex-Token=server-token")
-        #expect(api.subtitleURL(for: MediaStream(id: 3, kind: .subtitle)) == nil, "embedded streams have no download URL")
+        #expect(api.subtitleURL(for: MediaStream(id: "3", kind: .subtitle)) == nil, "embedded streams have no download URL")
     }
 
     @Test func sharedServerUsesItsOwnToken() {
@@ -84,5 +81,24 @@ import Testing
         let fallback = PlexServerAPI(connection: ServerConnection(server: .stub(token: nil), baseURL: URL(string: "https://x.test")!, kind: .remote, latency: .zero),
                                      accountToken: "account-token", client: PlexFixtures.client)
         #expect(fallback.token == "account-token")
+    }
+}
+
+/// A server behind a reverse proxy at a sub-path keeps that path in every URL.
+@Suite struct BasePathTests {
+    let api = PlexServerAPI.stub(baseURL: URL(string: "https://example.test/plex")!)
+
+    @Test func requestsKeepTheBasePath() {
+        #expect(PlexServerAPI.Endpoint.sections(api).url.absoluteString == "https://example.test/plex/library/sections")
+    }
+
+    @Test func playerAndImageURLsKeepTheBasePath() throws {
+        #expect(api.url(path: "/library/parts/1/2/file.mkv", query: []).absoluteString ==
+                "https://example.test/plex/library/parts/1/2/file.mkv?X-Plex-Token=server-token")
+        let image = try #require(api.imageURL(for: ImageRef(rawValue: "/library/metadata/1/thumb/2"), width: 10, height: 10))
+        #expect(image.path == "/plex/photo/:/transcode")
+        var sidecar = MediaStream(id: "1", kind: .subtitle)
+        sidecar.key = "/library/streams/9"
+        #expect(api.subtitleURL(for: sidecar)?.absoluteString == "https://example.test/plex/library/streams/9?X-Plex-Token=server-token")
     }
 }

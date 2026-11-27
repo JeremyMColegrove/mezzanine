@@ -1,0 +1,169 @@
+[
+  {
+    "addedAt" : "2026-09-26T00:23:06Z",
+    "audienceRating" : 8.7,
+    "backdrop" : "/library/metadata/3688/art/1790406149",
+    "cast" : [
+      {
+        "name" : "Robert Pattinson"
+      },
+      {
+        "name" : "Zoë Kravitz"
+      },
+      {
+        "name" : "Jeffrey Wright"
+      }
+    ],
+    "collections" : [
+      "Trash"
+    ],
+    "contentRating" : "PG-13",
+    "countries" : [
+      "United States of America"
+    ],
+    "criticRating" : 8.5,
+    "directors" : [
+      "Matt Reeves"
+    ],
+    "duration" : 10571.582,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "movie/5d776c6fad5437001f7be040"
+      }
+    ],
+    "genres" : [
+      "Action",
+      "Mystery"
+    ],
+    "id" : {
+      "key" : "3688",
+      "serverID" : "machine-1"
+    },
+    "lastPlayedAt" : "2026-10-15T14:25:10Z",
+    "media" : [
+      {
+        "aspectRatio" : 2.35,
+        "audioChannels" : 8,
+        "audioCodec" : "aac",
+        "bitrate" : 5750,
+        "container" : "mkv",
+        "duration" : 10571.582,
+        "height" : 804,
+        "id" : "1",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 10571.582,
+            "file" : "REDACTED-file-1",
+            "id" : "1",
+            "key" : "/library/parts/5669/1790382169/file.mkv",
+            "size" : 7576047910,
+            "streams" : [
+
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 1920
+      }
+    ],
+    "primaryImage" : "REDACTED-thumb-1",
+    "releaseDate" : "2022-03-01",
+    "resumePosition" : 1399.684,
+    "sortTitle" : "Batman",
+    "studio" : "6th & Idaho Motion Picture Company",
+    "summary" : "When a sadistic serial killer begins murdering key political figures in Gotham, the Batman is forced to investigate the city's hidden corruption and question his family's involvement.",
+    "title" : "REDACTED-title-1",
+    "type" : "movie",
+    "updatedAt" : "2026-09-26T07:02:29Z",
+    "writers" : [
+      "Peter Craig",
+      "Matt Reeves"
+    ],
+    "year" : 2022
+  },
+  {
+    "addedAt" : "2026-10-20T19:20:05Z",
+    "audienceRating" : 7.8,
+    "backdrop" : "/library/metadata/4057/art/1795430101",
+    "cast" : [
+      {
+        "name" : "Steve Carell"
+      },
+      {
+        "name" : "Ryan Gosling"
+      },
+      {
+        "name" : "Julianne Moore"
+      }
+    ],
+    "collections" : [
+
+    ],
+    "contentRating" : "PG-13",
+    "countries" : [
+      "United States of America"
+    ],
+    "criticRating" : 7.9,
+    "directors" : [
+      "Glenn Ficarra",
+      "John Requa"
+    ],
+    "duration" : 7087.102,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "movie/5d77688bdecfcd001f2ec182"
+      }
+    ],
+    "genres" : [
+      "Comedy",
+      "Drama"
+    ],
+    "id" : {
+      "key" : "4057",
+      "serverID" : "machine-1"
+    },
+    "media" : [
+      {
+        "aspectRatio" : 2.35,
+        "audioChannels" : 6,
+        "audioCodec" : "aac",
+        "bitrate" : 6528,
+        "container" : "mkv",
+        "duration" : 7087.102,
+        "height" : 800,
+        "id" : "2",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 7087.102,
+            "file" : "REDACTED-file-2",
+            "id" : "2",
+            "key" : "/library/parts/6189/1792523942/file.mkv",
+            "size" : 5765837680,
+            "streams" : [
+
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 1920
+      }
+    ],
+    "primaryImage" : "REDACTED-thumb-2",
+    "releaseDate" : "2011-07-28",
+    "studio" : "Warner Bros. Pictures",
+    "summary" : "A middle-aged husband's life changes dramatically when his wife asks him for a divorce. He seeks to rediscover his manhood with help from new acquaintance Jacob, who teaches him to pick up women at bars.",
+    "title" : "REDACTED-title-2",
+    "type" : "movie",
+    "updatedAt" : "2026-11-23T10:35:01Z",
+    "writers" : [
+      "Dan Fogelman"
+    ],
+    "year" : 2011
+  }
+]

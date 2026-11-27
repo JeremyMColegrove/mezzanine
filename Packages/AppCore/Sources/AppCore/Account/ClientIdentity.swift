@@ -1,36 +1,14 @@
 import Foundation
-import PlexKit
+import MediaCore
 
-/// The account operations the UI needs. `LiveAccountService` talks to plex.tv; tests use fakes.
-public protocol AccountService: Sendable {
-    func signIn() -> AsyncThrowingStream<SignInEvent, Error>
-    func currentUser(token: String) async throws -> PlexUser
-}
-
-public struct LiveAccountService: AccountService {
-    let api: PlexAccountAPI
-
-    public init(client: PlexClientInfo) {
-        self.api = PlexAccountAPI(client: client)
-    }
-
-    public func signIn() -> AsyncThrowingStream<SignInEvent, Error> {
-        PinSignIn(api: api).events()
-    }
-
-    public func currentUser(token: String) async throws -> PlexUser {
-        try await api.user(token: token)
-    }
-}
-
-/// Builds the `X-Plex-*` identity for this device.
+/// Builds this device's identity, which every backend sends with its requests.
 public enum ClientIdentity {
     /// - Parameters:
     ///   - deviceName: the user-visible device name (from the app target, which can ask the OS).
     ///   - version: the app's marketing version.
-    public static func make(clientIdentifier: String, deviceName: String, version: String) -> PlexClientInfo {
+    public static func make(clientIdentifier: String, deviceName: String, version: String) -> ClientInfo {
         let os = ProcessInfo.processInfo.operatingSystemVersion
-        return PlexClientInfo(
+        return ClientInfo(
             version: version,
             clientIdentifier: clientIdentifier,
             platform: platform,

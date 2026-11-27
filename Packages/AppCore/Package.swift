@@ -8,13 +8,15 @@ let package = Package(
         .library(name: "AppCore", targets: ["AppCore"]),
     ],
     dependencies: [
+        .package(path: "../MediaCore"),
+        // Imported only by Sources/AppCore/Composition (enforced by scripts/lint-boundaries.sh).
         .package(path: "../PlexKit"),
         .package(path: "../LibraryStore"),
         .package(path: "../PlaybackKit"),
         .package(path: "../DesignSystem"),
     ],
     targets: [
-        .target(name: "AppCore", dependencies: ["PlexKit", "LibraryStore", "PlaybackKit", "DesignSystem"]),
+        .target(name: "AppCore", dependencies: ["MediaCore", "PlexKit", "LibraryStore", "PlaybackKit", "DesignSystem"]),
         .testTarget(name: "AppCoreTests", dependencies: ["AppCore"]),
     ]
 )

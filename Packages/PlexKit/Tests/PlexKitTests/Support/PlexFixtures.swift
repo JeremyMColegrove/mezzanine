@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 @testable import PlexKit
 
 /// Recorded, scrubbed Plex responses in /Fixtures/plex.
@@ -21,7 +22,7 @@ enum PlexFixtures {
         .json(status: status, body: (try? data(path)) ?? Data())
     }
 
-    static let client = PlexClientInfo(
+    static let client = ClientInfo(
         version: "1.2.3", clientIdentifier: "test-client-id", platform: "macOS",
         platformVersion: "15.0", device: "Mac", deviceName: "Test Mac"
     )

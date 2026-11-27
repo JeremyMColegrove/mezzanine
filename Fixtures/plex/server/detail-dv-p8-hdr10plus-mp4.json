@@ -1,0 +1,1391 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "identifier" : "com.plexapp.plugins.library",
+    "librarySectionID" : 2,
+    "librarySectionTitle" : "Movies",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1786574866,
+        "art" : "/library/metadata/3064/art/1794560865",
+        "audienceRating" : 9.1999999999999993,
+        "audienceRatingImage" : "rottentomatoes://image.rating.upright",
+        "Chapter" : [
+          {
+            "endTimeOffset" : 1080000,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 1,
+            "startTimeOffset" : 0,
+            "thumb" : "REDACTED-thumb-1"
+          },
+          {
+            "endTimeOffset" : 1620000,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 2,
+            "startTimeOffset" : 1080000,
+            "thumb" : "REDACTED-thumb-2"
+          },
+          {
+            "endTimeOffset" : 2160000,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 3,
+            "startTimeOffset" : 1620000,
+            "thumb" : "REDACTED-thumb-3"
+          },
+          {
+            "endTimeOffset" : 2700000,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 4,
+            "startTimeOffset" : 2160000,
+            "thumb" : "REDACTED-thumb-4"
+          },
+          {
+            "endTimeOffset" : 5981060,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 5,
+            "startTimeOffset" : 2700000,
+            "thumb" : "REDACTED-thumb-5"
+          }
+        ],
+        "chapterSource" : "media",
+        "Collection" : [
+          {
+            "filter" : "REDACTED-name-1=29201",
+            "guid" : "REDACTED-name-1://93c311f2-ca43-4131-bb0d-5aaa67488b86",
+            "id" : 2,
+            "tag" : "Trash"
+          }
+        ],
+        "CommonSenseMedia" : [
+          {
+            "AgeRating" : [
+              {
+                "age" : 7,
+                "rating" : 4,
+                "type" : "official"
+              }
+            ],
+            "id" : 3,
+            "oneLiner" : "Basketball tribute (with a little edge) champions teamwork."
+          }
+        ],
+        "contentRating" : "PG",
+        "contentRatingAge" : 7,
+        "Country" : [
+          {
+            "filter" : "country=6",
+            "id" : 4,
+            "tag" : "United States of America"
+          }
+        ],
+        "Director" : [
+          {
+            "filter" : "director=12205",
+            "id" : 5,
+            "tag" : "Tyree Dillihay",
+            "tagKey" : "5f3ff9111ae7100041018444",
+            "thumb" : "https://metadata-static.plex.tv/c/people/cd227969098f6ec1c7b81bcad82291a0.jpg"
+          }
+        ],
+        "duration" : 5981058,
+        "Field" : [
+          {
+            "locked" : true,
+            "name" : "REDACTED-name-1"
+          }
+        ],
+        "Genre" : [
+          {
+            "filter" : "genre=704",
+            "id" : 6,
+            "tag" : "Family"
+          },
+          {
+            "filter" : "genre=8364",
+            "id" : 7,
+            "tag" : "Animation"
+          },
+          {
+            "filter" : "genre=4887",
+            "id" : 8,
+            "tag" : "Action"
+          },
+          {
+            "filter" : "genre=1433",
+            "id" : 9,
+            "tag" : "Adventure"
+          },
+          {
+            "filter" : "genre=703",
+            "id" : 10,
+            "tag" : "Comedy"
+          },
+          {
+            "filter" : "genre=877",
+            "id" : 11,
+            "tag" : "Sport"
+          }
+        ],
+        "guid" : "plex://movie/644de0e194aaf9e3211bd751",
+        "Guid" : [
+          {
+            "id" : "imdb://tt27613895"
+          },
+          {
+            "id" : "tmdb://1297842"
+          },
+          {
+            "id" : "tvdb://357168"
+          }
+        ],
+        "Image" : [
+          {
+            "alt" : "GOAT",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-6"
+          },
+          {
+            "alt" : "GOAT",
+            "type" : "background",
+            "url" : "/library/metadata/3064/art/1794560865"
+          },
+          {
+            "alt" : "GOAT",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3064/clearLogo/1794560865"
+          },
+          {
+            "alt" : "GOAT",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3064/squareArt/1794560865"
+          }
+        ],
+        "key" : "/library/metadata/3064",
+        "lastViewedAt" : 1788509071,
+        "librarySectionID" : 2,
+        "librarySectionKey" : "/library/sections/2",
+        "librarySectionTitle" : "Movies",
+        "loudnessAnalysisVersion" : "0.02",
+        "Marker" : [
+          {
+            "Attributes" : {
+              "id" : 12,
+              "version" : 4
+            },
+            "endTimeOffset" : 5981058,
+            "final" : true,
+            "id" : 12,
+            "startTimeOffset" : 5604952,
+            "type" : "credits"
+          }
+        ],
+        "Media" : [
+          {
+            "aspectRatio" : 2.3500000000000001,
+            "audioChannels" : 6,
+            "audioCodec" : "eac3",
+            "audioProfile" : "dolby digital plus + dolby atmos",
+            "bitrate" : 25859,
+            "container" : "mp4",
+            "duration" : 5981058,
+            "has64bitOffsets" : true,
+            "hasVoiceActivity" : false,
+            "height" : 1606,
+            "id" : 47,
+            "optimizedForStreaming" : 0,
+            "Part" : [
+              {
+                "audioProfile" : "dolby digital plus + dolby atmos",
+                "container" : "mp4",
+                "duration" : 5981058,
+                "file" : "REDACTED-file-1",
+                "has64bitOffsets" : true,
+                "hasThumbnail" : "1",
+                "id" : 47,
+                "key" : "/library/parts/4885/1774991028/file.mp4",
+                "optimizedForStreaming" : false,
+                "size" : 19333317158,
+                "Stream" : [
+                  {
+                    "anamorphic" : false,
+                    "bitDepth" : 10,
+                    "bitrate" : 24117,
+                    "chromaLocation" : "topleft",
+                    "chromaSubsampling" : "2001:db8::1",
+                    "codec" : "hevc",
+                    "codecID" : "hev1",
+                    "codedHeight" : 1608,
+                    "codedWidth" : 3840,
+                    "colorPrimaries" : "bt2020",
+                    "colorRange" : "tv",
+                    "colorSpace" : "bt2020nc",
+                    "colorTrc" : "smpte2084",
+                    "default" : true,
+                    "displayTitle" : "4K DoVi/HDR10+",
+                    "DOVIBLCompatID" : 1,
+                    "DOVIBLPresent" : true,
+                    "DOVIELPresent" : false,
+                    "DOVILevel" : 6,
+                    "DOVIPresent" : true,
+                    "DOVIProfile" : 8,
+                    "DOVIRPUPresent" : true,
+                    "DOVIVersion" : "1.0",
+                    "extendedDisplayTitle" : "4K DoVi/HDR10+ (HEVC Main 10)",
+                    "frameRate" : 23.975999999999999,
+                    "HDR10PlusPresent" : true,
+                    "height" : 1606,
+                    "id" : 13,
+                    "index" : 0,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "level" : 150,
+                    "pixelAspectRatio" : "10439:10440",
+                    "profile" : "main 10",
+                    "refFrames" : 1,
+                    "streamIdentifier" : "2",
+                    "streamType" : 1,
+                    "width" : 3840
+                  },
+                  {
+                    "audioChannelLayout" : "5.1(side)",
+                    "bitrate" : 768,
+                    "canNormalizeLoudness" : true,
+                    "channels" : 6,
+                    "codec" : "eac3",
+                    "default" : true,
+                    "displayTitle" : "English (EAC3 5.1 + Atmos)",
+                    "extendedDisplayTitle" : "English (EAC3 5.1 + Atmos)",
+                    "gainOffset" : "-0.06",
+                    "id" : 14,
+                    "index" : 1,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "loudness" : "-20.98",
+                    "loudnessAnalysisVersion" : "0.02",
+                    "lra" : "13.10",
+                    "peak" : "-1.08",
+                    "profile" : "dolby digital plus + dolby atmos",
+                    "samplingRate" : 48000,
+                    "selected" : true,
+                    "streamIdentifier" : "3",
+                    "streamType" : 2,
+                    "threshold" : "-31.61"
+                  },
+                  {
+                    "audioChannelLayout" : "5.1(side)",
+                    "bitrate" : 960,
+                    "canNormalizeLoudness" : true,
+                    "channels" : 6,
+                    "codec" : "eac3",
+                    "displayTitle" : "English (EAC3 5.1)",
+                    "extendedDisplayTitle" : "English (EAC3 5.1)",
+                    "gainOffset" : "-0.19",
+                    "id" : 15,
+                    "index" : 2,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "loudness" : "-21.87",
+                    "loudnessAnalysisVersion" : "0.02",
+                    "lra" : "11.50",
+                    "peak" : "-2.15",
+                    "samplingRate" : 48000,
+                    "streamIdentifier" : "4",
+                    "streamType" : 2,
+                    "threshold" : "-32.41"
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "default" : true,
+                    "displayTitle" : "English",
+                    "extendedDisplayTitle" : "English (MOV_TEXT)",
+                    "id" : 16,
+                    "index" : 3,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "selected" : true,
+                    "streamIdentifier" : "5",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "English",
+                    "extendedDisplayTitle" : "English (MOV_TEXT)",
+                    "id" : 17,
+                    "index" : 4,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "streamIdentifier" : "6",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Spanish",
+                    "extendedDisplayTitle" : "Spanish (MOV_TEXT)",
+                    "id" : 18,
+                    "index" : 5,
+                    "language" : "Spanish",
+                    "languageCode" : "spa",
+                    "languageTag" : "es",
+                    "streamIdentifier" : "7",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Spanish",
+                    "extendedDisplayTitle" : "Spanish (MOV_TEXT)",
+                    "id" : 19,
+                    "index" : 6,
+                    "language" : "Spanish",
+                    "languageCode" : "spa",
+                    "languageTag" : "es",
+                    "streamIdentifier" : "8",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "French",
+                    "extendedDisplayTitle" : "French (MOV_TEXT)",
+                    "id" : 20,
+                    "index" : 7,
+                    "language" : "French",
+                    "languageCode" : "fra",
+                    "languageTag" : "fr",
+                    "streamIdentifier" : "9",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Portuguese",
+                    "extendedDisplayTitle" : "Portuguese (MOV_TEXT)",
+                    "id" : 21,
+                    "index" : 8,
+                    "language" : "Portuguese",
+                    "languageCode" : "por",
+                    "languageTag" : "pt",
+                    "streamIdentifier" : "10",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Portuguese",
+                    "extendedDisplayTitle" : "Portuguese (MOV_TEXT)",
+                    "id" : 22,
+                    "index" : 9,
+                    "language" : "Portuguese",
+                    "languageCode" : "por",
+                    "languageTag" : "pt",
+                    "streamIdentifier" : "11",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Bulgarian",
+                    "extendedDisplayTitle" : "Bulgarian (MOV_TEXT)",
+                    "id" : 23,
+                    "index" : 10,
+                    "language" : "Bulgarian",
+                    "languageCode" : "bul",
+                    "languageTag" : "bg",
+                    "streamIdentifier" : "12",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Czech",
+                    "extendedDisplayTitle" : "Czech (MOV_TEXT)",
+                    "id" : 24,
+                    "index" : 11,
+                    "language" : "Czech",
+                    "languageCode" : "ces",
+                    "languageTag" : "cs",
+                    "streamIdentifier" : "13",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Danish",
+                    "extendedDisplayTitle" : "Danish (MOV_TEXT)",
+                    "id" : 25,
+                    "index" : 12,
+                    "language" : "Danish",
+                    "languageCode" : "dan",
+                    "languageTag" : "da",
+                    "streamIdentifier" : "14",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "German",
+                    "extendedDisplayTitle" : "German (MOV_TEXT)",
+                    "id" : 26,
+                    "index" : 13,
+                    "language" : "German",
+                    "languageCode" : "deu",
+                    "languageTag" : "de",
+                    "streamIdentifier" : "15",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Greek",
+                    "extendedDisplayTitle" : "Greek (MOV_TEXT)",
+                    "id" : 27,
+                    "index" : 14,
+                    "language" : "Greek",
+                    "languageCode" : "ell",
+                    "languageTag" : "el",
+                    "streamIdentifier" : "16",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Estonian",
+                    "extendedDisplayTitle" : "Estonian (MOV_TEXT)",
+                    "id" : 28,
+                    "index" : 15,
+                    "language" : "Estonian",
+                    "languageCode" : "est",
+                    "languageTag" : "et",
+                    "streamIdentifier" : "17",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Finnish",
+                    "extendedDisplayTitle" : "Finnish (MOV_TEXT)",
+                    "id" : 29,
+                    "index" : 16,
+                    "language" : "Finnish",
+                    "languageCode" : "fin",
+                    "languageTag" : "fi",
+                    "streamIdentifier" : "18",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Hungarian",
+                    "extendedDisplayTitle" : "Hungarian (MOV_TEXT)",
+                    "id" : 30,
+                    "index" : 17,
+                    "language" : "Hungarian",
+                    "languageCode" : "hun",
+                    "languageTag" : "hu",
+                    "streamIdentifier" : "19",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Indonesian",
+                    "extendedDisplayTitle" : "Indonesian (MOV_TEXT)",
+                    "id" : 31,
+                    "index" : 18,
+                    "language" : "Indonesian",
+                    "languageCode" : "ind",
+                    "languageTag" : "id",
+                    "streamIdentifier" : "20",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Italian",
+                    "extendedDisplayTitle" : "Italian (MOV_TEXT)",
+                    "id" : 32,
+                    "index" : 19,
+                    "language" : "Italian",
+                    "languageCode" : "ita",
+                    "languageTag" : "it",
+                    "streamIdentifier" : "21",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Lithuanian",
+                    "extendedDisplayTitle" : "Lithuanian (MOV_TEXT)",
+                    "id" : 33,
+                    "index" : 20,
+                    "language" : "Lithuanian",
+                    "languageCode" : "lit",
+                    "languageTag" : "lt",
+                    "streamIdentifier" : "22",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Latvian",
+                    "extendedDisplayTitle" : "Latvian (MOV_TEXT)",
+                    "id" : 34,
+                    "index" : 21,
+                    "language" : "Latvian",
+                    "languageCode" : "lav",
+                    "languageTag" : "lv",
+                    "streamIdentifier" : "23",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Dutch",
+                    "extendedDisplayTitle" : "Dutch (MOV_TEXT)",
+                    "id" : 35,
+                    "index" : 22,
+                    "language" : "Dutch",
+                    "languageCode" : "nld",
+                    "languageTag" : "nl",
+                    "streamIdentifier" : "24",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Norwegian",
+                    "extendedDisplayTitle" : "Norwegian (MOV_TEXT)",
+                    "id" : 36,
+                    "index" : 23,
+                    "language" : "Norwegian",
+                    "languageCode" : "nor",
+                    "languageTag" : "no",
+                    "streamIdentifier" : "25",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Polish",
+                    "extendedDisplayTitle" : "Polish (MOV_TEXT)",
+                    "id" : 37,
+                    "index" : 24,
+                    "language" : "Polish",
+                    "languageCode" : "pol",
+                    "languageTag" : "pl",
+                    "streamIdentifier" : "26",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Slovak",
+                    "extendedDisplayTitle" : "Slovak (MOV_TEXT)",
+                    "id" : 38,
+                    "index" : 25,
+                    "language" : "Slovak",
+                    "languageCode" : "slk",
+                    "languageTag" : "sk",
+                    "streamIdentifier" : "27",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Slovenian",
+                    "extendedDisplayTitle" : "Slovenian (MOV_TEXT)",
+                    "id" : 39,
+                    "index" : 26,
+                    "language" : "Slovenian",
+                    "languageCode" : "slv",
+                    "languageTag" : "sl",
+                    "streamIdentifier" : "28",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Swedish",
+                    "extendedDisplayTitle" : "Swedish (MOV_TEXT)",
+                    "id" : 40,
+                    "index" : 27,
+                    "language" : "Swedish",
+                    "languageCode" : "swe",
+                    "languageTag" : "sv",
+                    "streamIdentifier" : "29",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Thai",
+                    "extendedDisplayTitle" : "Thai (MOV_TEXT)",
+                    "id" : 41,
+                    "index" : 28,
+                    "language" : "Thai",
+                    "languageCode" : "tha",
+                    "languageTag" : "th",
+                    "streamIdentifier" : "30",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Ukrainian",
+                    "extendedDisplayTitle" : "Ukrainian (MOV_TEXT)",
+                    "id" : 42,
+                    "index" : 29,
+                    "language" : "Ukrainian",
+                    "languageCode" : "ukr",
+                    "languageTag" : "uk",
+                    "streamIdentifier" : "31",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Vietnamese",
+                    "extendedDisplayTitle" : "Vietnamese (MOV_TEXT)",
+                    "id" : 43,
+                    "index" : 30,
+                    "language" : "Vietnamese",
+                    "languageCode" : "vie",
+                    "languageTag" : "vi",
+                    "streamIdentifier" : "32",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Malay",
+                    "extendedDisplayTitle" : "Malay (MOV_TEXT)",
+                    "id" : 44,
+                    "index" : 31,
+                    "language" : "Malay",
+                    "languageCode" : "msa",
+                    "languageTag" : "ms",
+                    "streamIdentifier" : "33",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Chinese",
+                    "extendedDisplayTitle" : "Chinese (MOV_TEXT)",
+                    "id" : 45,
+                    "index" : 32,
+                    "language" : "Chinese",
+                    "languageCode" : "zho",
+                    "languageTag" : "zh",
+                    "streamIdentifier" : "34",
+                    "streamType" : 3
+                  },
+                  {
+                    "bitrate" : 0,
+                    "canAutoSync" : false,
+                    "codec" : "mov_text",
+                    "displayTitle" : "Chinese",
+                    "extendedDisplayTitle" : "Chinese (MOV_TEXT)",
+                    "id" : 46,
+                    "index" : 33,
+                    "language" : "Chinese",
+                    "languageCode" : "zho",
+                    "languageTag" : "zh",
+                    "streamIdentifier" : "35",
+                    "streamType" : 3
+                  }
+                ],
+                "videoProfile" : "main 10"
+              }
+            ],
+            "videoCodec" : "hevc",
+            "videoFrameRate" : "24p",
+            "videoProfile" : "main 10",
+            "videoResolution" : "4k",
+            "width" : 3840
+          }
+        ],
+        "originallyAvailableAt" : "2026-02-11",
+        "originalTitle" : "Goat",
+        "primaryExtraKey" : "/library/metadata/3092",
+        "Producer" : [
+          {
+            "filter" : "producer=12274",
+            "id" : 48,
+            "tag" : "Erick Peyton",
+            "tagKey" : "5dd2ec94256592001fc95887"
+          },
+          {
+            "filter" : "producer=12275",
+            "id" : 49,
+            "tag" : "Adam Rosenberg",
+            "tagKey" : "5d77686c374a5b001fec52c5",
+            "thumb" : "https://image.tmdb.org/t/p/original/hErRb0h9T1LPR5VBWsRUNHMxTsv.jpg"
+          },
+          {
+            "filter" : "producer=12276",
+            "id" : 50,
+            "tag" : "Michelle Raimo Kouyate",
+            "tagKey" : "5d776c0efb0d55001f57b6af",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1c627e915ed536f9daa738fd1fa8b1d9.jpg"
+          },
+          {
+            "filter" : "producer=12277",
+            "id" : 51,
+            "tag" : "Stephen Curry",
+            "tagKey" : "5d776c8c7a53e9001e7460af",
+            "thumb" : "https://metadata-static.plex.tv/0/people/01821a38f110489715fc4774a6e886f1.jpg"
+          },
+          {
+            "filter" : "producer=12278",
+            "id" : 52,
+            "tag" : "Rodney Rothman",
+            "tagKey" : "5d7768617e9a3c0020c721e4",
+            "thumb" : "https://metadata-static.plex.tv/a/people/a43820854d24d974f78e615f2d8d79c3.jpg"
+          }
+        ],
+        "rating" : 8.3000000000000007,
+        "Rating" : [
+          {
+            "image" : "imdb://image.rating",
+            "type" : "audience",
+            "value" : 6.5999999999999996
+          },
+          {
+            "image" : "rottentomatoes://image.rating.ripe",
+            "type" : "critic",
+            "value" : 8.3000000000000007
+          },
+          {
+            "image" : "rottentomatoes://image.rating.upright",
+            "type" : "audience",
+            "value" : 9.1999999999999993
+          },
+          {
+            "image" : "themoviedb://image.rating",
+            "type" : "audience",
+            "value" : 8
+          }
+        ],
+        "ratingImage" : "rottentomatoes://image.rating.ripe",
+        "ratingKey" : "3064",
+        "Role" : [
+          {
+            "filter" : "actor=12211",
+            "id" : 53,
+            "role" : "Will Harris (voice)",
+            "tag" : "Caleb McLaughlin",
+            "tagKey" : "5d776cac594b2b001e6fa3e7",
+            "thumb" : "https://metadata-static.plex.tv/e/people/eb1443a3fea828351a0d7774c11d8f5c.jpg"
+          },
+          {
+            "filter" : "actor=12212",
+            "id" : 54,
+            "role" : "Jett Fillmore (voice)",
+            "tag" : "Gabrielle Union",
+            "tagKey" : "5d77682f103a2d001f566248",
+            "thumb" : "https://metadata-static.plex.tv/6/people/654682321c8ec1d76a9c6732eb57acb8.jpg"
+          },
+          {
+            "filter" : "actor=12213",
+            "id" : 55,
+            "role" : "Lenny Williamson (voice)",
+            "tag" : "Stephen Curry",
+            "tagKey" : "5d776c8c7a53e9001e7460af",
+            "thumb" : "https://metadata-static.plex.tv/0/people/01821a38f110489715fc4774a6e886f1.jpg"
+          },
+          {
+            "filter" : "actor=12214",
+            "id" : 56,
+            "role" : "Mane Attraction (voice)",
+            "tag" : "Aaron Pierre",
+            "tagKey" : "5d9c08cd7b5c2e001e661a8d",
+            "thumb" : "https://metadata-static.plex.tv/d/people/d41e6c52953d23f5e28f202f072cbb42.jpg"
+          },
+          {
+            "filter" : "actor=12215",
+            "id" : 57,
+            "role" : "Olivia Burke (voice)",
+            "tag" : "Nicola Coughlan",
+            "tagKey" : "5d77691c9ab54400214efd0a",
+            "thumb" : "https://metadata-static.plex.tv/5/people/52d6122bfb05f10c4c96da98948822f0.jpg"
+          },
+          {
+            "filter" : "actor=12216",
+            "id" : 58,
+            "role" : "Archie Everhardt (voice)",
+            "tag" : "David Harbour",
+            "tagKey" : "5d776825eb5d26001f1dd12b",
+            "thumb" : "https://metadata-static.plex.tv/e/people/e9dcaa3711e3b986d9fd14bb60230b9b.jpg"
+          },
+          {
+            "filter" : "actor=12217",
+            "id" : 59,
+            "role" : "Modo Olachenko (voice)",
+            "tag" : "Nick Kroll",
+            "tagKey" : "5d77683f103a2d001f56a41a",
+            "thumb" : "https://metadata-static.plex.tv/3/people/383dfecae9ac67a8867a14aecfbccfa2.jpg"
+          },
+          {
+            "filter" : "actor=12218",
+            "id" : 60,
+            "role" : "Flo Everson (voice)",
+            "tag" : "Jenifer Lewis",
+            "tagKey" : "5d7768285af944001f1f7205",
+            "thumb" : "https://metadata-static.plex.tv/1/people/17b57873491a7cb2ec24de7575b1f6c1.jpg"
+          },
+          {
+            "filter" : "actor=4362",
+            "id" : 61,
+            "role" : "Dennis Cooper (voice)",
+            "tag" : "Patton Oswalt",
+            "tagKey" : "5d7768253c3c2a001fbcac64",
+            "thumb" : "https://metadata-static.plex.tv/1/people/15b2b24619953be2c59337ca811ebc60.jpg"
+          },
+          {
+            "filter" : "actor=12219",
+            "id" : 62,
+            "role" : "Grizz (voice)",
+            "tag" : "Jelly Roll",
+            "tagKey" : "5f3febb1c63b480040d9b2f4",
+            "thumb" : "https://metadata-static.plex.tv/e/people/eccc4a4c8ca43db1622a4cab9e0c3b2a.jpg"
+          },
+          {
+            "filter" : "actor=12220",
+            "id" : 63,
+            "role" : "Louise Harris (voice)",
+            "tag" : "Jennifer Hudson",
+            "tagKey" : "5d7768294de0ee001fcc92db",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1dc97b70754380ef37042edc044ff704.jpg"
+          },
+          {
+            "filter" : "actor=12221",
+            "id" : 64,
+            "role" : "Hannah (voice)",
+            "tag" : "Sherry Cola",
+            "tagKey" : "5d777091cfbb56001fb89b28",
+            "thumb" : "https://metadata-static.plex.tv/8/people/86c91edf7d71009fae25d87d2c10248d.jpg"
+          },
+          {
+            "filter" : "actor=12222",
+            "id" : 65,
+            "role" : "Daryl (voice)",
+            "tag" : "Eduardo Franco",
+            "tagKey" : "5d776efcad5437001f80795d",
+            "thumb" : "https://metadata-static.plex.tv/d/people/d0f1a5a7c25dc105856395af7c0f3e64.jpg"
+          },
+          {
+            "filter" : "actor=12223",
+            "id" : 66,
+            "role" : "Chuck (voice)",
+            "tag" : "Andrew Santino",
+            "tagKey" : "5d77683b880197001ec94cab",
+            "thumb" : "https://metadata-static.plex.tv/e/people/ee373158d98519e54e59f2927804fb03.jpg"
+          },
+          {
+            "filter" : "actor=12224",
+            "id" : 67,
+            "role" : "Rusty (voice)",
+            "tag" : "Bobby Lee",
+            "tagKey" : "5d776835961905001eb9406d",
+            "thumb" : "https://metadata-static.plex.tv/d/people/db5cfd5a501c2be10400a059a006525b.jpg"
+          },
+          {
+            "filter" : "actor=12225",
+            "id" : 68,
+            "role" : "Frank (voice)",
+            "tag" : "Wayne Knight",
+            "tagKey" : "5d776825151a60001f24a3fc",
+            "thumb" : "https://metadata-static.plex.tv/a/people/aa65aa04805bc019239ffed1f83c9941.jpg"
+          },
+          {
+            "filter" : "actor=12226",
+            "id" : 69,
+            "role" : "Carol the Whiskers Diner Manager (voice)",
+            "tag" : "Ayesha Curry",
+            "tagKey" : "5d77686c0ea56a001e2a4d49",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9b9faa68c84aef1818f44a27dfbe28cc.jpg"
+          },
+          {
+            "filter" : "actor=12227",
+            "id" : 70,
+            "role" : "Adi & Ari Everhardt (voice)",
+            "tag" : "Van Van",
+            "tagKey" : "6471bb2ec88015196cf108c8",
+            "thumb" : "https://metadata-static.plex.tv/4/people/4e186ca9ddb3d8f019c94c0209efed88.jpg"
+          },
+          {
+            "filter" : "actor=12228",
+            "id" : 71,
+            "role" : "Theo (voice)",
+            "tag" : "Rayaan Kamal Khan",
+            "tagKey" : "615d59b2dcafa2bcb7135736",
+            "thumb" : "https://metadata-static.plex.tv/7/people/721445aad60a566722f9c4fb1a141a46.jpg"
+          },
+          {
+            "filter" : "actor=11877",
+            "id" : 72,
+            "role" : "Gerald (voice)",
+            "tag" : "Adam Pally",
+            "tagKey" : "5d7768422ec6b5001f6be492",
+            "thumb" : "https://metadata-static.plex.tv/6/people/64df2fdd22a3d2a7674e29e9ab7d5765.jpg"
+          },
+          {
+            "filter" : "actor=12229",
+            "id" : 73,
+            "role" : "Propp and Dawson - Shivers Polar Bears (voice)",
+            "tag" : "Angel Reese",
+            "tagKey" : "6431249a95f07f9811c78115",
+            "thumb" : "https://metadata-static.plex.tv/1/people/156b9c6ac4bdc93de626c68355b375be.jpg"
+          },
+          {
+            "filter" : "actor=12230",
+            "id" : 74,
+            "role" : "Sneaky (voice)",
+            "tag" : "Joe La Puma",
+            "tagKey" : "5f404384cae2c60042f3841f",
+            "thumb" : "https://metadata-static.plex.tv/f/people/fd81c70880d52c3509a71ccc7c510d8f.jpg"
+          },
+          {
+            "filter" : "actor=12231",
+            "id" : 75,
+            "role" : "Game Announcer (voice)",
+            "tag" : "Erin Andrews",
+            "tagKey" : "5d776e8f7a53e9001e77ab89",
+            "thumb" : "https://metadata-static.plex.tv/9/people/99a23cbe30881a5d31201b08b4ebc6ec.jpg"
+          },
+          {
+            "filter" : "actor=12232",
+            "id" : 76,
+            "role" : "Magma Referee Zebra (voice)",
+            "tag" : "Andre Iguodala",
+            "tagKey" : "5f3ff82f52f20000414d2af0",
+            "thumb" : "https://metadata-static.plex.tv/5/people/5b325258a5390cc252505d3a963268e7.jpg"
+          },
+          {
+            "filter" : "actor=12233",
+            "id" : 77,
+            "role" : "Kouyate - Shadows Crocodile (voice)",
+            "tag" : "A'ja Wilson",
+            "tagKey" : "5f406ee9ce2564003f974a6c",
+            "thumb" : "https://metadata-static.plex.tv/5/people/57d3f33cb664ab97a930795a920ee617.jpg"
+          },
+          {
+            "filter" : "actor=12234",
+            "id" : 78,
+            "role" : "Vineland Reporter Cheetah (voice)",
+            "tag" : "Mike Breen",
+            "tagKey" : "5ec40f62f8a5e90040cec5b4"
+          },
+          {
+            "filter" : "actor=12235",
+            "id" : 79,
+            "role" : "Daskas - Shadows Gorilla (voice)",
+            "tag" : "Kevin Love",
+            "tagKey" : "5d77685b6f4521001eaa331f",
+            "thumb" : "https://metadata-static.plex.tv/3/people/3d8da36a998285488fae447648c343a3.jpg"
+          },
+          {
+            "filter" : "actor=12236",
+            "id" : 80,
+            "role" : "Rosette - Shadows Bull (voice)",
+            "tag" : "Dwyane Wade",
+            "tagKey" : "5d77686deb5d26001f1eaece",
+            "thumb" : "https://metadata-static.plex.tv/people/5d77686deb5d26001f1eaece.jpg"
+          },
+          {
+            "filter" : "actor=12237",
+            "id" : 81,
+            "role" : "Vineland Zebra / Vineland Parrot (voice)",
+            "tag" : "Tarek Bishara",
+            "tagKey" : "5d776a679ab54400214fed5b",
+            "thumb" : "https://metadata-static.plex.tv/a/people/a2488174f1483ea61431fda4a2b6e379.jpg"
+          },
+          {
+            "filter" : "actor=12238",
+            "id" : 82,
+            "role" : "Director Parrot (voice)",
+            "tag" : "Aaron Buchsbaum",
+            "tagKey" : "5dd86e382247ae001d75c1e5"
+          },
+          {
+            "filter" : "actor=12239",
+            "id" : 83,
+            "role" : "Badger Doctor / Press Zebra (voice)",
+            "tag" : "Michelle Cabalu",
+            "tagKey" : "5f3ff8653e5306003e578039"
+          },
+          {
+            "filter" : "actor=21099",
+            "id" : 84,
+            "role" : "Little Will Harris (voice)",
+            "tag" : "Luke Cimity",
+            "tagKey" : "69c2b009ea7521aad3ed8367"
+          },
+          {
+            "filter" : "actor=12241",
+            "id" : 85,
+            "role" : "Vineland Bunny / Press Badger 1 (voice)",
+            "tag" : "Libby Thomas Dickey",
+            "tagKey" : "5d776c47fb0d55001f582ed7"
+          },
+          {
+            "filter" : "actor=12242",
+            "id" : 86,
+            "role" : "Pete the Diner Patron (voice)",
+            "tag" : "Tyree Dillihay",
+            "tagKey" : "5f3ff9111ae7100041018444",
+            "thumb" : "https://metadata-static.plex.tv/c/people/cd227969098f6ec1c7b81bcad82291a0.jpg"
+          },
+          {
+            "filter" : "actor=13278",
+            "id" : 87,
+            "role" : "Sunken City Referee Parrot (voice)",
+            "tag" : "Addison Foote",
+            "tagKey" : "69c2b07d4fe24afa4468ba9e"
+          },
+          {
+            "filter" : "actor=12244",
+            "id" : 88,
+            "role" : "Press Badger 2 / Press Bull (voice)",
+            "tag" : "Liam Knight",
+            "tagKey" : "5d776889431c830024c0ea79",
+            "thumb" : "https://metadata-static.plex.tv/8/people/8f7b7235d7bc6c51def8e3f02c78df3f.jpg"
+          },
+          {
+            "filter" : "actor=12245",
+            "id" : 89,
+            "role" : "Komodo Dragon Kid / Bunny Kid / Gerbil Kid (voice)",
+            "tag" : "Angelo Sekou Kouyate",
+            "tagKey" : "647b4d536e892f9001e4935e"
+          },
+          {
+            "filter" : "actor=12246",
+            "id" : 90,
+            "role" : "Frank's Wife / Modo Fan Gazelle / Bunny Mom (voice)",
+            "tag" : "Michelle Raimo Kouyate",
+            "tagKey" : "5d776c0efb0d55001f57b6af",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1c627e915ed536f9daa738fd1fa8b1d9.jpg"
+          },
+          {
+            "filter" : "actor=12247",
+            "id" : 91,
+            "role" : "Moe the Diner Pig / Press Bear / Diner Parrot (voice)",
+            "tag" : "Aaron LaPlante",
+            "tagKey" : "5d7768e3594b2b001e697723",
+            "thumb" : "https://metadata-static.plex.tv/3/people/3522c986cbdec0d3077ade9fac32668e.jpg"
+          },
+          {
+            "filter" : "actor=9555",
+            "id" : 92,
+            "role" : "P-Dogg / Vineland Deer (voice)",
+            "tag" : "Derek Mio",
+            "tagKey" : "5d7769f1fb0d55001f535384",
+            "thumb" : "https://metadata-static.plex.tv/5/people/5464c62480a8f2859be775c67171c693.jpg"
+          },
+          {
+            "filter" : "actor=13279",
+            "id" : 93,
+            "role" : "Elephant Kid / Gerbil Kid (voice)",
+            "tag" : "Cassius Peyton",
+            "tagKey" : "69c2b07e41c0289a61fddc00"
+          },
+          {
+            "filter" : "actor=13280",
+            "id" : 94,
+            "role" : "Penguin Kid / Gerbil Kid (voice)",
+            "tag" : "Kingston Peyton",
+            "tagKey" : "69c2b07e4fe24afa4468baa8"
+          },
+          {
+            "filter" : "actor=12250",
+            "id" : 95,
+            "role" : "Boogie (voice)",
+            "tag" : "Teddy Riley",
+            "tagKey" : "5dd86e382247ae001d75c1e7"
+          },
+          {
+            "filter" : "actor=12251",
+            "id" : 96,
+            "role" : "Vineland Elephant (voice)",
+            "tag" : "Lashana Rodriguez",
+            "tagKey" : "5f4006acfea1a1003f9c86ff"
+          },
+          {
+            "filter" : "actor=12252",
+            "id" : 97,
+            "role" : "Maximus the VO Bunny (voice)",
+            "tag" : "Adam Rosette",
+            "tagKey" : "5dcfc616964b6b001e9d2e20"
+          },
+          {
+            "filter" : "actor=12253",
+            "id" : 98,
+            "role" : "Modo Fan Bison / Press Deer (voice)",
+            "tag" : "David Schulenburg",
+            "tagKey" : "5dce6b03bcc29a001fcffbbb"
+          },
+          {
+            "filter" : "actor=12254",
+            "id" : 99,
+            "role" : "Cockroach / Press Cheetah (voice)",
+            "tag" : "Jessica Schulte",
+            "tagKey" : "5d7768366f4521001ea9c448",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7416786545895d2c594af0d21fb6d85f.jpg"
+          },
+          {
+            "filter" : "actor=12255",
+            "id" : 100,
+            "role" : "Press Gazelle / Penguin Mom (voice)",
+            "tag" : "Melissa Sturm",
+            "tagKey" : "5d77684c0ea56a001e2a2b04",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9c2415adce7edfc32f0e4cddec16351b.jpg"
+          },
+          {
+            "filter" : "actor=12256",
+            "id" : 101,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Jess Antenorcruz",
+            "tagKey" : "6749cc6faf8c8228ae1c32e1",
+            "thumb" : "https://metadata-static.plex.tv/1/people/14d85b2f81f71afe96353581c4b17644.jpg"
+          },
+          {
+            "filter" : "actor=12257",
+            "id" : 102,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Bella Cosper",
+            "tagKey" : "5d7768f07a53e9001e6dd24a"
+          },
+          {
+            "filter" : "actor=12258",
+            "id" : 103,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Francine Daniels",
+            "tagKey" : "5d776e3e23d5a3001f52aca2"
+          },
+          {
+            "filter" : "actor=12259",
+            "id" : 104,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Tobias Forrest",
+            "tagKey" : "5d776961fb0d55001f5247fe",
+            "thumb" : "https://metadata-static.plex.tv/9/people/97d57e65ac281c4e9591e95f4f1a761c.jpg"
+          },
+          {
+            "filter" : "actor=12260",
+            "id" : 105,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Eileen Grubba",
+            "tagKey" : "5d77685a999c64001ec34057",
+            "thumb" : "https://metadata-static.plex.tv/c/people/cdec99714144106308743154c9ecc91a.jpg"
+          },
+          {
+            "filter" : "actor=12261",
+            "id" : 106,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Danny J. Gomez",
+            "tagKey" : "5d776dedfb0d55001f5af882",
+            "thumb" : "https://metadata-static.plex.tv/4/people/49deaa27d7200ef8354a4a7f9247bea4.jpg"
+          },
+          {
+            "filter" : "actor=12262",
+            "id" : 107,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Joe Guintu",
+            "tagKey" : "5f40698d03883a0040bcd231"
+          },
+          {
+            "filter" : "actor=12263",
+            "id" : 108,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Jan Johns",
+            "tagKey" : "5f3fe65652f20000414b9445",
+            "thumb" : "https://metadata-static.plex.tv/c/people/cbbb83870a6246650f2ce6584825783c.jpg"
+          },
+          {
+            "filter" : "actor=12264",
+            "id" : 109,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Diana Elizabeth Jordan",
+            "tagKey" : "5d7768e247dd6e001f6c012f",
+            "thumb" : "https://metadata-static.plex.tv/people/5d7768e247dd6e001f6c012f.jpg"
+          },
+          {
+            "filter" : "actor=12265",
+            "id" : 110,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Gwyn LaRee",
+            "tagKey" : "5d776b7623d5a3001f510c00",
+            "thumb" : "https://metadata-static.plex.tv/3/people/3845a579f592788d80d118f321e304cf.jpg"
+          },
+          {
+            "filter" : "actor=12266",
+            "id" : 111,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Nic Novicki",
+            "tagKey" : "5d77687d103a2d001f573490",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9c6df4302eac9d73f643a04a815a46ee.jpg"
+          },
+          {
+            "filter" : "actor=12267",
+            "id" : 112,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Danielle Perez",
+            "tagKey" : "5f4042adce2564003f916ca6",
+            "thumb" : "https://metadata-static.plex.tv/b/people/b0d7cb4cc6a4bb4ca17a5c4d52b5997c.jpg"
+          },
+          {
+            "filter" : "actor=3036",
+            "id" : 113,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Mark Povinelli",
+            "tagKey" : "5d77682f6f4521001ea9af75",
+            "thumb" : "https://metadata-static.plex.tv/b/people/b19f6837bb8c1e70cb4f70ad3ce1782b.jpg"
+          },
+          {
+            "filter" : "actor=12268",
+            "id" : 114,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Brock Powell",
+            "tagKey" : "5d776c7696b655001fe31661",
+            "thumb" : "https://metadata-static.plex.tv/9/people/92162c56525359b30100f3ce0e00eed2.jpg"
+          },
+          {
+            "filter" : "actor=12269",
+            "id" : 115,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Isaac Robinson-Smith",
+            "tagKey" : "5d776be196b655001fe1f0e2",
+            "thumb" : "https://metadata-static.plex.tv/3/people/3bec5630ee18e0c43300f29884eeee8d.jpg"
+          },
+          {
+            "filter" : "actor=12270",
+            "id" : 116,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Kaitlyn Robrock",
+            "tagKey" : "5d7768692e80df001ebe3620",
+            "thumb" : "https://metadata-static.plex.tv/1/people/1cbdcdb64716ae2962d95d08dbe07535.jpg"
+          },
+          {
+            "filter" : "actor=12271",
+            "id" : 117,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Vincent Rutley",
+            "tagKey" : "60e40f95d0eb99002c34cd1f"
+          },
+          {
+            "filter" : "actor=12272",
+            "id" : 118,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Mia Schaikewitz",
+            "tagKey" : "5d776edb594b2b001e73093a",
+            "thumb" : "https://metadata-static.plex.tv/d/people/d57ccfb718c81cb7fb3bed8cd67b1e8b.jpg"
+          },
+          {
+            "filter" : "actor=12273",
+            "id" : 119,
+            "role" : "Additional Voices (voice)",
+            "tag" : "Wolfie Trausch",
+            "tagKey" : "5d776c4ead5437001f7ba2bd",
+            "thumb" : "https://metadata-static.plex.tv/9/people/963a8fed234e214ccc763d3f3dd4de12.jpg"
+          }
+        ],
+        "slug" : "goat-2026",
+        "studio" : "Sony Pictures Animation",
+        "summary" : "A young anthropomorphic goat named Will Harris dreams of playing roar-ball, a high-intensity, animalistic version of basketball dominated by much larger, fiercer creatures. After a video of Will challenging the league's MVP, Mane Attraction, goes viral, he is recruited as a marketing tactic for the struggling Vineland Thorns.",
+        "tagline" : "You're never too small to dream big.",
+        "thumb" : "REDACTED-thumb-6",
+        "title" : "REDACTED-title-1",
+        "type" : "movie",
+        "UltraBlurColors" : {
+          "bottomLeft" : "231303",
+          "bottomRight" : "b00d0e",
+          "topLeft" : "3d2a09",
+          "topRight" : "a62533"
+        },
+        "updatedAt" : 1794560865,
+        "viewCount" : 1,
+        "Writer" : [
+          {
+            "filter" : "writer=12206",
+            "id" : 120,
+            "tag" : "Airin Budiman",
+            "tagKey" : "5f3fd179bf3e560040b145d4"
+          },
+          {
+            "filter" : "writer=12207",
+            "id" : 121,
+            "tag" : "Keely Propp",
+            "tagKey" : "5f3fbea102101b0040ebdb51",
+            "thumb" : "https://metadata-static.plex.tv/f/people/f53580b8cf12e3138b9d91800c3c3c2d.jpg"
+          },
+          {
+            "filter" : "writer=12208",
+            "id" : 122,
+            "tag" : "James W. Suhr",
+            "tagKey" : "5eaba3a92bae5f003a879563"
+          },
+          {
+            "filter" : "writer=12209",
+            "id" : 123,
+            "tag" : "Nicolas Curcio",
+            "tagKey" : "5dd2d829a203e3001e2f4c46",
+            "thumb" : "https://metadata-static.plex.tv/8/people/8b84ec19a76c50c0fb74fdd80524507b.jpg"
+          },
+          {
+            "filter" : "writer=12210",
+            "id" : 124,
+            "tag" : "Peter Chiarelli",
+            "tagKey" : "5f402a50fea1a1003f9fb99f"
+          }
+        ],
+        "year" : 2026
+      }
+    ],
+    "size" : 1
+  }
+}

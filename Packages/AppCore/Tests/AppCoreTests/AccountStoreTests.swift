@@ -1,5 +1,5 @@
 import Foundation
-import PlexKit
+import MediaCore
 import Testing
 @testable import AppCore
 
@@ -16,12 +16,21 @@ import Testing
         let identifier = try accounts.clientIdentifier()
         #expect(try accounts.load() == nil)
 
-        try accounts.save(AuthSession(token: "t", user: .sample))
-        #expect(try accounts.load() == SavedAccount(token: "t", user: .sample))
+        try accounts.save(AccountSession(account: .sample, token: "t"))
+        #expect(try accounts.load() == AccountSession(account: .sample, token: "t"))
 
         try accounts.clear()
         #expect(try accounts.load() == nil)
         #expect(try accounts.clientIdentifier() == identifier, "signing out must not change the device identity")
+    }
+
+    @Test func keepsTheIdentifierFromBeforeTheRename() throws {
+        let store = InMemorySecureStore(["plex.clientIdentifier": "old-id", "plex.accountToken": "t", "plex.user": "{}"])
+        let accounts = AccountStore(store: store)
+        #expect(try accounts.clientIdentifier() == "old-id")
+        #expect(try store.string(for: "plex.clientIdentifier") == nil)
+        try accounts.clear()
+        #expect(try store.string(for: "plex.accountToken") == nil, "sign-out removes the old-format session too")
     }
 
     /// Exercises the real Keychain with a throwaway service name.

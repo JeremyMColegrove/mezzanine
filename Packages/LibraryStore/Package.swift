@@ -8,13 +8,13 @@ let package = Package(
         .library(name: "LibraryStore", targets: ["LibraryStore"]),
     ],
     dependencies: [
-        .package(path: "../PlexKit"),
+        .package(path: "../MediaCore"),
         .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.12.0"),
     ],
     targets: [
         .target(
             name: "LibraryStore",
-            dependencies: ["PlexKit", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: ["MediaCore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .testTarget(name: "LibraryStoreTests", dependencies: ["LibraryStore"]),
     ]

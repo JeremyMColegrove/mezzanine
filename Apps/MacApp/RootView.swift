@@ -1,4 +1,5 @@
 import AppCore
+import DesignSystem
 import SwiftUI
 
 struct RootView: View {
@@ -22,13 +23,6 @@ struct RootView: View {
                 }
             }
         }
-        .alert("Keychain problem", isPresented: Binding(
-            get: { model.storageError != nil },
-            set: { if !$0 { model.storageError = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.storageError ?? "")
-        }
+        .errorAlert($model.alert)
     }
 }

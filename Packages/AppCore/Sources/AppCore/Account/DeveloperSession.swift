@@ -1,6 +1,6 @@
 import Foundation
+import MediaCore
 import os
-import PlexKit
 
 /// Shares the signed-in account with the integration tests, in Debug builds on macOS only.
 ///
@@ -9,7 +9,7 @@ import PlexKit
 /// `~/Library/Application Support/StreamarrDev/session.json` with owner-only permissions.
 /// Release builds never write it. The Debug entitlements grant the sandbox access to that folder only.
 ///
-/// File format (read by PlexKit's integration tests):
+/// File format (read by the backends' integration tests):
 /// `{"token": "...", "clientIdentifier": "...", "username": "..."}`
 public struct DeveloperSession: Codable, Equatable, Sendable {
     public let token: String
@@ -18,7 +18,7 @@ public struct DeveloperSession: Codable, Equatable, Sendable {
 
     static let folderName = "StreamarrDev"
     static let fileName = "session.json"
-    private static let logger = Logger(subsystem: PlexKit.subsystem, category: "AppCore.DeveloperSession")
+    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.DeveloperSession")
 
     /// The folder in the user's real home, even inside the app sandbox (where `homeDirectory` points
     /// into the container).
@@ -33,6 +33,9 @@ public struct DeveloperSession: Codable, Equatable, Sendable {
     static func write(_ session: DeveloperSession, to directory: URL) throws {
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        // Also tighten a folder that already existed: the token file is briefly at default
+        // permissions while it is written atomically, so the folder is what protects it.
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
         let file = directory.appendingPathComponent(fileName)
         let data = try JSONEncoder().encode(session)
         try data.write(to: file, options: .atomic)

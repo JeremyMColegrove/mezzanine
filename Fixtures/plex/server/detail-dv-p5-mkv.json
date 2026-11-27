@@ -1,0 +1,144 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "identifier" : "com.plexapp.plugins.library",
+    "librarySectionID" : 6,
+    "librarySectionTitle" : "Other Videos",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1788298038,
+        "art" : "/library/metadata/3343/art/1788505266",
+        "createdAtAccuracy" : "epoch,local",
+        "createdAtTZOffset" : "0",
+        "duration" : 43544,
+        "guid" : "tv.plex.agents.none://3343",
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "coverPoster",
+            "url" : "REDACTED-thumb-1"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "background",
+            "url" : "/library/metadata/3343/art/1788505266"
+          }
+        ],
+        "key" : "/library/metadata/3343",
+        "librarySectionID" : 6,
+        "librarySectionKey" : "/library/sections/6",
+        "librarySectionTitle" : "Other Videos",
+        "loudnessAnalysisVersion" : "0.02",
+        "Media" : [
+          {
+            "aspectRatio" : 1.78,
+            "audioChannels" : 6,
+            "audioCodec" : "eac3",
+            "audioProfile" : "dolby digital plus + dolby atmos",
+            "bitrate" : 35249,
+            "container" : "mkv",
+            "duration" : 43544,
+            "hasVoiceActivity" : false,
+            "height" : 2160,
+            "id" : 3,
+            "Part" : [
+              {
+                "audioProfile" : "dolby digital plus + dolby atmos",
+                "container" : "mkv",
+                "duration" : 43544,
+                "file" : "REDACTED-file-1",
+                "id" : 3,
+                "key" : "/library/parts/5384/1788298038/file.mkv",
+                "size" : 191857886,
+                "Stream" : [
+                  {
+                    "bitDepth" : 10,
+                    "bitrate" : 34609,
+                    "chromaLocation" : "left",
+                    "chromaSubsampling" : "2001:db8::1",
+                    "codec" : "hevc",
+                    "codedHeight" : 2160,
+                    "codedWidth" : 3840,
+                    "colorRange" : "pc",
+                    "default" : true,
+                    "displayTitle" : "4K DoVi",
+                    "DOVIBLCompatID" : 0,
+                    "DOVIBLPresent" : true,
+                    "DOVIELPresent" : false,
+                    "DOVILevel" : 6,
+                    "DOVIPresent" : true,
+                    "DOVIProfile" : 5,
+                    "DOVIRPUPresent" : true,
+                    "DOVIVersion" : "1.0",
+                    "extendedDisplayTitle" : "4K DoVi (HEVC Main 10)",
+                    "frameRate" : 23.975999999999999,
+                    "height" : 2160,
+                    "id" : 1,
+                    "index" : 0,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "level" : 183,
+                    "profile" : "main 10",
+                    "refFrames" : 1,
+                    "streamType" : 1,
+                    "width" : 3840
+                  },
+                  {
+                    "audioChannelLayout" : "5.1(side)",
+                    "bitrate" : 640,
+                    "canNormalizeLoudness" : true,
+                    "channels" : 6,
+                    "codec" : "eac3",
+                    "default" : true,
+                    "displayTitle" : "English (EAC3 5.1 + Atmos)",
+                    "extendedDisplayTitle" : "English (EAC3 5.1 + Atmos)",
+                    "gainOffset" : "-0.37",
+                    "id" : 2,
+                    "index" : 1,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "loudness" : "-25.01",
+                    "loudnessAnalysisVersion" : "0.02",
+                    "lra" : "5.30",
+                    "peak" : "-7.83",
+                    "profile" : "dolby digital plus + dolby atmos",
+                    "samplingRate" : 48000,
+                    "selected" : true,
+                    "streamType" : 2,
+                    "threshold" : "-35.36"
+                  }
+                ],
+                "videoProfile" : "main 10"
+              }
+            ],
+            "videoCodec" : "hevc",
+            "videoFrameRate" : "24p",
+            "videoProfile" : "main 10",
+            "videoResolution" : "4k",
+            "width" : 3840
+          }
+        ],
+        "originallyAvailableAt" : "2023-05-09",
+        "ratingKey" : "3343",
+        "subtype" : "clip",
+        "summary" : "",
+        "thumb" : "REDACTED-thumb-1",
+        "title" : "REDACTED-title-1",
+        "titleSort" : "Dolby] Blocks {4K DoVi & Dolby Atmos Digital Plus}",
+        "type" : "movie",
+        "UltraBlurColors" : {
+          "bottomLeft" : "113b0e",
+          "bottomRight" : "244720",
+          "topLeft" : "17341c",
+          "topRight" : "1c3d20"
+        },
+        "updatedAt" : 1788505266,
+        "year" : 2023
+      }
+    ],
+    "size" : 1
+  }
+}

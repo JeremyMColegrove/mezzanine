@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlexKit
 
@@ -11,7 +12,7 @@ import Testing
 
     static func collect(_ api: PlexServerAPI) async throws -> [String] {
         var keys: [String] = []
-        for try await page in api.items(in: .movies) { keys += page.map(\.id.ratingKey) }
+        for try await page in api.items(in: .movies) { keys += page.map(\.id.key) }
         return keys
     }
 
@@ -50,9 +51,10 @@ import Testing
         #expect(try await Self.collect(.stub(baseURL: server.baseURL, session: server.session)).isEmpty)
     }
 
-    @Test func revokedTokenIsUnauthorized() async {
+    /// One server refusing us (e.g. a share was revoked) is not the account being signed out.
+    @Test func revokedServerTokenIsAccessDeniedNotSignedOut() async {
         let server = StubServer { _ in .json(status: 401, body: Data()) }
-        await #expect(throws: PlexError.unauthorized) {
+        await #expect(throws: MediaError.serverAccessDenied) {
             try await Self.collect(.stub(baseURL: server.baseURL, session: server.session))
         }
     }
@@ -60,6 +62,6 @@ import Testing
     @Test func missingItemIsNotFound() async {
         let server = StubServer { _ in .json(status: 200, body: Data(#"{"MediaContainer":{"size":0}}"#.utf8)) }
         let api = PlexServerAPI.stub(baseURL: server.baseURL, session: server.session)
-        await #expect(throws: PlexError.notFound) { try await api.item(ItemID(serverID: "machine-1", ratingKey: "404")) }
+        await #expect(throws: MediaError.notFound) { try await api.item(ItemID(serverID: "machine-1", key: "404")) }
     }
 }

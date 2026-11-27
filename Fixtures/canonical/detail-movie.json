@@ -1,0 +1,881 @@
+{
+  "chapters" : [
+    {
+      "end" : 721.221,
+      "image" : "REDACTED-thumb-1",
+      "index" : 1,
+      "start" : 0
+    },
+    {
+      "end" : 1401.65,
+      "image" : "REDACTED-thumb-2",
+      "index" : 2,
+      "start" : 721.221
+    },
+    {
+      "end" : 1914.08,
+      "image" : "REDACTED-thumb-3",
+      "index" : 3,
+      "start" : 1401.65
+    },
+    {
+      "end" : 2504.5,
+      "image" : "REDACTED-thumb-4",
+      "index" : 4,
+      "start" : 1914.08
+    },
+    {
+      "end" : 3096.68,
+      "image" : "REDACTED-thumb-5",
+      "index" : 5,
+      "start" : 2504.5
+    },
+    {
+      "end" : 3612.9,
+      "image" : "REDACTED-thumb-6",
+      "index" : 6,
+      "start" : 3096.68
+    },
+    {
+      "end" : 4232.39,
+      "image" : "REDACTED-thumb-7",
+      "index" : 7,
+      "start" : 3612.9
+    },
+    {
+      "end" : 4715.09,
+      "image" : "REDACTED-thumb-8",
+      "index" : 8,
+      "start" : 4232.39
+    },
+    {
+      "end" : 5354.47,
+      "image" : "REDACTED-thumb-9",
+      "index" : 9,
+      "start" : 4715.09
+    },
+    {
+      "end" : 6153.06,
+      "image" : "REDACTED-thumb-10",
+      "index" : 10,
+      "start" : 5354.47
+    },
+    {
+      "end" : 6736.9,
+      "image" : "REDACTED-thumb-11",
+      "index" : 11,
+      "start" : 6153.06
+    },
+    {
+      "end" : 7100.93,
+      "image" : "REDACTED-thumb-12",
+      "index" : 12,
+      "start" : 6736.9
+    },
+    {
+      "end" : 7779.61,
+      "image" : "REDACTED-thumb-13",
+      "index" : 13,
+      "start" : 7100.93
+    },
+    {
+      "end" : 8474.38,
+      "image" : "REDACTED-thumb-14",
+      "index" : 14,
+      "start" : 7779.61
+    },
+    {
+      "end" : 8851.34,
+      "image" : "REDACTED-thumb-15",
+      "index" : 15,
+      "start" : 8474.38
+    },
+    {
+      "end" : 9516.09,
+      "image" : "REDACTED-thumb-16",
+      "index" : 16,
+      "start" : 8851.34
+    },
+    {
+      "end" : 10018.7,
+      "image" : "REDACTED-thumb-17",
+      "index" : 17,
+      "start" : 9516.09
+    },
+    {
+      "end" : 10571.6,
+      "image" : "REDACTED-thumb-18",
+      "index" : 18,
+      "start" : 10018.7
+    }
+  ],
+  "item" : {
+    "addedAt" : "2026-09-26T00:23:06Z",
+    "audienceRating" : 8.7,
+    "backdrop" : "/library/metadata/3688/art/1790406149",
+    "cast" : [
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/bc3a6487ab2e75b1fd9646718ea8a1cf.jpg",
+        "name" : "Robert Pattinson",
+        "role" : "Bruce Wayne / REDACTED-title-1"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/c/people/cd7e73cc7ebfe2518b67308987f4d9e4.jpg",
+        "name" : "Zoë Kravitz",
+        "role" : "Selina Kyle"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/b88fd5d8dac97f3a84030970de4dd11b.jpg",
+        "name" : "Jeffrey Wright",
+        "role" : "Lt. James Gordon"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/8/people/898e1e90cf01a1d2149404441053fcb7.jpg",
+        "name" : "Colin Farrell",
+        "role" : "Oz / The Penguin"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/5334c3c78cbe949a4db839940c76a3c5.jpg",
+        "name" : "Paul Dano",
+        "role" : "The Riddler"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/2/people/29837d436d9f88f288203b1333b77415.jpg",
+        "name" : "John Turturro",
+        "role" : "Carmine Falcone"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/7bc2d95acf3625b9100a52f554aabd02.jpg",
+        "name" : "Andy Serkis",
+        "role" : "Alfred"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9ed9b1ba6bf3b499f75d2075a2776d5c.jpg",
+        "name" : "Peter Sarsgaard",
+        "role" : "District Attorney Gil Colson"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/2/cc68393fae/people/2365ffd686970217c983d53eff71d358.jpg",
+        "name" : "Barry Keoghan",
+        "role" : "Unseen Arkham Prisoner"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/4/people/4bd14a28376e1cdcb49dae77b14325dd.jpg",
+        "name" : "Jayme Lawson",
+        "role" : "Bella Reál"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/144a0b98f65f087d36e7e1314a1a598e.jpg",
+        "name" : "Gil Perez-Abraham",
+        "role" : "Officer Martinez"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/b063060735fc8f6caaa8d783a5b61f67.jpg",
+        "name" : "Peter McDonald",
+        "role" : "Kenzie"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/3/people/3592d3277a146b9b8ddc4b6d98b0a90c.jpg",
+        "name" : "Con O'Neill",
+        "role" : "Chief Mackenzie Bock"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/6a1569cae202b3bf63d1bb4d6f2454b1.jpg",
+        "name" : "Alex Ferns",
+        "role" : "Commissioner Pete Savage"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/4/cc68393fae/people/4961998073c53778d2e0107aa4dde072.jpg",
+        "name" : "Rupert Penry-Jones",
+        "role" : "Mayor Don Mitchell, Jr."
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/1eddd494c0c8bc9c578e7eb36785def8.jpg",
+        "name" : "Kosha Engler",
+        "role" : "Mrs. Mitchell"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/59b9b8d3803b333a921b89f6a8b70dc2.jpg",
+        "name" : "Archie Barnes",
+        "role" : "Mitchell's Son"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/684a4905f01a2469720eb3651952beb5.jpg",
+        "name" : "Janine Harouni",
+        "role" : "Carla"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/2/people/2946b2e4e40343a72a621a6edaaacc5d.jpg",
+        "name" : "Hana Hrzic",
+        "role" : "Annika"
+      },
+      {
+        "name" : "Joseph Walker",
+        "role" : "Young Riddler"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d77682a961905001eb92013.jpg",
+        "name" : "Luke Roberts",
+        "role" : "Thomas Wayne"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/c/people/c39b9f319792f6fb008ab56a59f9cbe5.jpg",
+        "name" : "Oscar Novak",
+        "role" : "Young Bruce Wayne"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/689d828fcd3c725147702c894de8d176.jpg",
+        "name" : "Stella Stocker",
+        "role" : "Martha Wayne"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/8/people/81f4860b5ad50afc1755551f265586a3.jpg",
+        "name" : "Sandra Dickinson",
+        "role" : "Dory"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/2/people/2e2027d5fc1d6ac28e01391643d34047.jpg",
+        "name" : "Jack Bennett",
+        "role" : "Travis"
+      },
+      {
+        "name" : "Andre Nightingale",
+        "role" : "Ritchie"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/1f47ffa2ecbaf9fd525cee063a47379e.jpg",
+        "name" : "Richard James-Neale",
+        "role" : "Glen"
+      },
+      {
+        "name" : "Lorraine Tai",
+        "role" : "Cheri"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/b7d0cbba18db44869efe60c53788c928.jpg",
+        "name" : "Joseph Balderrama",
+        "role" : "Lead Detective"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/0/people/0239e53ef35980fc191d262af427cc35.jpg",
+        "name" : "James Eeles",
+        "role" : "Another Officer"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/7e011b68eb467491ae86256ca6a094e2.jpg",
+        "name" : "Angela Yeoh",
+        "role" : "Forensic Photographer"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d776d7aad5437001f7d71de.jpg",
+        "name" : "Leemore Marrett Jr.",
+        "role" : "Muscle Cop"
+      },
+      {
+        "name" : "Ezra Elliott",
+        "role" : "Tactical Medic"
+      },
+      {
+        "name" : "Itoya Osagiede",
+        "role" : "Hushed G.C.P.D. Detective"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/659267af1a39d26b592c1449de03e192.jpg",
+        "name" : "Stewart Alexander",
+        "role" : "FBI Leader"
+      },
+      {
+        "name" : "Adam Rojko Vega",
+        "role" : "SWAT (City Hall)"
+      },
+      {
+        "image" : "https://image.tmdb.org/t/p/original/pIiyb3ZNRAPpzTXfTLPaIDFTyob.jpg",
+        "name" : "Heider Ali",
+        "role" : "Officer (City Hall)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/7d6504e1a6e3e2faeae6e39793cad31d.jpg",
+        "name" : "Marcus Onilude",
+        "role" : "Traffic Cop (City Hall)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/f/people/fc7fea20b7a88837383ba224f79fddb6.jpg",
+        "name" : "Elena Saurel",
+        "role" : "Detective on Phone"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d776a0896b655001fde193c.jpg",
+        "name" : "Ed Kear",
+        "role" : "Surly Cop"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d776c32fb0d55001f57feff.jpg",
+        "name" : "Sid Sagar",
+        "role" : "Digital Forensics Cop"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9341541b515daeca11fb8d5479f4f9c5.jpg",
+        "name" : "Amanda Blake",
+        "role" : "Command Crisis Tech"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/6f5cb572025da29c829b33060fe77155.jpg",
+        "name" : "Todd Boyce",
+        "role" : "Fire Marshall"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/5d0a127a0b07abe44206d38d63a41d0c.jpg",
+        "name" : "Brandon Bassir",
+        "role" : "Young Officer"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/de6ee4c8cd7287f4962d9e1cb58da56b.jpg",
+        "name" : "Will Austin",
+        "role" : "Traffic Cop"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5e23e673270445003f7a5c1b.jpg",
+        "name" : "Chabris Napier-Lawrence",
+        "role" : "Cop (Mayor's Memorial)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/2/people/2d3fa9fa49052c76d464807df89883cc.jpg",
+        "name" : "Douglas Russell",
+        "role" : "Bitter Nobody"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/157a71e9107be9a3831d47d6f16f1c2b.jpg",
+        "name" : "Charlie Carver",
+        "role" : "The Twins"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/5ec97b7f810f43da40346cc4899ec594.jpg",
+        "name" : "Max Carver",
+        "role" : "The Twins"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/d813f24fce2262af779267dbc7751af7.jpg",
+        "name" : "Phil Aizlewood",
+        "role" : "Falcone Bodyguard"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/61aff94255208dd0b9dcb7e2d4ea30be.jpg",
+        "name" : "Mark Killeen",
+        "role" : "Vinnie"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/5b1c4af380694c18ab81d19b585895d1.jpg",
+        "name" : "Philip Shaun McGuinness",
+        "role" : "Elevator Guard"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/dcdfd9d2d35a1e3cd948b191936a0b51.jpg",
+        "name" : "Lorna Brown",
+        "role" : "Doctor"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/a/people/aa129e5c7bad3bdc5744fd6a4c4226e7.jpg",
+        "name" : "Elliot Warren",
+        "role" : "Train Gang Leader"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/1ecca451f20b15c096b3fa1085565b0f.jpg",
+        "name" : "Jay Lycurgo",
+        "role" : "Young Train Gang Member"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/1c7c2b817dccbd419ed610188c4e929c.jpg",
+        "name" : "Stefan Race",
+        "role" : "Train Gang Member #1"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/f/people/fc6dc7ff6c524b5f96c31fc58fd0da0c.jpg",
+        "name" : "Elijah Baker",
+        "role" : "Train Gang Member #2"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/f/people/f527145bf3c6a8a6553287722dee20f9.jpg",
+        "name" : "Craige Middleburg",
+        "role" : "Train Gang Member #3"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/0/people/07c2c346542d205b368b3b85f8aa8146.jpg",
+        "name" : "Akie Kotabe",
+        "role" : "Lone Train Passenger"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9a9f05fc66ede81216b21897a844e07c.jpg",
+        "name" : "Spike Fearn",
+        "role" : "Vandal"
+      },
+      {
+        "name" : "Urielle Klein-Mekongo",
+        "role" : "Cashier"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/12288c56144d5d68ab8a653cc67d3f38.jpg",
+        "name" : "Bronson Webb",
+        "role" : "Hooded Gunman"
+      },
+      {
+        "name" : "Madeleine Gray",
+        "role" : "Injured Woman"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d776c2fad5437001f7b61e5.jpg",
+        "name" : "Ste Johnston",
+        "role" : "Paparazzi"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/636fdb1accdad308096a2cff00bc7792.jpg",
+        "name" : "Arthur Lee",
+        "role" : "Paparazzo"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/a/people/a001bbce4d8f9f0e0a7be3dcfe6a7b24.jpg",
+        "name" : "Parry Glasspool",
+        "role" : "Scared Drophead"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/f/people/ff7409bdae5e3a6d4476c7f5bb2cb201.jpg",
+        "name" : "Jordan Coulson",
+        "role" : "Man in Suit"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/a/people/ac184ff6d28878d47daf94af61238d65.jpg",
+        "name" : "Hadas Gold",
+        "role" : "Newscaster"
+      },
+      {
+        "name" : "Pat Battle",
+        "role" : "Newscaster"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/4/people/4e0488649231d3c8d04cfade10fa165e.jpg",
+        "name" : "Bobby Cuza",
+        "role" : "Newscaster"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/8/people/863b76513b5f1173302edb4c9f223fc4.jpg",
+        "name" : "Dean Meminger",
+        "role" : "Newscaster"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/2/people/27661fda45664d48fc56957b72471351.jpg",
+        "name" : "Roma Torre",
+        "role" : "Newscaster"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/d09ca0e3ae1c13b5a014fce0d79c9270.jpg",
+        "name" : "Mike Capozzola",
+        "role" : "Mediator"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d776849eb5d26001f1e4de6.jpg",
+        "name" : "Amanda Hurwitz",
+        "role" : "Counterwoman"
+      },
+      {
+        "name" : "Joshua Eldridge-Smith",
+        "role" : "Patrol Cop"
+      },
+      {
+        "name" : "Daniel Rainford",
+        "role" : "Suspicious Man"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/0/people/0524c52e1ed49f4e0e818cf9e3b9effd.jpg",
+        "name" : "Nathalie Armin",
+        "role" : "ATF Leader"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/93705eab3dfc75733b5fbce9084d88ab.jpg",
+        "name" : "Jose Palma",
+        "role" : "Command Post #1"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/8/people/834952bd31e9903f6f75a448df21bdff.jpg",
+        "name" : "Kazeem Tosin Amore",
+        "role" : "Command Post #2"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/bada49fcb5623196d2174c1ea11cd16c.jpg",
+        "name" : "Dave Simon",
+        "role" : "Police Chief Hanrahan (uncredited)"
+      },
+      {
+        "name" : "Rodrig Andrisan",
+        "role" : "Funeral VIP (uncredited)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/c/people/cecb9696223efcd4aa3f6b882efe9f53.jpg",
+        "name" : "Craig Douglas",
+        "role" : "Pallbearer (uncredited)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9b2d05870b6bdd5af56bde3041effae3.jpg",
+        "name" : "Sophie Lamont",
+        "role" : "GCPD Cop (uncredited)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/12257ba82be2240140aea2d64d72b2ba.jpg",
+        "name" : "Kemal Shah",
+        "role" : "Detective Lujack (uncredited)"
+      },
+      {
+        "name" : "Mark Addison",
+        "role" : "Funeral VIP Guest (uncredited)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/7a62431eb6badc29e2aa71a96a2b17f8.jpg",
+        "name" : "Tiago Martins",
+        "role" : "Journalist (uncredited)"
+      }
+    ],
+    "collections" : [
+      "Trash"
+    ],
+    "contentRating" : "PG-13",
+    "countries" : [
+      "United States of America"
+    ],
+    "criticRating" : 8.5,
+    "directors" : [
+      "Matt Reeves"
+    ],
+    "duration" : 10571.582,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "movie/5d776c6fad5437001f7be040"
+      },
+      {
+        "provider" : "imdb",
+        "value" : "tt1877830"
+      },
+      {
+        "provider" : "tmdb",
+        "value" : "414906"
+      },
+      {
+        "provider" : "tvdb",
+        "value" : "15778"
+      }
+    ],
+    "genres" : [
+      "Action",
+      "Mystery",
+      "Crime",
+      "Thriller"
+    ],
+    "id" : {
+      "key" : "3688",
+      "serverID" : "machine-1"
+    },
+    "lastPlayedAt" : "2026-10-15T14:25:10Z",
+    "media" : [
+      {
+        "aspectRatio" : 2.35,
+        "audioChannels" : 8,
+        "audioCodec" : "aac",
+        "bitrate" : 5750,
+        "container" : "mkv",
+        "duration" : 10571.582,
+        "height" : 804,
+        "id" : "22",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 10571.582,
+            "file" : "REDACTED-file-1",
+            "id" : "22",
+            "key" : "/library/parts/5669/1790382169/file.mkv",
+            "size" : 7576047910,
+            "streams" : [
+              {
+                "bitDepth" : 10,
+                "bitrate" : 5129,
+                "codec" : "hevc",
+                "colorPrimaries" : "bt709",
+                "colorRange" : "tv",
+                "colorSpace" : "bt709",
+                "colorTransfer" : "bt709",
+                "displayTitle" : "1080p",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "1080p (HEVC Main 10)",
+                "forced" : false,
+                "frameRate" : 23.976,
+                "hdr10Plus" : false,
+                "height" : 804,
+                "id" : "11",
+                "index" : 0,
+                "isAtmos" : false,
+                "isDefault" : true,
+                "kind" : "video",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "main 10",
+                "selected" : false,
+                "width" : 1920
+              },
+              {
+                "audioChannelLayout" : "7.1",
+                "bitrate" : 564,
+                "channels" : 8,
+                "codec" : "aac",
+                "displayTitle" : "English (AAC 7.1)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (AAC 7.1)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "12",
+                "index" : 1,
+                "isAtmos" : false,
+                "isDefault" : true,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "lc",
+                "samplingRate" : 48000,
+                "selected" : true
+              },
+              {
+                "bitrate" : 9,
+                "codec" : "vobsub",
+                "displayTitle" : "English",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "13",
+                "index" : 2,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "selected" : false
+              },
+              {
+                "bitrate" : 7,
+                "codec" : "vobsub",
+                "displayTitle" : "Bulgarian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Bulgarian (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "14",
+                "index" : 3,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Bulgarian",
+                "languageCode" : "bul",
+                "languageTag" : "bg",
+                "selected" : false
+              },
+              {
+                "bitrate" : 6,
+                "codec" : "vobsub",
+                "displayTitle" : "Chinese",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Chinese (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "15",
+                "index" : 4,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Chinese",
+                "languageCode" : "zho",
+                "languageTag" : "zh",
+                "selected" : false
+              },
+              {
+                "bitrate" : 6,
+                "codec" : "vobsub",
+                "displayTitle" : "Hungarian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Hungarian (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "16",
+                "index" : 5,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Hungarian",
+                "languageCode" : "hun",
+                "languageTag" : "hu",
+                "selected" : false
+              },
+              {
+                "bitrate" : 9,
+                "codec" : "vobsub",
+                "displayTitle" : "Italian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Italian (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "17",
+                "index" : 6,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Italian",
+                "languageCode" : "ita",
+                "languageTag" : "it",
+                "selected" : false
+              },
+              {
+                "bitrate" : 4,
+                "codec" : "vobsub",
+                "displayTitle" : "Korean",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Korean (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "18",
+                "index" : 7,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Korean",
+                "languageCode" : "kor",
+                "languageTag" : "ko",
+                "selected" : false
+              },
+              {
+                "bitrate" : 7,
+                "codec" : "vobsub",
+                "displayTitle" : "Romanian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Romanian (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "19",
+                "index" : 8,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Romanian",
+                "languageCode" : "ron",
+                "languageTag" : "ro",
+                "selected" : false
+              },
+              {
+                "bitrate" : 7,
+                "codec" : "vobsub",
+                "displayTitle" : "Spanish",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Spanish (VOBSUB)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "20",
+                "index" : 9,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Spanish",
+                "languageCode" : "spa",
+                "languageTag" : "es",
+                "selected" : false
+              },
+              {
+                "codec" : "srt",
+                "displayTitle" : "English",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (SRT External)",
+                "forced" : false,
+                "format" : "srt",
+                "hdr10Plus" : false,
+                "id" : "21",
+                "isAtmos" : false,
+                "isDefault" : false,
+                "key" : "/library/streams/24332",
+                "kind" : "subtitle",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "selected" : true
+              }
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 1920
+      }
+    ],
+    "primaryImage" : "REDACTED-thumb-19",
+    "releaseDate" : "2022-03-01",
+    "resumePosition" : 1399.684,
+    "sortTitle" : "Batman",
+    "studio" : "6th & Idaho Motion Picture Company",
+    "summary" : "When a sadistic serial killer begins murdering key political figures in Gotham, the Batman is forced to investigate the city's hidden corruption and question his family's involvement.",
+    "title" : "REDACTED-title-1",
+    "type" : "movie",
+    "updatedAt" : "2026-09-26T07:02:29Z",
+    "writers" : [
+      "Peter Craig",
+      "Matt Reeves"
+    ],
+    "year" : 2022
+  },
+  "markers" : [
+    {
+      "end" : 10571.582,
+      "isFinal" : true,
+      "kind" : "credits",
+      "start" : 10022.424
+    }
+  ]
+}

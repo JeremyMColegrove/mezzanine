@@ -1,6 +1,6 @@
 import Foundation
+import MediaCore
 import Observation
-import PlexKit
 
 /// Drives the link-code sign-in screen.
 @MainActor
@@ -8,23 +8,23 @@ import PlexKit
 public final class SignInModel {
     public enum State: Equatable {
         case requestingCode
-        /// Show `code`; the user enters it at `SignInModel.linkDisplayText`.
-        case waiting(code: String, expiresAt: Date)
+        /// Show `code.code`; the user enters it at `code.displayText`.
+        case waiting(LinkCode)
         case failed(message: String)
         case finished
     }
 
-    public static let linkURL = PlexAccountAPI.linkURL
-    public static let linkDisplayText = PlexAccountAPI.linkDisplayText
-
     public private(set) var state: State = .requestingCode
+    /// The service's name, e.g. "Plex" in "Sign in with Plex".
+    public let serviceName: String
 
-    private let service: any AccountService
-    private let onSignedIn: @MainActor (AuthSession) -> Void
+    private let provider: any AccountProvider
+    private let onSignedIn: @MainActor (AccountSession) -> Void
     private var task: Task<Void, Never>?
 
-    public init(service: any AccountService, onSignedIn: @escaping @MainActor (AuthSession) -> Void) {
-        self.service = service
+    public init(provider: any AccountProvider, onSignedIn: @escaping @MainActor (AccountSession) -> Void) {
+        self.provider = provider
+        self.serviceName = provider.displayName
         self.onSignedIn = onSignedIn
     }
 
@@ -42,10 +42,12 @@ public final class SignInModel {
 
     private func run() async {
         do {
-            for try await event in service.signIn() {
+            for try await event in provider.signIn() {
+                // A restart cancels this run; never let a stale event overwrite the new one.
+                if Task.isCancelled { return }
                 switch event {
-                case let .code(pin):
-                    state = .waiting(code: pin.code, expiresAt: pin.expiresAt)
+                case let .code(code):
+                    state = .waiting(code)
                 case let .signedIn(session):
                     state = .finished
                     onSignedIn(session)
@@ -54,7 +56,8 @@ public final class SignInModel {
         } catch is CancellationError {
             // Cancelled by the user or by leaving the screen.
         } catch {
-            state = .failed(message: UserMessage.for(error))
+            if Task.isCancelled { return }
+            state = .failed(message: UserMessage.for(error, service: serviceName))
         }
     }
 }

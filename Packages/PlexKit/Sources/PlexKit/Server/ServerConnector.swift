@@ -1,46 +1,79 @@
 import Foundation
+import MediaCore
 import os
 
 /// Chooses how to reach a server: probe every connection's `/identity` in parallel, then prefer
 /// local, then remote by measured latency, with relay last.
 ///
 /// A connection counts only if it answers with the server's own machine identifier, so a reused
-/// LAN address can't connect us to the wrong server. Local connections advertised by Plex are not
-/// always reachable (e.g. a server in Docker advertising its container address), so nothing is
-/// assumed: everything is probed, with a short timeout.
-public struct ServerConnector: Sendable {
+/// LAN address can't connect us to the wrong server by accident. That check is not
+/// authentication: `/identity` needs no token and the identifier isn't secret. So plain-HTTP
+/// connections are skipped unless `allowInsecure` is set; over HTTPS (`*.plex.direct`) the
+/// certificate proves who answered before any token is sent.
+///
+/// Local connections advertised by Plex are not always reachable (e.g. a server in Docker
+/// advertising its container address), so nothing is assumed: everything is probed. Once a
+/// remote connection answers, the others get `grace` longer to do better, rather than the whole
+/// timeout.
+struct ServerConnector: Sendable {
     let session: URLSession
-    let client: PlexClientInfo
+    let client: ClientInfo
     let timeout: TimeInterval
+    let grace: Duration
+    let allowInsecure: Bool
 
-    private static let logger = Logger(subsystem: PlexKit.subsystem, category: "PlexKit.Connect")
+    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlexKit.Connect")
 
-    public init(client: PlexClientInfo, session: URLSession = .shared, timeout: TimeInterval = 3) {
+    init(client: ClientInfo, session: URLSession = .shared, timeout: TimeInterval = 3,
+         grace: Duration = .milliseconds(300), allowInsecure: Bool = false) {
         self.client = client
         self.session = session
         self.timeout = timeout
+        self.grace = grace
+        self.allowInsecure = allowInsecure
     }
 
-    public func connect(to server: MediaServer) async throws -> ServerConnection {
-        let reachable = try await withThrowingTaskGroup(of: ServerConnection?.self) { group in
-            for connection in server.connections {
-                group.addTask { await probe(connection, of: server) }
+    private enum Event: Sendable {
+        case probed(ServerConnection?)
+        case graceOver
+    }
+
+    func connect(to server: MediaServer) async throws -> ServerConnection {
+        let candidates = server.connections.filter { allowInsecure || !$0.isInsecure }
+        let reachable = await withTaskGroup(of: Event.self) { group -> [ServerConnection] in
+            for connection in candidates {
+                group.addTask { .probed(await probe(connection, of: server)) }
             }
+            var pending = candidates.count
             var results: [ServerConnection] = []
-            for try await result in group {
-                guard let result else { continue }
-                if result.kind == .local {
-                    // Nothing beats a working local connection; stop waiting for the rest.
-                    group.cancelAll()
-                    return [result]
+            var graceStarted = false
+            defer { group.cancelAll() }
+            while pending > 0, let event = await group.next() {
+                switch event {
+                case .graceOver:
+                    return results
+                case let .probed(result):
+                    pending -= 1
+                    guard let result else { continue }
+                    // Nothing beats a working local connection.
+                    if result.kind == .local { return [result] }
+                    results.append(result)
+                    if result.kind == .remote, !graceStarted {
+                        graceStarted = true
+                        group.addTask { [grace] in
+                            try? await Task.sleep(for: grace)
+                            return .graceOver
+                        }
+                    }
                 }
-                results.append(result)
             }
             return results
         }
+        // Cancelled by the caller: say so, rather than blaming the server.
+        try Task.checkCancellation()
         guard let best = Self.best(of: reachable) else {
-            Self.logger.info("No reachable connection for a server with \(server.connections.count) connections")
-            throw PlexError.serverUnreachable
+            Self.logger.info("No reachable connection (\(candidates.count) of \(server.connections.count) tried)")
+            throw MediaError.serverUnreachable
         }
         Self.logger.debug("Connected via \(String(describing: best.kind), privacy: .public) in \(best.latency, privacy: .public)")
         return best

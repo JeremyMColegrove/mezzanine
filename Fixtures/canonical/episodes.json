@@ -1,0 +1,177 @@
+[
+  {
+    "addedAt" : "2026-10-04T19:08:06Z",
+    "audienceRating" : 8,
+    "backdrop" : "/library/metadata/3847/art/1793786818",
+    "cast" : [
+
+    ],
+    "collections" : [
+
+    ],
+    "countries" : [
+
+    ],
+    "directors" : [
+
+    ],
+    "duration" : 2611.168,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "episode/6a1ad6d0af0b73fedf8be7d4"
+      }
+    ],
+    "genres" : [
+
+    ],
+    "grandparentID" : {
+      "key" : "3847",
+      "serverID" : "machine-1"
+    },
+    "grandparentImage" : "/library/metadata/3847/thumb/1793786818",
+    "grandparentTitle" : "Abandoned",
+    "id" : {
+      "key" : "3850",
+      "serverID" : "machine-1"
+    },
+    "index" : 1,
+    "lastPlayedAt" : "2026-10-27T00:38:16Z",
+    "media" : [
+      {
+        "aspectRatio" : 1.78,
+        "audioChannels" : 6,
+        "audioCodec" : "eac3",
+        "bitrate" : 1568,
+        "container" : "mkv",
+        "duration" : 2611.168,
+        "height" : 1080,
+        "id" : "1",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 2611.168,
+            "file" : "REDACTED-file-1",
+            "id" : "1",
+            "key" : "/library/parts/5924/1791140837/file.mkv",
+            "size" : 513776697,
+            "streams" : [
+
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 1920
+      }
+    ],
+    "originalTitle" : "Abandoned (2026)",
+    "parentID" : {
+      "key" : "3848",
+      "serverID" : "machine-1"
+    },
+    "parentIndex" : 1,
+    "parentTitle" : "Season 1",
+    "playCount" : 1,
+    "primaryImage" : "REDACTED-thumb-1",
+    "releaseDate" : "2026-05-29",
+    "summary" : "Three siblings seek to discover who their parents were and why they abandoned them in 1984.",
+    "title" : "REDACTED-title-1",
+    "type" : "episode",
+    "updatedAt" : "2026-10-04T19:08:08Z",
+    "writers" : [
+
+    ],
+    "year" : 2026
+  },
+  {
+    "addedAt" : "2026-10-04T18:09:05Z",
+    "audienceRating" : 8,
+    "backdrop" : "/library/metadata/3847/art/1793786818",
+    "cast" : [
+      {
+        "name" : "Carles Porta"
+      },
+      {
+        "name" : "Sven Tuytens"
+      }
+    ],
+    "collections" : [
+
+    ],
+    "countries" : [
+
+    ],
+    "directors" : [
+
+    ],
+    "duration" : 2461.248,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "episode/6a1ad6d0af0b73fedf8be7d1"
+      }
+    ],
+    "genres" : [
+
+    ],
+    "grandparentID" : {
+      "key" : "3847",
+      "serverID" : "machine-1"
+    },
+    "grandparentImage" : "/library/metadata/3847/thumb/1793786818",
+    "grandparentTitle" : "Abandoned",
+    "id" : {
+      "key" : "3849",
+      "serverID" : "machine-1"
+    },
+    "index" : 4,
+    "lastPlayedAt" : "2026-10-27T02:04:17Z",
+    "media" : [
+      {
+        "aspectRatio" : 1.78,
+        "audioChannels" : 6,
+        "audioCodec" : "eac3",
+        "bitrate" : 6071,
+        "container" : "mkv",
+        "duration" : 2461.248,
+        "height" : 1080,
+        "id" : "2",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 2461.248,
+            "file" : "REDACTED-file-2",
+            "id" : "2",
+            "key" : "/library/parts/5923/1791137308/file.mkv",
+            "size" : 1868977534,
+            "streams" : [
+
+            ]
+          }
+        ],
+        "videoCodec" : "h264",
+        "videoProfile" : "high",
+        "width" : 1920
+      }
+    ],
+    "originalTitle" : "Abandoned (2026)",
+    "parentID" : {
+      "key" : "3848",
+      "serverID" : "machine-1"
+    },
+    "parentIndex" : 1,
+    "parentTitle" : "Season 1",
+    "primaryImage" : "REDACTED-thumb-2",
+    "releaseDate" : "2026-05-29",
+    "resumePosition" : 1790.881,
+    "summary" : "The siblings continue the search, now knowing who they are and who their parents are.",
+    "title" : "REDACTED-title-2",
+    "type" : "episode",
+    "updatedAt" : "2026-10-04T18:09:07Z",
+    "writers" : [
+
+    ],
+    "year" : 2026
+  }
+]

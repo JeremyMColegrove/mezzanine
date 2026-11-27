@@ -1,0 +1,30 @@
+[
+  {
+    "id" : "2",
+    "serverID" : "machine-1",
+    "title" : "REDACTED-title-1",
+    "type" : "movie",
+    "updatedAt" : "2026-11-24T06:00:58Z"
+  },
+  {
+    "id" : "3",
+    "serverID" : "machine-1",
+    "title" : "REDACTED-title-2",
+    "type" : "show",
+    "updatedAt" : "2026-11-27T02:50:00Z"
+  },
+  {
+    "id" : "1",
+    "serverID" : "machine-1",
+    "title" : "REDACTED-title-3",
+    "type" : "artist",
+    "updatedAt" : "2026-11-18T17:48:06Z"
+  },
+  {
+    "id" : "6",
+    "serverID" : "machine-1",
+    "title" : "REDACTED-title-4",
+    "type" : "movie",
+    "updatedAt" : "2026-10-08T05:02:02Z"
+  }
+]

@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "PlaybackKit", targets: ["PlaybackKit"]),
     ],
     dependencies: [
-        .package(path: "../PlexKit"),
+        .package(path: "../MediaCore"),
         // LGPL build of libmpv + FFmpeg. Do NOT switch to the "MPVKit-GPL" product (see docs/licenses.md).
         .package(url: "https://github.com/mpvkit/MPVKit.git", exact: "1.1.0-n9.0.2"),
     ],
@@ -16,7 +16,7 @@ let package = Package(
         .target(
             name: "PlaybackKit",
             dependencies: [
-                "PlexKit",
+                "MediaCore",
                 .product(name: "MPVKit", package: "MPVKit"),
             ],
             // MPVKit's static libraries (libmpv, libass, libplacebo, MoltenVK) use these system

@@ -1,38 +1,43 @@
 import Foundation
+import MediaCore
+import os
 
 /// Talks to one Plex Media Server over a chosen connection.
-public struct PlexServerAPI: MediaServerBackend {
-    public let connection: ServerConnection
+struct PlexServerAPI: MediaServerBackend {
+    let connection: ServerConnection
     let http: PlexHTTPClient
     let token: String
     let pageSize: Int
 
-    public var serverID: String { connection.server.id }
+    var serverID: String { connection.server.id }
+
+    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlexKit.Server")
 
     /// - Parameter token: the server's own `accessToken` when it has one (always for shared
     ///   servers); otherwise the account token.
-    public init(connection: ServerConnection, token: String, client: PlexClientInfo,
-                session: URLSession = .shared, pageSize: Int = 200) {
+    init(connection: ServerConnection, token: String, client: ClientInfo, session: URLSession = .shared, pageSize: Int = 200) {
         self.connection = connection
-        self.http = PlexHTTPClient(session: session, client: client)
+        // A 401 from one server means that server refused us, not that the account is signed out.
+        self.http = PlexHTTPClient(session: session, client: client, unauthorized: .serverAccessDenied)
         self.token = token
         self.pageSize = pageSize
     }
 
     /// Uses the server's own token, falling back to the account token.
-    public init(connection: ServerConnection, accountToken: String, client: PlexClientInfo, session: URLSession = .shared) {
-        self.init(connection: connection, token: connection.server.accessToken ?? accountToken, client: client, session: session)
+    init(connection: ServerConnection, accountToken: String, client: ClientInfo, session: URLSession = .shared, pageSize: Int = 200) {
+        self.init(connection: connection, token: connection.server.accessToken ?? accountToken, client: client,
+                  session: session, pageSize: pageSize)
     }
 
     // MARK: Library
 
-    public func libraries() async throws -> [Library] {
+    func libraries() async throws -> [Library] {
         let response = try await http.decode(ContainerResponse<DirectoryContainer>.self,
                                              from: Endpoint.sections(self), using: JSONDecoder())
         return (response.MediaContainer.Directory ?? []).compactValues().map { $0.library(serverID: serverID) }
     }
 
-    public func items(in library: Library, type: ItemType? = nil, updatedSince: Date? = nil) -> AsyncThrowingStream<[MediaItem], Error> {
+    func items(in library: Library, type: ItemType?, updatedSince: Date?) -> AsyncThrowingStream<[MediaItem], Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -44,6 +49,9 @@ public struct PlexServerAPI: MediaServerBackend {
                                                          using: JSONDecoder()).MediaContainer
                         let raw = page.Metadata ?? []
                         let items = raw.compactValues().map { $0.item(serverID: serverID) }
+                        if items.count < raw.count {
+                            Self.logger.error("Skipped \(raw.count - items.count) undecodable items in library \(library.id, privacy: .public)")
+                        }
                         if !items.isEmpty { continuation.yield(items) }
                         // Advance by what the server returned, including any items we couldn't decode.
                         start += raw.count
@@ -59,22 +67,24 @@ public struct PlexServerAPI: MediaServerBackend {
         }
     }
 
-    public func item(_ id: ItemID) async throws -> MediaItemDetail {
+    func item(_ id: ItemID) async throws -> MediaItemDetail {
         let response = try await http.decode(ContainerResponse<MetadataContainer>.self,
-                                             from: Endpoint.metadata(self, ratingKey: id.ratingKey), using: JSONDecoder())
-        guard let dto = (response.MediaContainer.Metadata ?? []).compactValues().first else { throw PlexError.notFound }
+                                             from: Endpoint.metadata(self, ratingKey: id.key), using: JSONDecoder())
+        guard let dto = (response.MediaContainer.Metadata ?? []).compactValues().first else { throw MediaError.notFound }
         return dto.detail(serverID: serverID)
     }
 
-    public func children(of id: ItemID) async throws -> [MediaItem] {
+    func children(of id: ItemID) async throws -> [MediaItem] {
         let response = try await http.decode(ContainerResponse<MetadataContainer>.self,
-                                             from: Endpoint.children(self, ratingKey: id.ratingKey), using: JSONDecoder())
+                                             from: Endpoint.children(self, ratingKey: id.key), using: JSONDecoder())
         return (response.MediaContainer.Metadata ?? []).compactValues().map { $0.item(serverID: serverID) }
     }
 
     // MARK: URLs for players and image loaders (token in the query; never log these)
 
-    public func imageURL(for path: String, width: Int, height: Int) -> URL? {
+    /// Absolute URLs (cast photos hosted by plex.tv) are returned unchanged and never get the server token.
+    func imageURL(for image: ImageRef, width: Int, height: Int) -> URL? {
+        let path = image.rawValue
         if path.hasPrefix("http://") || path.hasPrefix("https://") { return URL(string: path) }
         return url(path: "/photo/:/transcode", query: [
             URLQueryItem(name: "width", value: String(width)),
@@ -85,29 +95,42 @@ public struct PlexServerAPI: MediaServerBackend {
         ])
     }
 
-    public func directPlayURL(for part: MediaPart) -> URL? {
-        url(path: part.key, query: [])
+    /// Direct play. First asks for one byte, reading only the status, so a refusal becomes a typed
+    /// error instead of a silent player failure, and a server that ignores `Range` can't make us
+    /// download the whole file.
+    func playbackSource(for part: MediaPart) async throws -> PlaybackSource {
+        do {
+            try await http.checkStatus(of: Endpoint.directPlayProbe(self, part: part))
+        } catch let error as MediaError {
+            throw Self.playbackError(error, over: connection.kind)
+        }
+        return PlaybackSource(url: url(path: part.key, query: []))
     }
 
-    public func subtitleURL(for stream: MediaStream) -> URL? {
-        stream.key.flatMap { url(path: $0, query: []) }
+    /// Plex refuses remote playback of personal media when neither the owner nor the viewer has the
+    /// required subscription. NOT VERIFIED (the owner has Plex Pass, so it can't be reproduced): we
+    /// assume the refusal is HTTP 403 on a non-local connection. Local playback is never affected.
+    static func playbackError(_ error: MediaError, over kind: ServerConnection.Kind) -> MediaError {
+        if error == .http(status: 403), kind != .local { return .remoteStreamingNotAllowed }
+        return error
     }
 
-    func url(path: String, query: [URLQueryItem]) -> URL? {
-        guard var components = URLComponents(url: connection.baseURL, resolvingAgainstBaseURL: false) else { return nil }
-        components.path = path.hasPrefix("/") ? path : "/" + path
-        components.queryItems = query + [URLQueryItem(name: "X-Plex-Token", value: token)]
-        return components.url
+    func subtitleURL(for stream: MediaStream) -> URL? {
+        stream.key.map { url(path: $0, query: []) }
+    }
+
+    func url(path: String, query: [URLQueryItem]) -> URL {
+        connection.baseURL.plexURL(path: path, query: query + [URLQueryItem(name: "X-Plex-Token", value: token)])
     }
 
     // MARK: Progress
 
-    public func reportTimeline(_ event: TimelineEvent) async throws {
-        _ = try await http.data(for: Endpoint.timeline(self, event: event))
+    func reportProgress(_ progress: PlaybackProgress) async throws {
+        _ = try await http.data(for: Endpoint.timeline(self, progress: progress))
     }
 
-    public func markWatched(_ id: ItemID, watched: Bool) async throws {
-        _ = try await http.data(for: Endpoint.scrobble(self, ratingKey: id.ratingKey, watched: watched))
+    func markWatched(_ id: ItemID, watched: Bool) async throws {
+        _ = try await http.data(for: Endpoint.scrobble(self, ratingKey: id.key, watched: watched))
     }
 
     // MARK: Requests
@@ -121,9 +144,12 @@ public struct PlexServerAPI: MediaServerBackend {
             request(api, "/library/sections")
         }
 
+        /// `includeGuids=1` adds `Guid[]` (imdb/tmdb/tvdb) to every item (verified), which
+        /// cross-server matching needs.
         static func items(_ api: PlexServerAPI, library: Library, type: ItemType, updatedSince: Date?, start: Int, size: Int) -> PlexRequest {
             var query: [URLQueryItem] = []
             if let number = type.plexTypeNumber { query.append(URLQueryItem(name: "type", value: String(number))) }
+            query.append(URLQueryItem(name: "includeGuids", value: "1"))
             if let updatedSince {
                 // Encodes as `updatedAt%3E=<seconds>`, i.e. updatedAt >= seconds. Plex silently ignores
                 // unknown filter names, so a typo here would quietly turn every sync into a full sync.
@@ -143,16 +169,22 @@ public struct PlexServerAPI: MediaServerBackend {
         }
 
         static func children(_ api: PlexServerAPI, ratingKey: String) -> PlexRequest {
-            request(api, "/library/metadata/\(ratingKey)/children")
+            request(api, "/library/metadata/\(ratingKey)/children", [URLQueryItem(name: "includeGuids", value: "1")])
         }
 
-        static func timeline(_ api: PlexServerAPI, event: TimelineEvent) -> PlexRequest {
+        static func directPlayProbe(_ api: PlexServerAPI, part: MediaPart) -> PlexRequest {
+            var request = request(api, part.key)
+            request.headers["Range"] = "bytes=0-0"
+            return request
+        }
+
+        static func timeline(_ api: PlexServerAPI, progress: PlaybackProgress) -> PlexRequest {
             request(api, "/:/timeline", [
-                URLQueryItem(name: "ratingKey", value: event.item.ratingKey),
-                URLQueryItem(name: "key", value: "/library/metadata/\(event.item.ratingKey)"),
-                URLQueryItem(name: "state", value: event.state.rawValue),
-                URLQueryItem(name: "time", value: String(Int((event.time * 1000).rounded()))),
-                URLQueryItem(name: "duration", value: String(Int((event.duration * 1000).rounded()))),
+                URLQueryItem(name: "ratingKey", value: progress.item.key),
+                URLQueryItem(name: "key", value: "/library/metadata/\(progress.item.key)"),
+                URLQueryItem(name: "state", value: progress.state.rawValue),
+                URLQueryItem(name: "time", value: String(Int((progress.position * 1000).rounded()))),
+                URLQueryItem(name: "duration", value: String(Int((progress.duration * 1000).rounded()))),
             ])
         }
 

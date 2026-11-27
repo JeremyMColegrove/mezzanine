@@ -1,0 +1,21 @@
+[
+  {
+    "accessToken" : "REDACTED-TOKEN",
+    "backend" : "plex",
+    "connections" : [
+      {
+        "local" : false,
+        "relay" : false,
+        "uri" : "https://host-1.example.com:443"
+      },
+      {
+        "local" : true,
+        "relay" : false,
+        "uri" : "https://192-0-2-1.redacted.plex.direct:32400"
+      }
+    ],
+    "id" : "REDACTED-clientIdentifier-1",
+    "name" : "REDACTED-name-1",
+    "owned" : true
+  }
+]

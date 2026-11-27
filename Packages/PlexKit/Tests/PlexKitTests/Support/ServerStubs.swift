@@ -1,9 +1,10 @@
 import Foundation
+import MediaCore
 @testable import PlexKit
 
 extension MediaServer {
     static func stub(id: String = "machine-1", token: String? = "server-token", connections: [MediaServer.Connection] = []) -> MediaServer {
-        MediaServer(id: id, name: "Test Server", owned: true, accessToken: token, connections: connections)
+        MediaServer(id: id, backend: .plex, name: "Test Server", owned: true, accessToken: token, connections: connections)
     }
 }
 

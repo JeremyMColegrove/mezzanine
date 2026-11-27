@@ -1,0 +1,315 @@
+{
+  "chapters" : [
+    {
+      "end" : 264.222,
+      "image" : "REDACTED-thumb-1",
+      "index" : 1,
+      "start" : 0
+    },
+    {
+      "end" : 509.092,
+      "image" : "REDACTED-thumb-2",
+      "index" : 2,
+      "start" : 264.222
+    },
+    {
+      "end" : 978.769,
+      "image" : "REDACTED-thumb-3",
+      "index" : 3,
+      "start" : 509.092
+    },
+    {
+      "end" : 1289.2,
+      "image" : "REDACTED-thumb-4",
+      "index" : 4,
+      "start" : 978.769
+    },
+    {
+      "end" : 1322.2,
+      "image" : "REDACTED-thumb-5",
+      "index" : 5,
+      "start" : 1289.2
+    }
+  ],
+  "item" : {
+    "addedAt" : "2026-10-15T14:00:09Z",
+    "audienceRating" : 7.9,
+    "backdrop" : "/library/metadata/3887/art/1794736126",
+    "cast" : [
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d77683b54c0f0001f304217.jpg",
+        "name" : "Will Friedle",
+        "role" : "Terry McGinnis / Batman (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9cd5216c47f8c0f135b41f95020edb54.jpg",
+        "name" : "Kevin Conroy",
+        "role" : "Bruce Wayne (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/6900145e1296a7ff2b082509baf9e43c.jpg",
+        "name" : "Lauren Tom",
+        "role" : "Dana Tan (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/7cc28a6118134c37febcf80d69e07424.jpg",
+        "name" : "Teri Garr",
+        "role" : "Mary McGinnis (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/72dbdd1882caa93e1dbc373f01f18dde.jpg",
+        "name" : "Rino Romano",
+        "role" : "Kidnapper (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d7768327228e5001f1de114.jpg",
+        "name" : "Sherman Howard",
+        "role" : "Derek Powers (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/7e0dd261a71ab93616f8cbfcac3a6048.jpg",
+        "name" : "Marc Worden",
+        "role" : "Joker on Monorail (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/57e995a5a1e1f1c2babc6c59f161faaf.jpg",
+        "name" : "Clyde Kusatsu",
+        "role" : "Coach (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/72b18d1aa44e8c03de64d717fb4a213d.jpg",
+        "name" : "George Takei",
+        "role" : "Mr. Fixx (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/bb98742f3282ce87739ff428b375b664.jpg",
+        "name" : "Michael Gross",
+        "role" : "Warren McGinnis (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/6aa6cf0602fc480d8f9eca749d74c469.jpg",
+        "name" : "CCH Pounder",
+        "role" : "Anchor Woman (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/3/people/38a461b58bcb886137addabe7edf1363.jpg",
+        "name" : "Sam McMurray",
+        "role" : "Harry Tully (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/iva/person/12926/913e3b7b7eee682e878eb87bc37dd6c8.jpg",
+        "name" : "Seth Green",
+        "role" : "Nelson Nash (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d77684b961905001eb9805c.jpg",
+        "name" : "Bruce Timm",
+        "role" : "Jokerz Leader (voice)"
+      },
+      {
+        "name" : "Jack Roth",
+        "role" : "Virtual Newsman (voice)"
+      }
+    ],
+    "collections" : [
+
+    ],
+    "contentRating" : "TV-Y7",
+    "countries" : [
+
+    ],
+    "directors" : [
+      "Curt Geda"
+    ],
+    "duration" : 1322.207,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "episode/65de1c4ac4c841557eeb4e89"
+      },
+      {
+        "provider" : "imdb",
+        "value" : "tt0519425"
+      },
+      {
+        "provider" : "tmdb",
+        "value" : "28585"
+      },
+      {
+        "provider" : "tvdb",
+        "value" : "170909"
+      }
+    ],
+    "genres" : [
+
+    ],
+    "grandparentID" : {
+      "key" : "3887",
+      "serverID" : "machine-1"
+    },
+    "grandparentImage" : "/library/metadata/3887/thumb/1794736126",
+    "grandparentTitle" : "Batman Beyond",
+    "id" : {
+      "key" : "3903",
+      "serverID" : "machine-1"
+    },
+    "index" : 1,
+    "lastPlayedAt" : "2026-10-15T14:44:52Z",
+    "media" : [
+      {
+        "aspectRatio" : 1.33,
+        "audioChannels" : 2,
+        "audioCodec" : "eac3",
+        "bitrate" : 2326,
+        "container" : "mkv",
+        "duration" : 1322.207,
+        "height" : 1080,
+        "id" : "8",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 1322.207,
+            "file" : "REDACTED-file-1",
+            "id" : "8",
+            "key" : "/library/parts/6007/1792072119/file.mkv",
+            "size" : 381255856,
+            "streams" : [
+              {
+                "bitDepth" : 10,
+                "bitrate" : 1654,
+                "codec" : "hevc",
+                "colorRange" : "tv",
+                "displayTitle" : "1080p",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "1080p (HEVC Main 10)",
+                "forced" : false,
+                "frameRate" : 23.81,
+                "hdr10Plus" : false,
+                "height" : 1080,
+                "id" : "4",
+                "index" : 0,
+                "isAtmos" : false,
+                "isDefault" : true,
+                "kind" : "video",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "main 10",
+                "selected" : false,
+                "width" : 1440
+              },
+              {
+                "audioChannelLayout" : "stereo",
+                "bitrate" : 640,
+                "channels" : 2,
+                "codec" : "eac3",
+                "displayTitle" : "English (EAC3 Stereo)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (EAC3 Stereo)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "5",
+                "index" : 1,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "samplingRate" : 48000,
+                "selected" : true
+              },
+              {
+                "bitrate" : 32,
+                "codec" : "pgs",
+                "displayTitle" : "English",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : " (English PGS)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "6",
+                "index" : 2,
+                "isAtmos" : false,
+                "isDefault" : true,
+                "kind" : "subtitle",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "selected" : false
+              },
+              {
+                "codec" : "srt",
+                "displayTitle" : "English",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (SRT External)",
+                "forced" : false,
+                "format" : "srt",
+                "hdr10Plus" : false,
+                "id" : "7",
+                "isAtmos" : false,
+                "isDefault" : false,
+                "key" : "/library/streams/25984",
+                "kind" : "subtitle",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "selected" : true
+              }
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 1440
+      }
+    ],
+    "parentID" : {
+      "key" : "3902",
+      "serverID" : "machine-1"
+    },
+    "parentIndex" : 1,
+    "parentTitle" : "Season 1",
+    "playCount" : 1,
+    "primaryImage" : "REDACTED-thumb-6",
+    "releaseDate" : "1999-01-10",
+    "summary" : "In 2019, Bruce Wayne, the original Batman, retires due to failing health when his rescue of a kidnapped woman nearly goes wrong and he must resort to almost using a gun—the ultimate sin in his eyes. Twenty years later in 2039, Terrence \"Terry\" McGinnis discovers Batman's identity after the aging Bruce Wayne helps him fight off a gang of Jokerz (street punks enamored by the original Clown Prince of Crime). After Terry's father is murdered, Terry seeks Bruce's help to avenge him.",
+    "title" : "REDACTED-title-1",
+    "type" : "episode",
+    "updatedAt" : "2026-10-16T07:01:08Z",
+    "writers" : [
+      "Paul Dini",
+      "Alan Burnett"
+    ],
+    "year" : 1999
+  },
+  "markers" : [
+    {
+      "end" : 1322.208,
+      "isFinal" : true,
+      "kind" : "credits",
+      "start" : 1293.987
+    },
+    {
+      "end" : 262.298,
+      "isFinal" : false,
+      "kind" : "intro",
+      "start" : 202.289
+    }
+  ]
+}

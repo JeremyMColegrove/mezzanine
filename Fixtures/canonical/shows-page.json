@@ -1,0 +1,124 @@
+[
+  {
+    "addedAt" : "2026-10-04T18:09:05Z",
+    "audienceRating" : 8.2,
+    "backdrop" : "/library/metadata/3847/art/1793786818",
+    "cast" : [
+      {
+        "name" : "Carles Porta"
+      },
+      {
+        "name" : "Giles Tremlett"
+      },
+      {
+        "name" : "Sven Tuytens"
+      }
+    ],
+    "childCount" : 1,
+    "collections" : [
+
+    ],
+    "countries" : [
+      "Spain"
+    ],
+    "directors" : [
+
+    ],
+    "duration" : 2520,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "show/6a1ad6d0af0b73fedf8be7c4"
+      }
+    ],
+    "genres" : [
+      "Documentary",
+      "Mystery"
+    ],
+    "id" : {
+      "key" : "3847",
+      "serverID" : "machine-1"
+    },
+    "index" : 1,
+    "lastPlayedAt" : "2026-10-27T02:04:17Z",
+    "leafCount" : 2,
+    "media" : [
+
+    ],
+    "originalTitle" : "Abandonados",
+    "playCount" : 1,
+    "primaryImage" : "REDACTED-thumb-1",
+    "releaseDate" : "2026-05-29",
+    "studio" : "Luminol Media",
+    "summary" : "In 1984, three children were abandoned at a Barcelona train station with no memory of their identity or past. Unclaimed, they were adopted into loving homes. As adults, they now search for their biological parents.",
+    "title" : "REDACTED-title-1",
+    "type" : "show",
+    "updatedAt" : "2026-11-04T10:06:58Z",
+    "viewedLeafCount" : 1,
+    "writers" : [
+
+    ],
+    "year" : 2026
+  },
+  {
+    "addedAt" : "2026-10-15T13:58:09Z",
+    "audienceRating" : 8.2,
+    "backdrop" : "/library/metadata/3887/art/1794736126",
+    "cast" : [
+      {
+        "name" : "Will Friedle"
+      },
+      {
+        "name" : "Kevin Conroy"
+      },
+      {
+        "name" : "Cree Summer"
+      }
+    ],
+    "childCount" : 3,
+    "collections" : [
+
+    ],
+    "contentRating" : "TV-Y7",
+    "countries" : [
+      "United States of America"
+    ],
+    "directors" : [
+
+    ],
+    "duration" : 1440,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "show/5d9c081908fddd001f292332"
+      }
+    ],
+    "genres" : [
+      "Animation",
+      "Action"
+    ],
+    "id" : {
+      "key" : "3887",
+      "serverID" : "machine-1"
+    },
+    "index" : 1,
+    "lastPlayedAt" : "2026-10-15T15:06:10Z",
+    "leafCount" : 52,
+    "media" : [
+
+    ],
+    "playCount" : 1,
+    "primaryImage" : "REDACTED-thumb-2",
+    "releaseDate" : "1999-01-10",
+    "studio" : "Warner Bros. Animation",
+    "summary" : "The year is 2039; Bruce Wayne has retired as Batman and Gotham City is without a symbol of hope. However, like the Phoenix rising from the ashes, a new Batman will take Bruce's place: in the form of his newfound errand-boy, Terry McGinnis. The legend lives on. Batman goes beyond the Wayne legacy and into uncharted territory, making new enemies, friends, and reasons for why the world still needs Batman in it.",
+    "title" : "REDACTED-title-2",
+    "type" : "show",
+    "updatedAt" : "2026-11-15T09:48:46Z",
+    "viewedLeafCount" : 1,
+    "writers" : [
+
+    ],
+    "year" : 1999
+  }
+]

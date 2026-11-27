@@ -1,0 +1,53 @@
+[
+  {
+    "addedAt" : "2026-10-04T18:09:05Z",
+    "backdrop" : "/library/metadata/3847/art/1793786818",
+    "cast" : [
+
+    ],
+    "collections" : [
+
+    ],
+    "countries" : [
+
+    ],
+    "directors" : [
+
+    ],
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "season/6a1ad6d0af0b73fedf8be7cf"
+      }
+    ],
+    "genres" : [
+
+    ],
+    "id" : {
+      "key" : "3848",
+      "serverID" : "machine-1"
+    },
+    "index" : 1,
+    "lastPlayedAt" : "2026-10-27T02:04:17Z",
+    "leafCount" : 2,
+    "media" : [
+
+    ],
+    "parentID" : {
+      "key" : "3847",
+      "serverID" : "machine-1"
+    },
+    "parentIndex" : 1,
+    "parentTitle" : "Abandoned",
+    "playCount" : 1,
+    "primaryImage" : "REDACTED-thumb-1",
+    "summary" : "",
+    "title" : "REDACTED-title-1",
+    "type" : "season",
+    "updatedAt" : "2026-10-04T18:09:07Z",
+    "viewedLeafCount" : 1,
+    "writers" : [
+
+    ]
+  }
+]

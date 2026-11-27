@@ -1,45 +1,45 @@
 import Foundation
 
-/// A Plex Media Server the account can use (owned or shared), from `/api/v2/resources`.
+/// A media server the account can use, with every address it might be reached at.
 public struct MediaServer: Sendable, Equatable, Identifiable, Codable {
-    /// The server's machine identifier. Stable; use it to key anything cached per server.
+    /// The server's own stable identifier. Use it to key anything cached per server.
     public let id: String
+    public let backend: BackendKind
     public let name: String
+    /// False for servers shared with the user by someone else.
     public let owned: Bool
-    /// Token for this server. For shared servers it differs from the account token.
+    /// The credential for this server when it differs from the account's (shared Plex servers).
     public let accessToken: String?
-    public let productVersion: String?
-    /// Whether plex.tv last saw the server online.
-    public let presence: Bool
     public let connections: [Connection]
 
     public struct Connection: Sendable, Equatable, Codable {
         public let uri: URL
+        /// Advertised as being on the server's own network.
         public let local: Bool
+        /// Goes through the backend's relay service (slow; last resort).
         public let relay: Bool
-        public let ipv6: Bool
 
-        public init(uri: URL, local: Bool, relay: Bool, ipv6: Bool = false) {
+        public init(uri: URL, local: Bool, relay: Bool) {
             self.uri = uri
             self.local = local
             self.relay = relay
-            self.ipv6 = ipv6
         }
+
+        /// Plain HTTP: the credential would cross the network unencrypted.
+        public var isInsecure: Bool { uri.scheme?.lowercased() != "https" }
     }
 
-    public init(id: String, name: String, owned: Bool, accessToken: String?, productVersion: String? = nil,
-                presence: Bool = true, connections: [Connection]) {
+    public init(id: String, backend: BackendKind, name: String, owned: Bool, accessToken: String?, connections: [Connection]) {
         self.id = id
+        self.backend = backend
         self.name = name
         self.owned = owned
         self.accessToken = accessToken
-        self.productVersion = productVersion
-        self.presence = presence
         self.connections = connections
     }
 }
 
-/// A working route to a server, chosen by `ServerConnector`.
+/// A working route to a server, chosen by probing its connections.
 public struct ServerConnection: Sendable, Equatable {
     public enum Kind: Int, Sendable, Comparable {
         case local, remote, relay

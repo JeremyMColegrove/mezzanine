@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlexKit
 
@@ -34,21 +35,22 @@ import Testing
         #expect(response.MediaContainer.totalSize == 35)
         #expect(response.MediaContainer.offset == 0)
         let items = try metadata("movies-page.json")
-        #expect(items.map(\.id.ratingKey) == ["3688", "4057"])
+        #expect(items.map(\.id.key) == ["3688", "4057"])
         #expect(items.allSatisfy { $0.type == .movie && !$0.media.isEmpty })
     }
 
     @Test func movieDetail() throws {
         let detail = try detail("movie-detail.json")
         let item = detail.item
-        #expect(item.id == ItemID(serverID: "machine-1", ratingKey: "3688"))
-        #expect(item.guid == "plex://movie/5d776c6fad5437001f7be040")
+        #expect(item.id == ItemID(serverID: "machine-1", key: "3688"))
+        #expect(item.externalIDs.first == ExternalID(provider: .plex, value: "movie/5d776c6fad5437001f7be040"))
         #expect(item.year == 2022)
         #expect(item.duration == 10571.582)
         #expect(item.genres == ["Action", "Mystery", "Crime", "Thriller"])
         #expect(item.cast.count == 86)
         #expect(item.cast.first?.name == "Robert Pattinson")
-        #expect(detail.externalIDs == ["imdb://tt1877830", "tmdb://414906", "tvdb://15778"])
+        #expect(item.externalIDs.dropFirst().map(\.description) == ["imdb://tt1877830", "tmdb://414906", "tvdb://15778"])
+        #expect(item.releaseDate == CalendarDate(year: 2022, month: 3, day: 1))
 
         #expect(detail.markers == [Marker(kind: .credits, start: 10022.424, end: 10571.582, isFinal: true)])
         #expect(detail.chapters.count == 18)
@@ -59,7 +61,7 @@ import Testing
         #expect(version.audioCodec == "aac")
         #expect(version.container == "mkv")
         #expect(version.audioChannels == 8)
-        #expect(version.videoResolution == "1080")
+        #expect(version.width == 1920 && version.height == 804, "scope 2.39:1; Plex calls this \"1080\"")
         let part = try #require(version.parts.first)
         #expect(part.key == "/library/parts/5669/1790382169/file.mkv")
         #expect(part.size == 7_576_047_910)
@@ -85,12 +87,12 @@ import Testing
 
         let seasons = try metadata("show-children.json")
         #expect(seasons.map(\.type) == [.season])
-        #expect(seasons.first?.parentRatingKey == "3847")
+        #expect(seasons.first?.parentID == ItemID(serverID: "machine-1", key: "3847"))
 
         let episodes = try metadata("season-children.json")
-        #expect(episodes.map(\.id.ratingKey) == ["3850", "3849"])
+        #expect(episodes.map(\.id.key) == ["3850", "3849"])
         #expect(episodes.map(\.index) == [1, 4])
-        #expect(episodes.allSatisfy { $0.type == .episode && $0.grandparentRatingKey == "3847" && $0.parentIndex == 1 })
+        #expect(episodes.allSatisfy { $0.type == .episode && $0.grandparentID?.key == "3847" && $0.parentIndex == 1 })
     }
 
     @Test func episodeDetailWithoutChapters() throws {
@@ -107,6 +109,7 @@ import Testing
         #expect(server.id == "REDACTED-clientIdentifier-1")
         #expect(server.owned)
         #expect(server.accessToken == "REDACTED-TOKEN")
+        #expect(server.backend == .plex)
         #expect(server.connections.map(\.local) == [false, true])
         #expect(server.connections.first?.uri.absoluteString == "https://host-1.example.com:443")
     }

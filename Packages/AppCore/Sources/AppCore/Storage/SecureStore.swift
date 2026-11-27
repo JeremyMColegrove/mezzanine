@@ -42,14 +42,19 @@ public struct KeychainStore: SecureStore {
         }
     }
 
+    /// Updates in place, so a crash can never leave the value deleted but not yet re-added.
     public func set(_ value: String?, for key: String) throws {
-        let deleteStatus = SecItemDelete(query(key) as CFDictionary)
-        guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
-            throw SecureStoreError(status: deleteStatus)
+        guard let value else {
+            let status = SecItemDelete(query(key) as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw SecureStoreError(status: status) }
+            return
         }
-        guard let value else { return }
+        let data = Data(value.utf8)
+        let updateStatus = SecItemUpdate(query(key) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updateStatus == errSecSuccess { return }
+        guard updateStatus == errSecItemNotFound else { throw SecureStoreError(status: updateStatus) }
         var attributes = query(key)
-        attributes[kSecValueData as String] = Data(value.utf8)
+        attributes[kSecValueData as String] = data
         // Readable after the first unlock so background refresh and Top Shelf can use it.
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(attributes as CFDictionary, nil)

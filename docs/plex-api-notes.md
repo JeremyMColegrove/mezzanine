@@ -44,7 +44,7 @@ Fixtures in `Fixtures/plex/server/`. Re-record with
 
 ### Connections and `/identity`
 - `GET {connection}/identity` works **without a token**: `{"MediaContainer":{"machineIdentifier","version","claimed","apiVersion","size"}}` (`identity.json`). `ServerConnector` uses it to probe, and requires `machineIdentifier` to match the server's `clientIdentifier` from resources.
-- **The advertised local connection was unreachable** from a Mac on the same network (the server runs in Docker, so its "local" address is probably the container's). The remote custom-domain connection answered in ~30 ms. So local connections are probed like any other, with a 3 s timeout, and never assumed to work. Cost: when local is dead, connecting waits for that timeout. M4 should remember the last working connection per server and try it first.
+- **The advertised local connection was unreachable** from a Mac on the same network. The server runs in Docker and advertises its container-network address (192.168.112.x), while the LAN is 192.168.8.x. Fix on the server: add the host's LAN URL under Settings → Network → Custom server access URLs, or use host networking. The remote custom-domain connection answered in ~30 ms. So local connections are probed like any other, with a 3 s timeout, and never assumed to work. Cost: when local is dead, connecting waits for that timeout. M4 should remember the last working connection per server and try it first.
 
 ### `GET /library/sections`: libraries
 `MediaContainer.Directory[]`: `key` (**string**, e.g. "2"), `type` (`movie`, `show`, `artist`, …), `title`, `updatedAt` (Unix seconds), `uuid`, `Location[]{id, path}` (`sections.json`).
@@ -58,11 +58,16 @@ Fixtures in `Fixtures/plex/server/`. Re-record with
 
 ### `GET /library/metadata/{ratingKey}?includeMarkers=1&includeChapters=1`: detail
 - Parameter names confirmed. Adds `Marker[]`, `Chapter[]`, full `Role[]` (86 for one movie, with `role` = character name and absolute `thumb` URLs on metadata-static.plex.tv), `Guid[]{id}` (`imdb://…`, `tmdb://…`, `tvdb://…`), `Rating[]`, `Producer[]`, `CommonSenseMedia`.
-- `Marker`: `type`, `startTimeOffset`, `endTimeOffset` (ms), `final` (bool), `id`, `Attributes`. **Only `credits` markers were seen**; no intro markers on the sampled episodes. `intro`/`commercial` are mapped but unverified.
-- `Chapter`: `id`, `index`, `startTimeOffset`, `endTimeOffset`, `thumb`, `filter`. **No chapter name field was present**, so the model has none.
+- `Marker`: `type`, `startTimeOffset`, `endTimeOffset` (ms), `id`, `Attributes`; credits also have `final` (bool). **Intro markers verified:** 58 of 60 sampled episodes have one (`detail-episode-intro.json`), and all have credits. `commercial` is mapped but unverified.
+- `Chapter`: `id`, `index`, `startTimeOffset`, `endTimeOffset`, `thumb`, `filter`. **No file on the server has named chapters.** At the owner's request, `Chapter.title` is mapped from Plex's `tag` (community-documented); it is unverified until a file with named chapters is added.
 - `Stream`: `id`, `streamType` (1 video, 2 audio, 3 subtitle), `codec`, `index`, `language`, `languageCode` (ISO 639-2), `languageTag` (BCP 47), `displayTitle`, `extendedDisplayTitle`, `default`, `selected`, plus video `bitDepth`, `colorPrimaries`, `colorTrc`, `profile` and audio `channels`, `audioChannelLayout`.
 - **Sidecar subtitles** appear as subtitle streams with `key` (`/library/streams/{id}`), `format` (e.g. `srt`), **no `index`**, and "External" in `extendedDisplayTitle`. Downloading `key` with the token returns the file (served as `text/html` even for SRT).
-- **Not seen yet; mapped as optional:** `forced`, `title` on streams. **Not modelled:** Dolby Vision fields (`DOVIPresent`, `DOVIProfile`…), because no DV file was sampled. M3's engine selector needs them, so check against a DV file first.
+- **HDR and Dolby Vision (verified on 21 DV files and 3 HDR10 files):** video streams carry `DOVIPresent`, `DOVIProfile` (5, 7 and 8 seen), `DOVILevel`, `DOVIBLCompatID` (0 for P5, 1 for P8.1, 6 for P7), `DOVIBLPresent`, `DOVIELPresent` (true for P7 with an enhancement layer), `DOVIRPUPresent`, `DOVIVersion`; `HDR10PlusPresent: true` on HDR10+ files; `colorTrc` `smpte2084` for HDR10 (absent on DV P5); plus `codecID`, `colorSpace`, `colorRange`, `frameRate`, `width`/`height`, `chromaSubsampling`, `level`. Fixtures: `detail-dv-p8-hdr10plus-mp4.json`, `detail-dv-p5-mkv.json`, `detail-dv-p7-truehd-atmos.json`, `detail-hdr10.json`.
+- **`codecID` is the sample-entry tag:** an HDR10+/DV P8 **MP4** on the server is tagged **`hev1`**, not `hvc1`. Under the brief's rule that file goes to MPV, not AVPlayer.
+- **Atmos** is reported only in text: the audio stream's `profile` (and `Media.audioProfile`) reads `dolby digital plus + dolby atmos` or `dolby truehd + dolby atmos`. There's no boolean field.
+- Audio streams also have `samplingRate`, `bitrate`, loudness data (`loudness`, `lra`, `peak`, `gainOffset`), and sometimes **`title`** (e.g. "Surround 7.1"): verified.
+- `Media.optimizedForStreaming` is an int (`0`) but `Part.optimizedForStreaming` is a bool (`false`). Not modelled; keep it that way or decode leniently.
+- **Not seen yet; mapped as optional:** `forced` on subtitle streams.
 
 ### `GET /library/metadata/{ratingKey}/children`
 Show → seasons (`type: season`, `index`, `parentRatingKey`); season → episodes (`index`, `parentIndex`, `grandparentRatingKey`, `grandparentTitle`). Verified.
@@ -77,11 +82,10 @@ Byte ranges work (HTTP 206) with the token in either the header or the query; pl
 Server requests without a token get **401**.
 
 ### Progress: `/:/timeline`, `/:/scrobble`, `/:/unscrobble`
-Implemented as in the brief; **not yet verified**, because these write to the server. Verify with
+**Verified 2026-11-26** on one movie (with the owner's approval), using the parameters from the brief: `timeline` with `state=playing` then `stopped` and `time` in ms sets `viewOffset` (read back within 2 s); `scrobble` marks watched; `unscrobble` clears it. Side effects: **unscrobble resets `viewCount` to 0** (a later scrobble gives 1, not the old count), and each scrobble adds a play-history entry. Re-run with
 `PLEX_TEST_MUTATIONS=1 PLEX_TEST_ITEM=<ratingKey> swift test --package-path Packages/PlexKit --filter PlexProgressIntegrationTests`.
 
 ## Not yet verified
 
-- Timeline and scrobble (above).
-- **Remote-streaming refusal (`remoteStreamingNotAllowed`)**: not reproducible here, because the owner has a lifetime Plex Pass. The error case exists, but nothing maps to it yet.
+- **Remote-streaming refusal (`remoteStreamingNotAllowed`)**: not reproducible here, because the owner has a lifetime Plex Pass. **Assumed:** HTTP 403 on a non-local connection, detected by a one-byte pre-flight request (`checkDirectPlay`) before playback. Revisit when someone hits it.
 - Transcode decision and start (M5), `/api/v2/home/users` (M5), music item types 9/10, hubs/on deck (M7).

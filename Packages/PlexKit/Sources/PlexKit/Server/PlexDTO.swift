@@ -1,8 +1,9 @@
 import Foundation
+import MediaCore
 
 // Wire formats, exactly as Plex returns them (verified against a real server: see
 // docs/plex-api-notes.md). Everything is optional so missing fields never fail a decode.
-// These types stay internal: other modules see the models in Models/.
+// These types stay internal: other modules see only MediaCore's models.
 
 struct ContainerResponse<Content: Decodable>: Decodable {
     let MediaContainer: Content
@@ -54,6 +55,7 @@ struct MarkerDTO: Decodable {
 
 struct ChapterDTO: Decodable {
     let index: Int?
+    let tag: String?
     let startTimeOffset: Int?
     let endTimeOffset: Int?
     let thumb: String?
@@ -81,11 +83,28 @@ struct StreamDTO: Decodable {
     let profile: String?
     let key: String?
     let format: String?
+    let codecID: String?
+    let width: Int?
+    let height: Int?
+    let frameRate: Double?
+    let colorSpace: String?
+    let colorRange: String?
+    let samplingRate: Int?
+    let bitrate: Int?
+    let DOVIPresent: Bool?
+    let DOVIProfile: Int?
+    let DOVILevel: Int?
+    let DOVIBLCompatID: Int?
+    let DOVIELPresent: Bool?
+    let DOVIVersion: String?
+    let HDR10PlusPresent: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, streamType, codec, index, language, languageCode, languageTag, title, displayTitle,
              extendedDisplayTitle, selected, forced, channels, audioChannelLayout, bitDepth,
-             colorPrimaries, colorTrc, profile, key, format
+             colorPrimaries, colorTrc, profile, key, format, codecID, width, height, frameRate,
+             colorSpace, colorRange, samplingRate, bitrate, DOVIPresent, DOVIProfile, DOVILevel,
+             DOVIBLCompatID, DOVIELPresent, DOVIVersion, HDR10PlusPresent
         case isDefault = "default"
     }
 }
@@ -114,6 +133,7 @@ struct MediaDTO: Decodable {
     let videoFrameRate: String?
     let audioCodec: String?
     let audioChannels: Int?
+    let audioProfile: String?
     let Part: [Failable<PartDTO>]?
 }
 
@@ -161,7 +181,10 @@ struct MetadataDTO: Decodable {
     let Guid: [Failable<GuidDTO>]?
 }
 
-// MARK: - Mapping
+// MARK: - Mapping to MediaCore
+//
+// Plex units become MediaCore's: milliseconds and Unix seconds become `TimeInterval` and `Date`;
+// numeric IDs become strings; server paths become opaque `ImageRef`s and keys.
 
 extension DirectoryDTO {
     func library(serverID: String) -> Library {
@@ -170,39 +193,90 @@ extension DirectoryDTO {
     }
 }
 
+extension ItemType {
+    /// Plex's type names match MediaCore's raw values ("movie", "show", "season"…).
+    init(plexType: String?) {
+        self.init(rawValue: plexType ?? "unknown")
+    }
+
+    /// The numeric type Plex uses in `type=` filters.
+    var plexTypeNumber: Int? {
+        switch self {
+        case .movie: 1
+        case .show: 2
+        case .season: 3
+        case .episode: 4
+        case .artist: 8
+        case .album: 9
+        case .track: 10
+        case .other: nil
+        }
+    }
+}
+
+extension ExternalID {
+    /// Plex GUIDs: `imdb://tt1877830`, `tmdb://414906`, `tvdb://15778`, and the item's own
+    /// `plex://movie/5d77…`. Legacy agent forms (`com.plexapp.agents.imdb://tt…?lang=en`) are
+    /// normalised. `local://` IDs mean nothing outside one server and are dropped.
+    init?(plexGuid: String) {
+        guard let separator = plexGuid.range(of: "://") else { return nil }
+        var provider = String(plexGuid[..<separator.lowerBound]).lowercased()
+        var value = String(plexGuid[separator.upperBound...])
+        if let query = value.firstIndex(of: "?") { value = String(value[..<query]) }
+        if provider.hasPrefix("com.plexapp.agents.") { provider.removeFirst("com.plexapp.agents.".count) }
+        guard !value.isEmpty else { return nil }
+        switch provider {
+        case "imdb": self.init(provider: .imdb, value: value)
+        case "tmdb", "themoviedb": self.init(provider: .tmdb, value: value)
+        case "tvdb", "thetvdb": self.init(provider: .tvdb, value: value)
+        case "plex": self.init(provider: .plex, value: value)
+        case "local", "none", "": return nil
+        default: self.init(provider: .init(rawValue: provider), value: value)
+        }
+    }
+}
+
 private func tags(_ list: [Failable<TagDTO>]?) -> [String] {
     (list ?? []).compactValues().compactMap(\.tag)
 }
 
+private func image(_ path: String?) -> ImageRef? {
+    path.flatMap { $0.isEmpty ? nil : ImageRef(rawValue: $0) }
+}
+
 extension MetadataDTO {
     func item(serverID: String) -> MediaItem {
-        var item = MediaItem(id: ItemID(serverID: serverID, ratingKey: ratingKey), type: ItemType(plexType: type),
+        var item = MediaItem(id: ItemID(serverID: serverID, key: ratingKey), type: ItemType(plexType: type),
                              title: title ?? "Untitled")
-        item.titleSort = titleSort
+        item.sortTitle = titleSort
         item.originalTitle = originalTitle
         item.summary = summary
         item.year = year
-        item.guid = guid
-        item.thumb = thumb
-        item.art = art
+        // The item's own plex:// GUID first, then catalogue IDs (listings need includeGuids=1).
+        var externalIDs = ([guid] + (Guid ?? []).compactValues().map(\.id)).compactMap { $0.flatMap(ExternalID.init(plexGuid:)) }
+        var seen = Set<ExternalID>()
+        externalIDs.removeAll { !seen.insert($0).inserted }
+        item.externalIDs = externalIDs
+        item.primaryImage = image(thumb)
+        item.backdrop = image(art)
         item.duration = TimeInterval(plexMilliseconds: duration)
         item.addedAt = Date(plexSeconds: addedAt)
         item.updatedAt = Date(plexSeconds: updatedAt)
-        item.originallyAvailableAt = originallyAvailableAt
+        item.releaseDate = originallyAvailableAt.flatMap(CalendarDate.init(iso8601:))
         item.contentRating = contentRating
-        item.rating = rating
+        item.criticRating = rating
         item.audienceRating = audienceRating
         item.studio = studio
-        item.viewCount = viewCount
-        item.viewOffset = TimeInterval(plexMilliseconds: viewOffset)
-        item.lastViewedAt = Date(plexSeconds: lastViewedAt)
+        item.playCount = viewCount
+        item.resumePosition = TimeInterval(plexMilliseconds: viewOffset)
+        item.lastPlayedAt = Date(plexSeconds: lastViewedAt)
         item.index = index
         item.parentIndex = parentIndex
-        item.parentRatingKey = parentRatingKey
-        item.grandparentRatingKey = grandparentRatingKey
+        item.parentID = parentRatingKey.map { ItemID(serverID: serverID, key: $0) }
+        item.grandparentID = grandparentRatingKey.map { ItemID(serverID: serverID, key: $0) }
         item.parentTitle = parentTitle
         item.grandparentTitle = grandparentTitle
-        item.grandparentThumb = grandparentThumb
+        item.grandparentImage = image(grandparentThumb)
         item.leafCount = leafCount
         item.viewedLeafCount = viewedLeafCount
         item.childCount = childCount
@@ -212,26 +286,26 @@ extension MetadataDTO {
         item.countries = tags(Country)
         item.collections = tags(Collection)
         item.cast = (Role ?? []).compactValues().compactMap { role in
-            role.tag.map { Person(name: $0, role: role.role, thumb: role.thumb) }
+            role.tag.map { Person(name: $0, role: role.role, image: image(role.thumb)) }
         }
         item.media = (Media ?? []).compactValues().map(\.version)
         return item
     }
 
     func detail(serverID: String) -> MediaItemDetail {
-        var detail = MediaItemDetail(item: item(serverID: serverID))
-        detail.markers = (Marker ?? []).compactValues().compactMap(\.marker)
-        detail.chapters = (Chapter ?? []).compactValues().enumerated().compactMap { offset, chapter in
-            chapter.chapter(fallbackIndex: offset + 1)
-        }
-        detail.externalIDs = (Guid ?? []).compactValues().compactMap(\.id)
-        return detail
+        MediaItemDetail(
+            item: item(serverID: serverID),
+            markers: (Marker ?? []).compactValues().compactMap(\.marker),
+            chapters: (Chapter ?? []).compactValues().enumerated().compactMap { offset, chapter in
+                chapter.chapter(fallbackIndex: offset + 1)
+            }
+        )
     }
 }
 
 extension MediaDTO {
     var version: MediaVersion {
-        var version = MediaVersion(id: id)
+        var version = MediaVersion(id: String(id))
         version.duration = TimeInterval(plexMilliseconds: duration)
         version.bitrate = bitrate
         version.width = width
@@ -240,8 +314,6 @@ extension MediaDTO {
         version.container = container
         version.videoCodec = videoCodec
         version.videoProfile = videoProfile
-        version.videoResolution = videoResolution
-        version.videoFrameRate = videoFrameRate
         version.audioCodec = audioCodec
         version.audioChannels = audioChannels
         version.parts = (Part ?? []).compactValues().map(\.part)
@@ -251,7 +323,7 @@ extension MediaDTO {
 
 extension PartDTO {
     var part: MediaPart {
-        var part = MediaPart(id: id, key: key)
+        var part = MediaPart(id: String(id), key: key)
         part.duration = TimeInterval(plexMilliseconds: duration)
         part.size = size
         part.container = container
@@ -262,8 +334,17 @@ extension PartDTO {
 }
 
 extension StreamDTO {
+    var kind: MediaStream.Kind {
+        switch streamType {
+        case 1: .video
+        case 2: .audio
+        case 3: .subtitle
+        default: .other
+        }
+    }
+
     var stream: MediaStream {
-        var stream = MediaStream(id: id, kind: MediaStream.Kind(plexStreamType: streamType))
+        var stream = MediaStream(id: String(id), kind: kind)
         stream.codec = codec
         stream.index = index
         stream.language = language
@@ -279,32 +360,46 @@ extension StreamDTO {
         stream.audioChannelLayout = audioChannelLayout
         stream.bitDepth = bitDepth
         stream.colorPrimaries = colorPrimaries
-        stream.colorTrc = colorTrc
+        stream.colorTransfer = colorTrc
         stream.profile = profile
         stream.key = key
         stream.format = format
+        stream.codecTag = codecID
+        stream.width = width
+        stream.height = height
+        stream.frameRate = frameRate
+        stream.colorSpace = colorSpace
+        stream.colorRange = colorRange
+        stream.samplingRate = samplingRate
+        stream.bitrate = bitrate
+        stream.hdr10Plus = HDR10PlusPresent ?? false
+        if DOVIPresent == true {
+            stream.dolbyVision = DolbyVision(profile: DOVIProfile, level: DOVILevel, baseLayerCompatibility: DOVIBLCompatID,
+                                             hasEnhancementLayer: DOVIELPresent ?? false, version: DOVIVersion)
+        }
+        if stream.kind == .video {
+            stream.dynamicRange = .from(colorTransfer: colorTrc, dolbyVision: stream.dolbyVision, hdr10Plus: stream.hdr10Plus)
+        }
+        // Plex reports Atmos only as text in the profile, e.g. "dolby truehd + dolby atmos".
+        stream.isAtmos = stream.kind == .audio && (profile?.localizedCaseInsensitiveContains("atmos") ?? false)
         return stream
     }
 }
 
 extension MarkerDTO {
-    var marker: Marker? {
+    var marker: MediaCore.Marker? {
         guard let start = TimeInterval(plexMilliseconds: startTimeOffset),
               let end = TimeInterval(plexMilliseconds: endTimeOffset) else { return nil }
-        let kind: Marker.Kind = switch type {
-        case "intro": .intro
-        case "credits": .credits
-        case "commercial": .commercial
-        default: .other(type ?? "unknown")
-        }
-        return Marker(kind: kind, start: start, end: end, isFinal: final ?? false)
+        return MediaCore.Marker(kind: .init(rawValue: type ?? "unknown"), start: start, end: end, isFinal: final ?? false)
     }
 }
 
 extension ChapterDTO {
-    func chapter(fallbackIndex: Int) -> Chapter? {
+    /// Chapter names come from `tag` (owner request; unverified: no file on the test server has named chapters).
+    func chapter(fallbackIndex: Int) -> MediaCore.Chapter? {
         guard let start = TimeInterval(plexMilliseconds: startTimeOffset),
               let end = TimeInterval(plexMilliseconds: endTimeOffset) else { return nil }
-        return Chapter(index: index ?? fallbackIndex, start: start, end: end, thumb: thumb)
+        return MediaCore.Chapter(index: index ?? fallbackIndex, title: tag.flatMap { $0.isEmpty ? nil : $0 },
+                                 start: start, end: end, image: image(thumb))
     }
 }

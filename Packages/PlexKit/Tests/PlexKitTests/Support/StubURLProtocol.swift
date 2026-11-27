@@ -6,6 +6,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     enum Reply: Sendable {
         case json(status: Int, body: Data)
         case failure(URLError.Code)
+        /// Never answers (until the request is cancelled or times out).
+        case hang
     }
 
     typealias Handler = @Sendable (URLRequest) -> Reply
@@ -39,6 +41,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocolDidFinishLoading(self)
         case let .failure(code):
             client?.urlProtocol(self, didFailWithError: URLError(code))
+        case .hang:
+            break
         }
     }
 

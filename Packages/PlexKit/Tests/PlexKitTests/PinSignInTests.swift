@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Synchronization
 import Testing
 @testable import PlexKit
@@ -42,12 +43,14 @@ import Testing
         let events = try await Self.collect(Self.signIn(server))
 
         #expect(events.count == 2)
-        guard case let .code(pin) = events.first, case let .signedIn(session) = events.last else {
+        guard case let .code(code) = events.first, case let .signedIn(session) = events.last else {
             Issue.record("unexpected events: \(events)"); return
         }
-        #expect(pin.code == "V8XB")
+        #expect(code.code == "V8XB")
+        #expect(code.displayText == "plex.tv/link")
         #expect(session.token == "the-token")
-        #expect(session.user.username == "tester")
+        #expect(session.account.username == "tester")
+        #expect(session.account.backend == .plex)
         // The user lookup used the new token.
         let userRequest = server.requests.first { $0.url?.path == "/api/v2/user" }
         #expect(userRequest?.value(forHTTPHeaderField: "X-Plex-Token") == "the-token")
@@ -60,7 +63,7 @@ import Testing
             polls: [.json(status: 200, body: PlexFixtures.pinBody(id: 2, code: "NEW2", token: "t"))]
         )
         let codes = try await Self.collect(Self.signIn(server)).compactMap { event -> String? in
-            if case let .code(pin) = event { return pin.code } else { return nil }
+            if case let .code(code) = event { return code.code } else { return nil }
         }
         #expect(codes == ["OLD1", "NEW2"])
     }
@@ -87,7 +90,7 @@ import Testing
 
     @Test func failureToCreateCodeEndsWithError() async {
         let server = StubServer { _ in .failure(.notConnectedToInternet) }
-        await #expect(throws: PlexError.serverUnreachable) { try await Self.collect(Self.signIn(server)) }
+        await #expect(throws: MediaError.serverUnreachable) { try await Self.collect(Self.signIn(server)) }
     }
 
     @Test func cancellingStopsPolling() async throws {

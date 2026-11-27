@@ -16,11 +16,20 @@ check() {
   [[ -n "$hits" ]] && fail "$description" "$hits"
 }
 
-OUTSIDE_PLEXKIT=(Packages/LibraryStore/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
-OUTSIDE_PLAYBACKKIT=(Packages/PlexKit/Sources Packages/LibraryStore/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
+OUTSIDE_PLEXKIT=(Packages/MediaCore/Sources Packages/LibraryStore/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
+OUTSIDE_PLAYBACKKIT=(Packages/MediaCore/Sources Packages/PlexKit/Sources Packages/LibraryStore/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
 
 # Rule 2: only PlexKit knows about Plex URLs and headers.
 check "Plex headers/hosts outside PlexKit" 'X-Plex-|plex\.tv|plex\.direct|/library/(sections|metadata|parts)' "${OUTSIDE_PLEXKIT[@]}"
+
+# Backends are adapters: only AppCore's composition root picks one. Everything else uses MediaCore,
+# so adding a backend (e.g. JellyfinKit) touches only that backend's package and Composition/.
+hits=$(grep -rnE --include='*.swift' '^\s*(@testable\s+)?import\s+PlexKit\b' Packages/MediaCore Packages/LibraryStore Packages/PlaybackKit Packages/DesignSystem Packages/AppCore/Sources Apps 2>/dev/null \
+  | grep -v '^Packages/AppCore/Sources/AppCore/Composition/' || true)
+[[ -n "$hits" ]] && fail "a backend imported outside AppCore/Composition" "$hits"
+
+# MediaCore is backend-neutral: no backend's name in its code (comments may give examples).
+check "backend-specific code in MediaCore" '[Pp]lex|[Jj]ellyfin' Packages/MediaCore/Sources
 
 # Rule 3: player engines stay behind PlayerAdapter.
 check "player engine imported outside PlaybackKit" '^\s*(@preconcurrency\s+)?import\s+(AVKit|Libmpv|MPVKit)\b' "${OUTSIDE_PLAYBACKKIT[@]}"

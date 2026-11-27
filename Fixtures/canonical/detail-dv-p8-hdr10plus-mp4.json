@@ -1,0 +1,1226 @@
+{
+  "chapters" : [
+    {
+      "end" : 1080,
+      "image" : "REDACTED-thumb-1",
+      "index" : 1,
+      "start" : 0
+    },
+    {
+      "end" : 1620,
+      "image" : "REDACTED-thumb-2",
+      "index" : 2,
+      "start" : 1080
+    },
+    {
+      "end" : 2160,
+      "image" : "REDACTED-thumb-3",
+      "index" : 3,
+      "start" : 1620
+    },
+    {
+      "end" : 2700,
+      "image" : "REDACTED-thumb-4",
+      "index" : 4,
+      "start" : 2160
+    },
+    {
+      "end" : 5981.06,
+      "image" : "REDACTED-thumb-5",
+      "index" : 5,
+      "start" : 2700
+    }
+  ],
+  "item" : {
+    "addedAt" : "2026-08-12T22:47:46Z",
+    "audienceRating" : 9.2,
+    "backdrop" : "/library/metadata/3064/art/1794560865",
+    "cast" : [
+      {
+        "image" : "https://metadata-static.plex.tv/e/people/eb1443a3fea828351a0d7774c11d8f5c.jpg",
+        "name" : "Caleb McLaughlin",
+        "role" : "Will Harris (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/654682321c8ec1d76a9c6732eb57acb8.jpg",
+        "name" : "Gabrielle Union",
+        "role" : "Jett Fillmore (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/0/people/01821a38f110489715fc4774a6e886f1.jpg",
+        "name" : "Stephen Curry",
+        "role" : "Lenny Williamson (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/d41e6c52953d23f5e28f202f072cbb42.jpg",
+        "name" : "Aaron Pierre",
+        "role" : "Mane Attraction (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/52d6122bfb05f10c4c96da98948822f0.jpg",
+        "name" : "Nicola Coughlan",
+        "role" : "Olivia Burke (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/e/people/e9dcaa3711e3b986d9fd14bb60230b9b.jpg",
+        "name" : "David Harbour",
+        "role" : "Archie Everhardt (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/3/people/383dfecae9ac67a8867a14aecfbccfa2.jpg",
+        "name" : "Nick Kroll",
+        "role" : "Modo Olachenko (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/17b57873491a7cb2ec24de7575b1f6c1.jpg",
+        "name" : "Jenifer Lewis",
+        "role" : "Flo Everson (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/15b2b24619953be2c59337ca811ebc60.jpg",
+        "name" : "Patton Oswalt",
+        "role" : "Dennis Cooper (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/e/people/eccc4a4c8ca43db1622a4cab9e0c3b2a.jpg",
+        "name" : "Jelly Roll",
+        "role" : "Grizz (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/1dc97b70754380ef37042edc044ff704.jpg",
+        "name" : "Jennifer Hudson",
+        "role" : "Louise Harris (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/8/people/86c91edf7d71009fae25d87d2c10248d.jpg",
+        "name" : "Sherry Cola",
+        "role" : "Hannah (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/d0f1a5a7c25dc105856395af7c0f3e64.jpg",
+        "name" : "Eduardo Franco",
+        "role" : "Daryl (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/e/people/ee373158d98519e54e59f2927804fb03.jpg",
+        "name" : "Andrew Santino",
+        "role" : "Chuck (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/db5cfd5a501c2be10400a059a006525b.jpg",
+        "name" : "Bobby Lee",
+        "role" : "Rusty (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/a/people/aa65aa04805bc019239ffed1f83c9941.jpg",
+        "name" : "Wayne Knight",
+        "role" : "Frank (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9b9faa68c84aef1818f44a27dfbe28cc.jpg",
+        "name" : "Ayesha Curry",
+        "role" : "Carol the Whiskers Diner Manager (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/4/people/4e186ca9ddb3d8f019c94c0209efed88.jpg",
+        "name" : "Van Van",
+        "role" : "Adi & Ari Everhardt (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/721445aad60a566722f9c4fb1a141a46.jpg",
+        "name" : "Rayaan Kamal Khan",
+        "role" : "Theo (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/6/people/64df2fdd22a3d2a7674e29e9ab7d5765.jpg",
+        "name" : "Adam Pally",
+        "role" : "Gerald (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/156b9c6ac4bdc93de626c68355b375be.jpg",
+        "name" : "Angel Reese",
+        "role" : "Propp and Dawson - Shivers Polar Bears (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/f/people/fd81c70880d52c3509a71ccc7c510d8f.jpg",
+        "name" : "Joe La Puma",
+        "role" : "Sneaky (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/99a23cbe30881a5d31201b08b4ebc6ec.jpg",
+        "name" : "Erin Andrews",
+        "role" : "Game Announcer (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/5b325258a5390cc252505d3a963268e7.jpg",
+        "name" : "Andre Iguodala",
+        "role" : "Magma Referee Zebra (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/57d3f33cb664ab97a930795a920ee617.jpg",
+        "name" : "A'ja Wilson",
+        "role" : "Kouyate - Shadows Crocodile (voice)"
+      },
+      {
+        "name" : "Mike Breen",
+        "role" : "Vineland Reporter Cheetah (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/3/people/3d8da36a998285488fae447648c343a3.jpg",
+        "name" : "Kevin Love",
+        "role" : "Daskas - Shadows Gorilla (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d77686deb5d26001f1eaece.jpg",
+        "name" : "Dwyane Wade",
+        "role" : "Rosette - Shadows Bull (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/a/people/a2488174f1483ea61431fda4a2b6e379.jpg",
+        "name" : "Tarek Bishara",
+        "role" : "Vineland Zebra / Vineland Parrot (voice)"
+      },
+      {
+        "name" : "Aaron Buchsbaum",
+        "role" : "Director Parrot (voice)"
+      },
+      {
+        "name" : "Michelle Cabalu",
+        "role" : "Badger Doctor / Press Zebra (voice)"
+      },
+      {
+        "name" : "Luke Cimity",
+        "role" : "Little Will Harris (voice)"
+      },
+      {
+        "name" : "Libby Thomas Dickey",
+        "role" : "Vineland Bunny / Press Badger 1 (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/c/people/cd227969098f6ec1c7b81bcad82291a0.jpg",
+        "name" : "Tyree Dillihay",
+        "role" : "Pete the Diner Patron (voice)"
+      },
+      {
+        "name" : "Addison Foote",
+        "role" : "Sunken City Referee Parrot (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/8/people/8f7b7235d7bc6c51def8e3f02c78df3f.jpg",
+        "name" : "Liam Knight",
+        "role" : "Press Badger 2 / Press Bull (voice)"
+      },
+      {
+        "name" : "Angelo Sekou Kouyate",
+        "role" : "Komodo Dragon Kid / Bunny Kid / Gerbil Kid (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/1c627e915ed536f9daa738fd1fa8b1d9.jpg",
+        "name" : "Michelle Raimo Kouyate",
+        "role" : "Frank's Wife / Modo Fan Gazelle / Bunny Mom (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/3/people/3522c986cbdec0d3077ade9fac32668e.jpg",
+        "name" : "Aaron LaPlante",
+        "role" : "Moe the Diner Pig / Press Bear / Diner Parrot (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/5/people/5464c62480a8f2859be775c67171c693.jpg",
+        "name" : "Derek Mio",
+        "role" : "P-Dogg / Vineland Deer (voice)"
+      },
+      {
+        "name" : "Cassius Peyton",
+        "role" : "Elephant Kid / Gerbil Kid (voice)"
+      },
+      {
+        "name" : "Kingston Peyton",
+        "role" : "Penguin Kid / Gerbil Kid (voice)"
+      },
+      {
+        "name" : "Teddy Riley",
+        "role" : "Boogie (voice)"
+      },
+      {
+        "name" : "Lashana Rodriguez",
+        "role" : "Vineland Elephant (voice)"
+      },
+      {
+        "name" : "Adam Rosette",
+        "role" : "Maximus the VO Bunny (voice)"
+      },
+      {
+        "name" : "David Schulenburg",
+        "role" : "Modo Fan Bison / Press Deer (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/7/people/7416786545895d2c594af0d21fb6d85f.jpg",
+        "name" : "Jessica Schulte",
+        "role" : "Cockroach / Press Cheetah (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9c2415adce7edfc32f0e4cddec16351b.jpg",
+        "name" : "Melissa Sturm",
+        "role" : "Press Gazelle / Penguin Mom (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/14d85b2f81f71afe96353581c4b17644.jpg",
+        "name" : "Jess Antenorcruz",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "name" : "Bella Cosper",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "name" : "Francine Daniels",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/97d57e65ac281c4e9591e95f4f1a761c.jpg",
+        "name" : "Tobias Forrest",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/c/people/cdec99714144106308743154c9ecc91a.jpg",
+        "name" : "Eileen Grubba",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/4/people/49deaa27d7200ef8354a4a7f9247bea4.jpg",
+        "name" : "Danny J. Gomez",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "name" : "Joe Guintu",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/c/people/cbbb83870a6246650f2ce6584825783c.jpg",
+        "name" : "Jan Johns",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/people/5d7768e247dd6e001f6c012f.jpg",
+        "name" : "Diana Elizabeth Jordan",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/3/people/3845a579f592788d80d118f321e304cf.jpg",
+        "name" : "Gwyn LaRee",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/9c6df4302eac9d73f643a04a815a46ee.jpg",
+        "name" : "Nic Novicki",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/b0d7cb4cc6a4bb4ca17a5c4d52b5997c.jpg",
+        "name" : "Danielle Perez",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/b/people/b19f6837bb8c1e70cb4f70ad3ce1782b.jpg",
+        "name" : "Mark Povinelli",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/92162c56525359b30100f3ce0e00eed2.jpg",
+        "name" : "Brock Powell",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/3/people/3bec5630ee18e0c43300f29884eeee8d.jpg",
+        "name" : "Isaac Robinson-Smith",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/1/people/1cbdcdb64716ae2962d95d08dbe07535.jpg",
+        "name" : "Kaitlyn Robrock",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "name" : "Vincent Rutley",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/d/people/d57ccfb718c81cb7fb3bed8cd67b1e8b.jpg",
+        "name" : "Mia Schaikewitz",
+        "role" : "Additional Voices (voice)"
+      },
+      {
+        "image" : "https://metadata-static.plex.tv/9/people/963a8fed234e214ccc763d3f3dd4de12.jpg",
+        "name" : "Wolfie Trausch",
+        "role" : "Additional Voices (voice)"
+      }
+    ],
+    "collections" : [
+      "Trash"
+    ],
+    "contentRating" : "PG",
+    "countries" : [
+      "United States of America"
+    ],
+    "criticRating" : 8.3,
+    "directors" : [
+      "Tyree Dillihay"
+    ],
+    "duration" : 5981.058,
+    "externalIDs" : [
+      {
+        "provider" : "plex",
+        "value" : "movie/644de0e194aaf9e3211bd751"
+      },
+      {
+        "provider" : "imdb",
+        "value" : "tt27613895"
+      },
+      {
+        "provider" : "tmdb",
+        "value" : "1297842"
+      },
+      {
+        "provider" : "tvdb",
+        "value" : "357168"
+      }
+    ],
+    "genres" : [
+      "Family",
+      "Animation",
+      "Action",
+      "Adventure",
+      "Comedy",
+      "Sport"
+    ],
+    "id" : {
+      "key" : "3064",
+      "serverID" : "machine-1"
+    },
+    "lastPlayedAt" : "2026-09-04T08:04:31Z",
+    "media" : [
+      {
+        "aspectRatio" : 2.35,
+        "audioChannels" : 6,
+        "audioCodec" : "eac3",
+        "bitrate" : 25859,
+        "container" : "mp4",
+        "duration" : 5981.058,
+        "height" : 1606,
+        "id" : "47",
+        "parts" : [
+          {
+            "container" : "mp4",
+            "duration" : 5981.058,
+            "file" : "REDACTED-file-1",
+            "id" : "47",
+            "key" : "/library/parts/4885/1774991028/file.mp4",
+            "size" : 19333317158,
+            "streams" : [
+              {
+                "bitDepth" : 10,
+                "bitrate" : 24117,
+                "codec" : "hevc",
+                "codecTag" : "hev1",
+                "colorPrimaries" : "bt2020",
+                "colorRange" : "tv",
+                "colorSpace" : "bt2020nc",
+                "colorTransfer" : "smpte2084",
+                "displayTitle" : "4K DoVi/HDR10+",
+                "dolbyVision" : {
+                  "baseLayerCompatibility" : 1,
+                  "hasEnhancementLayer" : false,
+                  "level" : 6,
+                  "profile" : 8,
+                  "version" : "1.0"
+                },
+                "dynamicRange" : {
+                  "dolbyVision" : {
+                    "profile" : 8
+                  }
+                },
+                "extendedDisplayTitle" : "4K DoVi/HDR10+ (HEVC Main 10)",
+                "forced" : false,
+                "frameRate" : 23.976,
+                "hdr10Plus" : true,
+                "height" : 1606,
+                "id" : "13",
+                "index" : 0,
+                "isAtmos" : false,
+                "isDefault" : true,
+                "kind" : "video",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "main 10",
+                "selected" : false,
+                "width" : 3840
+              },
+              {
+                "audioChannelLayout" : "5.1(side)",
+                "bitrate" : 768,
+                "channels" : 6,
+                "codec" : "eac3",
+                "displayTitle" : "English (EAC3 5.1 + Atmos)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (EAC3 5.1 + Atmos)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "14",
+                "index" : 1,
+                "isAtmos" : true,
+                "isDefault" : true,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "dolby digital plus + dolby atmos",
+                "samplingRate" : 48000,
+                "selected" : true
+              },
+              {
+                "audioChannelLayout" : "5.1(side)",
+                "bitrate" : 960,
+                "channels" : 6,
+                "codec" : "eac3",
+                "displayTitle" : "English (EAC3 5.1)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (EAC3 5.1)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "15",
+                "index" : 2,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "samplingRate" : 48000,
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "English",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "16",
+                "index" : 3,
+                "isAtmos" : false,
+                "isDefault" : true,
+                "kind" : "subtitle",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "selected" : true
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "English",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "17",
+                "index" : 4,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Spanish",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Spanish (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "18",
+                "index" : 5,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Spanish",
+                "languageCode" : "spa",
+                "languageTag" : "es",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Spanish",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Spanish (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "19",
+                "index" : 6,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Spanish",
+                "languageCode" : "spa",
+                "languageTag" : "es",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "French",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "French (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "20",
+                "index" : 7,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "French",
+                "languageCode" : "fra",
+                "languageTag" : "fr",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Portuguese",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Portuguese (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "21",
+                "index" : 8,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Portuguese",
+                "languageCode" : "por",
+                "languageTag" : "pt",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Portuguese",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Portuguese (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "22",
+                "index" : 9,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Portuguese",
+                "languageCode" : "por",
+                "languageTag" : "pt",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Bulgarian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Bulgarian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "23",
+                "index" : 10,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Bulgarian",
+                "languageCode" : "bul",
+                "languageTag" : "bg",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Czech",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Czech (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "24",
+                "index" : 11,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Czech",
+                "languageCode" : "ces",
+                "languageTag" : "cs",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Danish",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Danish (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "25",
+                "index" : 12,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Danish",
+                "languageCode" : "dan",
+                "languageTag" : "da",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "German",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "German (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "26",
+                "index" : 13,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "German",
+                "languageCode" : "deu",
+                "languageTag" : "de",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Greek",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Greek (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "27",
+                "index" : 14,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Greek",
+                "languageCode" : "ell",
+                "languageTag" : "el",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Estonian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Estonian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "28",
+                "index" : 15,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Estonian",
+                "languageCode" : "est",
+                "languageTag" : "et",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Finnish",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Finnish (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "29",
+                "index" : 16,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Finnish",
+                "languageCode" : "fin",
+                "languageTag" : "fi",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Hungarian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Hungarian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "30",
+                "index" : 17,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Hungarian",
+                "languageCode" : "hun",
+                "languageTag" : "hu",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Indonesian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Indonesian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "31",
+                "index" : 18,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Indonesian",
+                "languageCode" : "ind",
+                "languageTag" : "id",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Italian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Italian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "32",
+                "index" : 19,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Italian",
+                "languageCode" : "ita",
+                "languageTag" : "it",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Lithuanian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Lithuanian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "33",
+                "index" : 20,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Lithuanian",
+                "languageCode" : "lit",
+                "languageTag" : "lt",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Latvian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Latvian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "34",
+                "index" : 21,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Latvian",
+                "languageCode" : "lav",
+                "languageTag" : "lv",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Dutch",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Dutch (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "35",
+                "index" : 22,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Dutch",
+                "languageCode" : "nld",
+                "languageTag" : "nl",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Norwegian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Norwegian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "36",
+                "index" : 23,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Norwegian",
+                "languageCode" : "nor",
+                "languageTag" : "no",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Polish",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Polish (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "37",
+                "index" : 24,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Polish",
+                "languageCode" : "pol",
+                "languageTag" : "pl",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Slovak",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Slovak (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "38",
+                "index" : 25,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Slovak",
+                "languageCode" : "slk",
+                "languageTag" : "sk",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Slovenian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Slovenian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "39",
+                "index" : 26,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Slovenian",
+                "languageCode" : "slv",
+                "languageTag" : "sl",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Swedish",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Swedish (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "40",
+                "index" : 27,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Swedish",
+                "languageCode" : "swe",
+                "languageTag" : "sv",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Thai",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Thai (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "41",
+                "index" : 28,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Thai",
+                "languageCode" : "tha",
+                "languageTag" : "th",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Ukrainian",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Ukrainian (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "42",
+                "index" : 29,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Ukrainian",
+                "languageCode" : "ukr",
+                "languageTag" : "uk",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Vietnamese",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Vietnamese (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "43",
+                "index" : 30,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Vietnamese",
+                "languageCode" : "vie",
+                "languageTag" : "vi",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Malay",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Malay (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "44",
+                "index" : 31,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Malay",
+                "languageCode" : "msa",
+                "languageTag" : "ms",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Chinese",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Chinese (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "45",
+                "index" : 32,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Chinese",
+                "languageCode" : "zho",
+                "languageTag" : "zh",
+                "selected" : false
+              },
+              {
+                "bitrate" : 0,
+                "codec" : "mov_text",
+                "displayTitle" : "Chinese",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "Chinese (MOV_TEXT)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "46",
+                "index" : 33,
+                "isAtmos" : false,
+                "isDefault" : false,
+                "kind" : "subtitle",
+                "language" : "Chinese",
+                "languageCode" : "zho",
+                "languageTag" : "zh",
+                "selected" : false
+              }
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 3840
+      }
+    ],
+    "originalTitle" : "Goat",
+    "playCount" : 1,
+    "primaryImage" : "REDACTED-thumb-6",
+    "releaseDate" : "2026-02-11",
+    "studio" : "Sony Pictures Animation",
+    "summary" : "A young anthropomorphic goat named Will Harris dreams of playing roar-ball, a high-intensity, animalistic version of basketball dominated by much larger, fiercer creatures. After a video of Will challenging the league's MVP, Mane Attraction, goes viral, he is recruited as a marketing tactic for the struggling Vineland Thorns.",
+    "title" : "REDACTED-title-1",
+    "type" : "movie",
+    "updatedAt" : "2026-11-13T09:07:45Z",
+    "writers" : [
+      "Airin Budiman",
+      "Keely Propp",
+      "James W. Suhr",
+      "Nicolas Curcio",
+      "Peter Chiarelli"
+    ],
+    "year" : 2026
+  },
+  "markers" : [
+    {
+      "end" : 5981.058,
+      "isFinal" : true,
+      "kind" : "credits",
+      "start" : 5604.952
+    }
+  ]
+}

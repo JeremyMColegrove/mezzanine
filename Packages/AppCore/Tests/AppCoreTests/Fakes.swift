@@ -1,34 +1,63 @@
 import Foundation
-import PlexKit
+import MediaCore
 import Synchronization
 @testable import AppCore
 
-/// An AccountService whose sign-in events the test pushes by hand.
-final class FakeAccountService: AccountService, @unchecked Sendable {
+/// An AccountProvider whose sign-in events the test pushes by hand. With `holdRefresh`,
+/// `refresh` waits until the test calls `releaseRefresh()`.
+final class FakeAccountProvider: AccountProvider, @unchecked Sendable {
+    var backend: BackendKind { .fake }
+    var displayName: String { "Fake" }
+
     let stream: AsyncThrowingStream<SignInEvent, Error>
     let continuation: AsyncThrowingStream<SignInEvent, Error>.Continuation
-    let currentUserResult: Mutex<Result<PlexUser, PlexError>>
+    let refreshResult: Mutex<Result<Account, MediaError>>
+    private let gate: AsyncStream<Void>?
+    private let gateContinuation: AsyncStream<Void>.Continuation?
 
-    init(currentUser: Result<PlexUser, PlexError> = .success(.sample)) {
+    init(refresh: Result<Account, MediaError> = .success(.sample), holdRefresh: Bool = false) {
         (stream, continuation) = AsyncThrowingStream.makeStream()
-        currentUserResult = Mutex(currentUser)
+        refreshResult = Mutex(refresh)
+        if holdRefresh {
+            let (gate, gateContinuation) = AsyncStream<Void>.makeStream()
+            self.gate = gate
+            self.gateContinuation = gateContinuation
+        } else {
+            gate = nil
+            gateContinuation = nil
+        }
     }
+
+    func releaseRefresh() { gateContinuation?.yield() }
 
     func signIn() -> AsyncThrowingStream<SignInEvent, Error> { stream }
 
-    func currentUser(token: String) async throws -> PlexUser {
-        try currentUserResult.withLock { $0 }.get()
+    func refresh(_ session: AccountSession) async throws -> Account {
+        if let gate { for await _ in gate { break } }
+        return try refreshResult.withLock { $0 }.get()
+    }
+
+    func servers(for session: AccountSession) async throws -> [MediaServer] { [] }
+
+    func connect(to server: MediaServer, session: AccountSession) async throws -> any MediaServerBackend {
+        throw MediaError.serverUnreachable
     }
 }
 
-extension PlexUser {
-    static let sample = PlexUser(id: 1, uuid: "u1", username: "tester", title: "Tester", thumb: nil)
-    static let renamed = PlexUser(id: 1, uuid: "u1", username: "tester", title: "New Name", thumb: nil)
+extension BackendKind {
+    static let fake = BackendKind(rawValue: "fake")
 }
 
-extension PlexPin {
-    static func sample(code: String = "ABCD") -> PlexPin {
-        PlexPin(id: 1, code: code, expiresAt: Date(timeIntervalSince1970: 4_000_000_000), authToken: nil)
+extension Account {
+    static let sample = Account(backend: .fake, id: "1", username: "tester", displayName: "Tester")
+    static let renamed = Account(backend: .fake, id: "1", username: "tester", displayName: "New Name")
+    static let other = Account(backend: .fake, id: "2", username: "someone", displayName: "Someone")
+}
+
+extension LinkCode {
+    static func sample(code: String = "ABCD") -> LinkCode {
+        LinkCode(code: code, expiresAt: Date(timeIntervalSince1970: 4_000_000_000),
+                 url: URL(string: "https://example.test/link")!, displayText: "example.test/link")
     }
 }
 

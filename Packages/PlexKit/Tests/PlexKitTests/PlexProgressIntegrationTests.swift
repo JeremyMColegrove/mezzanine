@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlexKit
 
@@ -21,23 +22,23 @@ struct PlexProgressIntegrationTests {
     @Test func timelineAndWatchedStateRoundTrip() async throws {
         let ratingKey = try #require(LiveSession.mutationItem)
         let api = try await PlexServerIntegrationTests().backend()
-        let id = ItemID(serverID: api.serverID, ratingKey: ratingKey)
+        let id = ItemID(serverID: api.serverID, key: ratingKey)
         let original = try await api.item(id).item
         let duration = try #require(original.duration, "item has no duration")
 
         func restore() async throws {
             try await api.markWatched(id, watched: original.isWatched)
-            if let offset = original.viewOffset {
-                try await api.reportTimeline(TimelineEvent(item: id, state: .stopped, time: offset, duration: duration))
+            if let offset = original.resumePosition {
+                try await api.reportProgress(PlaybackProgress(item: id, state: .stopped, position: offset, duration: duration))
             }
         }
 
         do {
             // Progress: report a resume point and read it back.
             let point = min(120, duration / 2)
-            try await api.reportTimeline(TimelineEvent(item: id, state: .playing, time: point, duration: duration))
-            try await api.reportTimeline(TimelineEvent(item: id, state: .stopped, time: point, duration: duration))
-            let resume = try await api.item(id).item.viewOffset
+            try await api.reportProgress(PlaybackProgress(item: id, state: .playing, position: point, duration: duration))
+            try await api.reportProgress(PlaybackProgress(item: id, state: .stopped, position: point, duration: duration))
+            let resume = try await api.item(id).item.resumePosition
             #expect(abs((resume ?? 0) - point) < 2, "resume point should be ~\(point)s, got \(String(describing: resume))")
 
             // Watched, then unwatched.

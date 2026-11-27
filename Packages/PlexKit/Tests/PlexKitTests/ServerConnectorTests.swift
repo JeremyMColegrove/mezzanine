@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlexKit
 
@@ -64,8 +65,71 @@ import Testing
     @Test func noWorkingConnectionIsUnreachable() async {
         let down = StubServer { _ in .failure(.cannotConnectToHost) }
         let server = MediaServer.stub(connections: [.init(uri: down.baseURL, local: true, relay: false)])
-        await #expect(throws: PlexError.serverUnreachable) {
+        await #expect(throws: MediaError.serverUnreachable) {
             try await ServerConnector(client: PlexFixtures.client, session: down.session).connect(to: server)
         }
+    }
+}
+
+@Suite struct ServerConnectorSecurityAndSpeedTests {
+    static func identity() -> StubURLProtocol.Reply { ServerConnectorTests.identity("machine-1") }
+
+    static func http(_ server: StubServer) -> URL {
+        URL(string: server.baseURL.absoluteString.replacingOccurrences(of: "https://", with: "http://"))!
+    }
+
+    /// `/identity` is unauthenticated, so over plain HTTP anything at that address could claim to be
+    /// the server and then receive its token.
+    @Test func plainHTTPIsNotTriedByDefault() async throws {
+        let local = StubServer { _ in Self.identity() }
+        let remote = StubServer { _ in Self.identity() }
+        let server = MediaServer.stub(connections: [
+            .init(uri: Self.http(local), local: true, relay: false),
+            .init(uri: remote.baseURL, local: false, relay: false),
+        ])
+        let connection = try await ServerConnector(client: PlexFixtures.client, session: local.session).connect(to: server)
+        #expect(connection.baseURL == remote.baseURL)
+        #expect(local.requests.isEmpty, "the HTTP address must not even be probed")
+    }
+
+    @Test func plainHTTPCanBeAllowed() async throws {
+        let local = StubServer { _ in Self.identity() }
+        let server = MediaServer.stub(connections: [.init(uri: Self.http(local), local: true, relay: false)])
+        let connection = try await ServerConnector(client: PlexFixtures.client, session: local.session, allowInsecure: true)
+            .connect(to: server)
+        #expect(connection.kind == .local)
+    }
+
+    @Test func onlyInsecureConnectionsMeansUnreachable() async {
+        let local = StubServer { _ in Self.identity() }
+        let server = MediaServer.stub(connections: [.init(uri: Self.http(local), local: true, relay: false)])
+        await #expect(throws: MediaError.serverUnreachable) {
+            try await ServerConnector(client: PlexFixtures.client, session: local.session).connect(to: server)
+        }
+    }
+
+    /// The owner's server advertises a dead local address; connecting must not wait out its timeout.
+    @Test func deadLocalAddressDoesNotCostTheFullTimeout() async throws {
+        let deadLocal = StubServer { _ in .hang }
+        let remote = StubServer { _ in Self.identity() }
+        let server = MediaServer.stub(connections: [
+            .init(uri: deadLocal.baseURL, local: true, relay: false),
+            .init(uri: remote.baseURL, local: false, relay: false),
+        ])
+        let connector = ServerConnector(client: PlexFixtures.client, session: remote.session, timeout: 10, grace: .milliseconds(50))
+        let started = ContinuousClock.now
+        let connection = try await connector.connect(to: server)
+        #expect(connection.kind == .remote)
+        #expect(ContinuousClock.now - started < .seconds(2))
+    }
+
+    @Test func cancellingIsCancellationNotUnreachable() async {
+        let hanging = StubServer { _ in .hang }
+        let server = MediaServer.stub(connections: [.init(uri: hanging.baseURL, local: true, relay: false)])
+        let connector = ServerConnector(client: PlexFixtures.client, session: hanging.session, timeout: 10)
+        let task = Task { try await connector.connect(to: server) }
+        try? await Task.sleep(for: .milliseconds(50))
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
     }
 }

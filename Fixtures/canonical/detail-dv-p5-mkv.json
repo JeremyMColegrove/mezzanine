@@ -1,0 +1,137 @@
+{
+  "chapters" : [
+
+  ],
+  "item" : {
+    "addedAt" : "2026-09-01T21:27:18Z",
+    "backdrop" : "/library/metadata/3343/art/1788505266",
+    "cast" : [
+
+    ],
+    "collections" : [
+
+    ],
+    "countries" : [
+
+    ],
+    "directors" : [
+
+    ],
+    "duration" : 43.544,
+    "externalIDs" : [
+      {
+        "provider" : "tv.plex.agents.none",
+        "value" : "3343"
+      }
+    ],
+    "genres" : [
+
+    ],
+    "id" : {
+      "key" : "3343",
+      "serverID" : "machine-1"
+    },
+    "media" : [
+      {
+        "aspectRatio" : 1.78,
+        "audioChannels" : 6,
+        "audioCodec" : "eac3",
+        "bitrate" : 35249,
+        "container" : "mkv",
+        "duration" : 43.544,
+        "height" : 2160,
+        "id" : "3",
+        "parts" : [
+          {
+            "container" : "mkv",
+            "duration" : 43.544,
+            "file" : "REDACTED-file-1",
+            "id" : "3",
+            "key" : "/library/parts/5384/1788298038/file.mkv",
+            "size" : 191857886,
+            "streams" : [
+              {
+                "bitDepth" : 10,
+                "bitrate" : 34609,
+                "codec" : "hevc",
+                "colorRange" : "pc",
+                "displayTitle" : "4K DoVi",
+                "dolbyVision" : {
+                  "baseLayerCompatibility" : 0,
+                  "hasEnhancementLayer" : false,
+                  "level" : 6,
+                  "profile" : 5,
+                  "version" : "1.0"
+                },
+                "dynamicRange" : {
+                  "dolbyVision" : {
+                    "profile" : 5
+                  }
+                },
+                "extendedDisplayTitle" : "4K DoVi (HEVC Main 10)",
+                "forced" : false,
+                "frameRate" : 23.976,
+                "hdr10Plus" : false,
+                "height" : 2160,
+                "id" : "1",
+                "index" : 0,
+                "isAtmos" : false,
+                "isDefault" : true,
+                "kind" : "video",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "main 10",
+                "selected" : false,
+                "width" : 3840
+              },
+              {
+                "audioChannelLayout" : "5.1(side)",
+                "bitrate" : 640,
+                "channels" : 6,
+                "codec" : "eac3",
+                "displayTitle" : "English (EAC3 5.1 + Atmos)",
+                "dynamicRange" : {
+                  "sdr" : {
+
+                  }
+                },
+                "extendedDisplayTitle" : "English (EAC3 5.1 + Atmos)",
+                "forced" : false,
+                "hdr10Plus" : false,
+                "id" : "2",
+                "index" : 1,
+                "isAtmos" : true,
+                "isDefault" : true,
+                "kind" : "audio",
+                "language" : "English",
+                "languageCode" : "eng",
+                "languageTag" : "en",
+                "profile" : "dolby digital plus + dolby atmos",
+                "samplingRate" : 48000,
+                "selected" : true
+              }
+            ]
+          }
+        ],
+        "videoCodec" : "hevc",
+        "videoProfile" : "main 10",
+        "width" : 3840
+      }
+    ],
+    "primaryImage" : "REDACTED-thumb-1",
+    "releaseDate" : "2023-05-09",
+    "sortTitle" : "Dolby] Blocks {4K DoVi & Dolby Atmos Digital Plus}",
+    "summary" : "",
+    "title" : "REDACTED-title-1",
+    "type" : "movie",
+    "updatedAt" : "2026-09-04T07:01:06Z",
+    "writers" : [
+
+    ],
+    "year" : 2023
+  },
+  "markers" : [
+
+  ]
+}

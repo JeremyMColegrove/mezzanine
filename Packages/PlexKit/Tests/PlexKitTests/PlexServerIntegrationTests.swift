@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlexKit
 
@@ -38,10 +39,11 @@ struct PlexServerIntegrationTests {
             let page = PlexServerAPI.Endpoint.items(api, library: movies, type: .movie, updatedSince: nil, start: 0, size: 2)
             try await record(api, page, as: "movies-page.json")
             let first = try #require(try await firstPage(api, movies))
+            #expect(first.externalIDs.contains { $0.provider == .imdb }, "includeGuids=1 should add catalogue IDs to listings")
             let detail = try await api.item(first.id)
             #expect(detail.item.id == first.id)
             #expect(!(detail.item.media.first?.parts.first?.streams.isEmpty ?? true), "detail should include streams")
-            try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: first.id.ratingKey), as: "movie-detail.json")
+            try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: first.id.key), as: "movie-detail.json")
             try await checkMediaURLs(api, detail)
         }
 
@@ -52,14 +54,14 @@ struct PlexServerIntegrationTests {
             let show = try #require(try await firstPage(api, shows))
             let seasons = try await api.children(of: show.id)
             #expect(seasons.allSatisfy { $0.type == .season })
-            try await record(api, PlexServerAPI.Endpoint.children(api, ratingKey: show.id.ratingKey), as: "show-children.json")
+            try await record(api, PlexServerAPI.Endpoint.children(api, ratingKey: show.id.key), as: "show-children.json")
             let season = try #require(seasons.first)
             let episodes = try await api.children(of: season.id)
             #expect(episodes.allSatisfy { $0.type == .episode })
-            try await record(api, PlexServerAPI.Endpoint.children(api, ratingKey: season.id.ratingKey), as: "season-children.json")
+            try await record(api, PlexServerAPI.Endpoint.children(api, ratingKey: season.id.key), as: "season-children.json")
             if let episode = episodes.first {
                 _ = try await api.item(episode.id)
-                try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: episode.id.ratingKey), as: "episode-detail.json")
+                try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: episode.id.key), as: "episode-detail.json")
             }
         }
     }
@@ -85,19 +87,34 @@ struct PlexServerIntegrationTests {
         #expect(count == 0, "the updatedAt filter must be applied, not ignored")
     }
 
+    /// RECORD=1 PLEX_RECORD_ITEMS="dv-p8=3064,episode-intro=3903" saves those items' detail as
+    /// Fixtures/plex/server/detail-<name>.json.
+    @Test(.enabled(if: LiveSession.recording && ProcessInfo.processInfo.environment["PLEX_RECORD_ITEMS"] != nil))
+    func recordSelectedItems() async throws {
+        let api = try await backend()
+        let pairs = (ProcessInfo.processInfo.environment["PLEX_RECORD_ITEMS"] ?? "").split(separator: ",")
+        for pair in pairs {
+            let parts = pair.split(separator: "=").map(String.init)
+            guard parts.count == 2 else { continue }
+            _ = try await api.item(ItemID(serverID: api.serverID, key: parts[1]))
+            try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: parts[1]), as: "detail-\(parts[0]).json")
+        }
+    }
+
     func firstPage(_ api: PlexServerAPI, _ library: Library) async throws -> MediaItem? {
         for try await page in api.items(in: library) { return page.first }
         return nil
     }
 
     func checkMediaURLs(_ api: PlexServerAPI, _ detail: MediaItemDetail) async throws {
-        if let thumb = detail.item.thumb, let url = api.imageURL(for: thumb, width: 200, height: 300) {
+        if let thumb = detail.item.primaryImage, let url = api.imageURL(for: thumb, width: 200, height: 300) {
             let (_, response) = try await URLSession.shared.data(from: url)
             #expect((response as? HTTPURLResponse)?.statusCode == 200)
             #expect(response.mimeType?.hasPrefix("image/") == true)
         }
-        if let part = detail.item.media.first?.parts.first, let url = api.directPlayURL(for: part) {
-            var request = URLRequest(url: url)
+        if let part = detail.item.media.first?.parts.first {
+            let source = try await api.playbackSource(for: part)
+            var request = URLRequest(url: source.url)
             request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
             let (data, response) = try await URLSession.shared.data(for: request)
             #expect((response as? HTTPURLResponse)?.statusCode == 206)

@@ -1,0 +1,455 @@
+{
+  "MediaContainer" : {
+    "allowSync" : true,
+    "identifier" : "com.plexapp.plugins.library",
+    "librarySectionID" : 3,
+    "librarySectionTitle" : "TV Shows",
+    "librarySectionUUID" : "REDACTED-librarySectionUUID-1",
+    "Metadata" : [
+      {
+        "addedAt" : 1792072809,
+        "art" : "/library/metadata/3887/art/1794736126",
+        "audienceRating" : 7.9000000000000004,
+        "audienceRatingImage" : "themoviedb://image.rating",
+        "Chapter" : [
+          {
+            "endTimeOffset" : 264222,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 1,
+            "startTimeOffset" : 0,
+            "thumb" : "REDACTED-thumb-1"
+          },
+          {
+            "endTimeOffset" : 509092,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 2,
+            "startTimeOffset" : 264222,
+            "thumb" : "REDACTED-thumb-2"
+          },
+          {
+            "endTimeOffset" : 978769,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 3,
+            "startTimeOffset" : 509092,
+            "thumb" : "REDACTED-thumb-3"
+          },
+          {
+            "endTimeOffset" : 1289200,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 4,
+            "startTimeOffset" : 978769,
+            "thumb" : "REDACTED-thumb-4"
+          },
+          {
+            "endTimeOffset" : 1322200,
+            "filter" : "thumb=790",
+            "id" : 1,
+            "index" : 5,
+            "startTimeOffset" : 1289200,
+            "thumb" : "REDACTED-thumb-5"
+          }
+        ],
+        "chapterSource" : "media",
+        "contentRating" : "TV-Y7",
+        "Director" : [
+          {
+            "filter" : "director=29548",
+            "id" : 2,
+            "tag" : "Curt Geda",
+            "tagKey" : "5d77683c103a2d001f5696c0",
+            "thumb" : "https://metadata-static.plex.tv/8/people/838da82b1b0e0fe01bbf8aaf71ee674b.jpg"
+          }
+        ],
+        "duration" : 1322207,
+        "grandparentArt" : "/library/metadata/3887/art/1794736126",
+        "grandparentGuid" : "plex://show/5d9c081908fddd001f292332",
+        "grandparentKey" : "/library/metadata/3887",
+        "grandparentRatingKey" : "3887",
+        "grandparentSlug" : "batman-beyond",
+        "grandparentTheme" : "/library/metadata/3887/theme/1794736126",
+        "grandparentThumb" : "/library/metadata/3887/thumb/1794736126",
+        "grandparentTitle" : "Batman Beyond",
+        "guid" : "plex://episode/65de1c4ac4c841557eeb4e89",
+        "Guid" : [
+          {
+            "id" : "imdb://tt0519425"
+          },
+          {
+            "id" : "tmdb://28585"
+          },
+          {
+            "id" : "tvdb://170909"
+          }
+        ],
+        "Image" : [
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "coverPoster",
+            "url" : "/library/metadata/3887/thumb/1794736126"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "snapshot",
+            "url" : "REDACTED-thumb-6"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "background",
+            "url" : "/library/metadata/3887/art/1794736126"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "clearLogo",
+            "url" : "/library/metadata/3887/clearLogo/1794736126"
+          },
+          {
+            "alt" : "REDACTED-title-1",
+            "type" : "backgroundSquare",
+            "url" : "/library/metadata/3887/squareArt/1794736126"
+          }
+        ],
+        "index" : 1,
+        "key" : "/library/metadata/3903",
+        "lastViewedAt" : 1792075492,
+        "librarySectionID" : 3,
+        "librarySectionKey" : "/library/sections/3",
+        "librarySectionTitle" : "TV Shows",
+        "loudnessAnalysisVersion" : "0.02",
+        "Marker" : [
+          {
+            "Attributes" : {
+              "id" : 3,
+              "version" : 4
+            },
+            "endTimeOffset" : 1322208,
+            "final" : true,
+            "id" : 3,
+            "startTimeOffset" : 1293987,
+            "type" : "credits"
+          },
+          {
+            "Attributes" : {
+              "id" : 3
+            },
+            "endTimeOffset" : 262298,
+            "id" : 3,
+            "startTimeOffset" : 202289,
+            "type" : "intro"
+          }
+        ],
+        "Media" : [
+          {
+            "aspectRatio" : 1.3300000000000001,
+            "audioChannels" : 2,
+            "audioCodec" : "eac3",
+            "bitrate" : 2326,
+            "container" : "mkv",
+            "duration" : 1322207,
+            "hasVoiceActivity" : false,
+            "height" : 1080,
+            "id" : 8,
+            "Part" : [
+              {
+                "container" : "mkv",
+                "duration" : 1322207,
+                "file" : "REDACTED-file-1",
+                "id" : 8,
+                "key" : "/library/parts/6007/1792072119/file.mkv",
+                "size" : 381255856,
+                "Stream" : [
+                  {
+                    "bitDepth" : 10,
+                    "bitrate" : 1654,
+                    "chromaLocation" : "left",
+                    "chromaSubsampling" : "2001:db8::1",
+                    "codec" : "hevc",
+                    "codedHeight" : 1080,
+                    "codedWidth" : 1440,
+                    "colorRange" : "tv",
+                    "default" : true,
+                    "displayTitle" : "1080p",
+                    "extendedDisplayTitle" : "1080p (HEVC Main 10)",
+                    "frameRate" : 23.809999999999999,
+                    "height" : 1080,
+                    "id" : 4,
+                    "index" : 0,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "level" : 120,
+                    "profile" : "main 10",
+                    "refFrames" : 1,
+                    "streamType" : 1,
+                    "width" : 1440
+                  },
+                  {
+                    "audioChannelLayout" : "stereo",
+                    "bitrate" : 640,
+                    "canNormalizeLoudness" : true,
+                    "channels" : 2,
+                    "codec" : "eac3",
+                    "displayTitle" : "English (EAC3 Stereo)",
+                    "extendedDisplayTitle" : "English (EAC3 Stereo)",
+                    "gainOffset" : "0.19",
+                    "id" : 5,
+                    "index" : 1,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "loudness" : "-20.93",
+                    "loudnessAnalysisVersion" : "0.02",
+                    "lra" : "16.70",
+                    "peak" : "-3.58",
+                    "samplingRate" : 48000,
+                    "selected" : true,
+                    "streamType" : 2,
+                    "threshold" : "-31.98"
+                  },
+                  {
+                    "bitrate" : 32,
+                    "canAutoSync" : false,
+                    "codec" : "pgs",
+                    "default" : true,
+                    "displayTitle" : "English",
+                    "extendedDisplayTitle" : " (English PGS)",
+                    "id" : 6,
+                    "index" : 2,
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "streamType" : 3
+                  },
+                  {
+                    "canAutoSync" : false,
+                    "codec" : "srt",
+                    "displayTitle" : "English",
+                    "extendedDisplayTitle" : "English (SRT External)",
+                    "format" : "srt",
+                    "id" : 7,
+                    "key" : "/library/streams/25984",
+                    "language" : "English",
+                    "languageCode" : "eng",
+                    "languageTag" : "en",
+                    "selected" : true,
+                    "streamType" : 3
+                  }
+                ],
+                "videoProfile" : "main 10"
+              }
+            ],
+            "videoCodec" : "hevc",
+            "videoFrameRate" : "24p",
+            "videoProfile" : "main 10",
+            "videoResolution" : "1080",
+            "width" : 1440
+          }
+        ],
+        "originallyAvailableAt" : "1999-01-10",
+        "parentGuid" : "plex://season/602e5ea8c9d11c002dbc37bb",
+        "parentIndex" : 1,
+        "parentKey" : "/library/metadata/3902",
+        "parentRatingKey" : "3902",
+        "parentThumb" : "/library/metadata/3902/thumb/1792072811",
+        "parentTitle" : "Season 1",
+        "Producer" : [
+          {
+            "filter" : "producer=29492",
+            "id" : 9,
+            "tag" : "Alan Burnett",
+            "tagKey" : "5d77683b54c0f0001f30421b",
+            "thumb" : "https://metadata-static.plex.tv/1/people/14f602a5e412195235f685981d22f5ef.jpg"
+          },
+          {
+            "filter" : "producer=29493",
+            "id" : 10,
+            "tag" : "Paul Dini",
+            "tagKey" : "5d7768a61999bc0020dcc5e0",
+            "thumb" : "https://metadata-static.plex.tv/3/people/395da903203799be08a6b89378de5be3.jpg"
+          },
+          {
+            "filter" : "producer=29494",
+            "id" : 11,
+            "tag" : "Glen Murakami",
+            "tagKey" : "5fbd59529f4d9f002ed45668",
+            "thumb" : "https://metadata-static.plex.tv/3/people/3106ad5f00323ba64f014baf9dd8a975.jpg"
+          },
+          {
+            "filter" : "producer=29495",
+            "id" : 12,
+            "tag" : "Bruce Timm",
+            "tagKey" : "5d77684b961905001eb9805c",
+            "thumb" : "https://metadata-static.plex.tv/people/5d77684b961905001eb9805c.jpg"
+          }
+        ],
+        "Rating" : [
+          {
+            "image" : "imdb://image.rating",
+            "type" : "audience",
+            "value" : 8.4000000000000004
+          },
+          {
+            "image" : "themoviedb://image.rating",
+            "type" : "audience",
+            "value" : 7.9000000000000004
+          }
+        ],
+        "ratingKey" : "3903",
+        "Role" : [
+          {
+            "filter" : "actor=29334",
+            "id" : 13,
+            "role" : "Terry McGinnis / Batman (voice)",
+            "tag" : "Will Friedle",
+            "tagKey" : "5d77683b54c0f0001f304217",
+            "thumb" : "https://metadata-static.plex.tv/people/5d77683b54c0f0001f304217.jpg"
+          },
+          {
+            "filter" : "actor=29335",
+            "id" : 14,
+            "role" : "Bruce Wayne (voice)",
+            "tag" : "Kevin Conroy",
+            "tagKey" : "5d77683b54c0f0001f304213",
+            "thumb" : "https://metadata-static.plex.tv/9/people/9cd5216c47f8c0f135b41f95020edb54.jpg"
+          },
+          {
+            "filter" : "actor=8820",
+            "id" : 15,
+            "role" : "Dana Tan (voice)",
+            "tag" : "Lauren Tom",
+            "tagKey" : "5d77682b6f4521001ea99f77",
+            "thumb" : "https://metadata-static.plex.tv/6/people/6900145e1296a7ff2b082509baf9e43c.jpg"
+          },
+          {
+            "filter" : "actor=14166",
+            "id" : 16,
+            "role" : "Mary McGinnis (voice)",
+            "tag" : "Teri Garr",
+            "tagKey" : "5d7768273c3c2a001fbcb252",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7cc28a6118134c37febcf80d69e07424.jpg"
+          },
+          {
+            "filter" : "actor=29395",
+            "id" : 17,
+            "role" : "Kidnapper (voice)",
+            "tag" : "Rino Romano",
+            "tagKey" : "5d776840999c64001ec31836",
+            "thumb" : "https://metadata-static.plex.tv/7/people/72dbdd1882caa93e1dbc373f01f18dde.jpg"
+          },
+          {
+            "filter" : "actor=29338",
+            "id" : 18,
+            "role" : "Derek Powers (voice)",
+            "tag" : "Sherman Howard",
+            "tagKey" : "5d7768327228e5001f1de114",
+            "thumb" : "https://metadata-static.plex.tv/people/5d7768327228e5001f1de114.jpg"
+          },
+          {
+            "filter" : "actor=29354",
+            "id" : 19,
+            "role" : "Joker on Monorail (voice)",
+            "tag" : "Marc Worden",
+            "tagKey" : "5d77683b85719b001f3a4e28",
+            "thumb" : "https://metadata-static.plex.tv/7/people/7e0dd261a71ab93616f8cbfcac3a6048.jpg"
+          },
+          {
+            "filter" : "actor=5400",
+            "id" : 20,
+            "role" : "Coach (voice)",
+            "tag" : "Clyde Kusatsu",
+            "tagKey" : "5d776826a091de001f2e6122",
+            "thumb" : "https://metadata-static.plex.tv/5/people/57e995a5a1e1f1c2babc6c59f161faaf.jpg"
+          },
+          {
+            "filter" : "actor=1654",
+            "id" : 21,
+            "role" : "Mr. Fixx (voice)",
+            "tag" : "George Takei",
+            "tagKey" : "5d7768253c3c2a001fbca9e7",
+            "thumb" : "https://metadata-static.plex.tv/7/people/72b18d1aa44e8c03de64d717fb4a213d.jpg"
+          },
+          {
+            "filter" : "actor=29445",
+            "id" : 22,
+            "role" : "Warren McGinnis (voice)",
+            "tag" : "Michael Gross",
+            "tagKey" : "5d7768333c3c2a001fbcd9c5",
+            "thumb" : "https://metadata-static.plex.tv/b/people/bb98742f3282ce87739ff428b375b664.jpg"
+          },
+          {
+            "filter" : "actor=29451",
+            "id" : 23,
+            "role" : "Anchor Woman (voice)",
+            "tag" : "CCH Pounder",
+            "tagKey" : "5d776828151a60001f24ae5b",
+            "thumb" : "https://metadata-static.plex.tv/6/people/6aa6cf0602fc480d8f9eca749d74c469.jpg"
+          },
+          {
+            "filter" : "actor=14173",
+            "id" : 24,
+            "role" : "Harry Tully (voice)",
+            "tag" : "Sam McMurray",
+            "tagKey" : "5d776825103a2d001f563bb4",
+            "thumb" : "https://metadata-static.plex.tv/3/people/38a461b58bcb886137addabe7edf1363.jpg"
+          },
+          {
+            "filter" : "actor=29341",
+            "id" : 25,
+            "role" : "Nelson Nash (voice)",
+            "tag" : "Seth Green",
+            "tagKey" : "5d776828961905001eb91705",
+            "thumb" : "https://metadata-static.plex.tv/iva/person/12926/913e3b7b7eee682e878eb87bc37dd6c8.jpg"
+          },
+          {
+            "filter" : "actor=29340",
+            "id" : 26,
+            "role" : "Jokerz Leader (voice)",
+            "tag" : "Bruce Timm",
+            "tagKey" : "5d77684b961905001eb9805c",
+            "thumb" : "https://metadata-static.plex.tv/people/5d77684b961905001eb9805c.jpg"
+          },
+          {
+            "filter" : "actor=29459",
+            "id" : 27,
+            "role" : "Virtual Newsman (voice)",
+            "tag" : "Jack Roth",
+            "tagKey" : "6a0c56f084ce675343ab7ee8"
+          }
+        ],
+        "summary" : "In 2019, Bruce Wayne, the original Batman, retires due to failing health when his rescue of a kidnapped woman nearly goes wrong and he must resort to almost using a gun—the ultimate sin in his eyes. Twenty years later in 2039, Terrence \"Terry\" McGinnis discovers Batman's identity after the aging Bruce Wayne helps him fight off a gang of Jokerz (street punks enamored by the original Clown Prince of Crime). After Terry's father is murdered, Terry seeks Bruce's help to avenge him.",
+        "thumb" : "REDACTED-thumb-6",
+        "title" : "REDACTED-title-1",
+        "type" : "episode",
+        "UltraBlurColors" : {
+          "bottomLeft" : "30102a",
+          "bottomRight" : "150305",
+          "topLeft" : "23265a",
+          "topRight" : "23458b"
+        },
+        "updatedAt" : 1792134068,
+        "viewCount" : 1,
+        "Writer" : [
+          {
+            "filter" : "writer=29512",
+            "id" : 28,
+            "tag" : "Paul Dini",
+            "tagKey" : "5d7768a61999bc0020dcc5e0",
+            "thumb" : "https://metadata-static.plex.tv/3/people/395da903203799be08a6b89378de5be3.jpg"
+          },
+          {
+            "filter" : "writer=29511",
+            "id" : 29,
+            "tag" : "Alan Burnett",
+            "tagKey" : "5d77683b54c0f0001f30421b",
+            "thumb" : "https://metadata-static.plex.tv/1/people/14f602a5e412195235f685981d22f5ef.jpg"
+          }
+        ],
+        "year" : 1999
+      }
+    ],
+    "size" : 1
+  }
+}

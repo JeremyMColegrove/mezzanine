@@ -1,5 +1,6 @@
 import AppCore
 import DesignSystem
+import MediaCore
 import SwiftUI
 import UIKit
 
@@ -45,14 +46,16 @@ struct TVSignInScreen: View {
 
     var body: some View {
         VStack(spacing: 48) {
-            Text("Sign in with Plex").font(.title.bold())
+            Text("Sign in with \(model.signIn?.serviceName ?? "")").font(.title.bold())
             switch model.signIn?.state ?? .requestingCode {
             case .requestingCode, .finished:
                 ProgressView()
-            case let .waiting(code, expiresAt):
-                Text("On your phone or computer, go to **\(SignInModel.linkDisplayText)** and enter:")
-                LinkCodeView(code: code)
-                CountdownText("Code expires in", until: expiresAt).foregroundStyle(.secondary)
+            case let .waiting(link):
+                Text("On your phone or computer, go to **\(link.displayText)** and enter:")
+                LinkCodeView(code: link.code)
+                if let expiresAt = link.expiresAt {
+                    CountdownText("Code expires in", until: expiresAt).foregroundStyle(.secondary)
+                }
             case let .failed(message):
                 Text(message)
                 Button("Try Again") { model.signIn?.start() }
