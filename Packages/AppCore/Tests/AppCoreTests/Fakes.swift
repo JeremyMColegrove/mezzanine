@@ -36,6 +36,15 @@ final class FakeAccountProvider: AccountProvider, @unchecked Sendable {
 
     func signIn() -> AsyncThrowingStream<SignInEvent, Error> { stream }
 
+    /// Household members, and the PIN each protected one needs.
+    let household = Mutex<[HomeUser]>([])
+    let pins = Mutex<[String: String]>([:])
+    func homeUsers(for session: AccountSession) async throws -> [HomeUser] { household.withLock { $0 } }
+    func switchUser(to user: HomeUser, pin: String?, from session: AccountSession) async throws -> AccountSession {
+        if let needed = pins.withLock({ $0[user.id] }), needed != pin { throw MediaError.wrongPIN }
+        return AccountSession(account: Account(backend: .fake, id: user.id, username: user.name), token: "token-\(user.id)")
+    }
+
     func refresh(_ session: AccountSession) async throws -> Account {
         if let gate { for await _ in gate { break } }
         return try refreshResult.withLock { $0 }.get()

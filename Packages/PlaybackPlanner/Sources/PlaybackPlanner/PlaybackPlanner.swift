@@ -43,7 +43,8 @@ public enum PlaybackPlanner {
         let best = ranked[0]
         notes.append(contentsOf: best.notes)
 
-        let subtitles = planSubtitles(facts, engine: best.engine, features: device.nativeFeatures, preferences: preferences, choice: choice)
+        let subtitles = planSubtitles(facts, engine: best.engine, features: device.nativeFeatures, preferences: preferences,
+                                      choice: choice, audio: audioStream)
         let display = displayCriteria(video: best.video, stream: facts.videoStreams.first, environment: environment)
         let compressed: [PassthroughFormat] = enginePassesThrough(best.engine, features: device.nativeFeatures) && preferences.allowsPassthrough
             ? [.ac3, .eac3] : []
@@ -291,7 +292,7 @@ public enum PlaybackPlanner {
     // MARK: Subtitles
 
     static func planSubtitles(_ facts: MediaFacts, engine: EngineChoice, features: Set<NativeFeature>,
-                              preferences: PlaybackPreferences, choice: TrackSelection) -> SubtitlePlan {
+                              preferences: PlaybackPreferences, choice: TrackSelection, audio: MediaStream? = nil) -> SubtitlePlan {
         let offered = facts.subtitleStreams.filter { SubtitlePolicy.isOffered($0, on: engine, features: features) }
         let selected: MediaStream? = switch choice.subtitle {
         case .off:
@@ -299,13 +300,36 @@ public enum PlaybackPlanner {
         case let .stream(id):
             offered.first { $0.id == id }
         case .automatic:
-            preferences.subtitleLanguage.flatMap { language in
-                let matching = offered.filter { Language.same($0.languageTag ?? $0.languageCode, language) }
-                return matching.first { !$0.forced } ?? matching.first
-            }
+            automaticSubtitle(offered, preferences: preferences, audio: audio)
         }
         return SubtitlePlan(streamID: selected?.id, renderer: selected.map { SubtitlePolicy.renderer(for: $0, on: engine, features: features) },
                             offered: offered.map(\.id))
+    }
+
+    /// The subtitle `preferences.subtitleMode` turns on by itself.
+    static func automaticSubtitle(_ offered: [MediaStream], preferences: PlaybackPreferences, audio: MediaStream?) -> MediaStream? {
+        func tracks(in language: String?) -> [MediaStream] {
+            guard let language else { return [] }
+            return offered.filter { Language.same($0.languageTag ?? $0.languageCode, language) }
+        }
+        let wanted = tracks(in: preferences.subtitleLanguage)
+        let audioLanguage = audio.flatMap { $0.languageTag ?? $0.languageCode }
+        let forced = wanted.first(where: \.forced) ?? tracks(in: audioLanguage).first(where: \.forced)
+        switch preferences.subtitleMode {
+        case .off:
+            return nil
+        case .forcedOnly:
+            return forced
+        case .automatic:
+            // Audio in the wanted language (or of unknown language): only the forced lines.
+            guard let subtitleLanguage = preferences.subtitleLanguage, let audioLanguage,
+                  !Language.same(audioLanguage, subtitleLanguage), Language.normalized(audioLanguage) != "und" else {
+                return forced
+            }
+            return wanted.first { !$0.forced } ?? wanted.first
+        case .always:
+            return wanted.first { !$0.forced } ?? wanted.first
+        }
     }
 
     // MARK: Display

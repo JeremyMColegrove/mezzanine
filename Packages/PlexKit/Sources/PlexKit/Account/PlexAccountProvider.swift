@@ -32,6 +32,14 @@ public struct PlexAccountProvider: AccountProvider {
         try await api.servers(token: session.token)
     }
 
+    public func homeUsers(for session: AccountSession) async throws -> [HomeUser] {
+        try await api.homeUsers(token: session.token)
+    }
+
+    public func switchUser(to user: HomeUser, pin: String?, from session: AccountSession) async throws -> AccountSession {
+        try await api.switchUser(uuid: user.id, pin: pin, token: session.token)
+    }
+
     public func connect(to server: MediaServer, session: AccountSession) async throws -> any MediaServerBackend {
         let connection = try await connector.connect(to: server)
         return PlexServerAPI(connection: connection, accountToken: session.token, client: api.http.client, session: self.session)

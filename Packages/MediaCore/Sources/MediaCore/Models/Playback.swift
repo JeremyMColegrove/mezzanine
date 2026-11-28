@@ -34,3 +34,66 @@ public struct PlaybackProgress: Sendable, Equatable {
         self.playSessionID = playSessionID
     }
 }
+
+/// A server-converted stream at a lower bitrate: the bandwidth fallback (direct play is the default).
+public struct StreamQuality: Sendable, Equatable, Hashable, Identifiable, Codable {
+    /// Kilobits per second; nil: the original file (direct play).
+    public let maxBitrate: Int?
+    /// The tallest picture, in lines.
+    public let maxHeight: Int?
+
+    public init(maxBitrate: Int?, maxHeight: Int?) {
+        self.maxBitrate = maxBitrate
+        self.maxHeight = maxHeight
+    }
+
+    public var id: String { maxBitrate.map { "\($0)" } ?? "original" }
+    public var isOriginal: Bool { maxBitrate == nil }
+    /// The picture's width for `maxHeight`, at 16:9.
+    public var maxWidth: Int? { maxHeight.map { $0 * 16 / 9 } }
+
+    public static let original = StreamQuality(maxBitrate: nil, maxHeight: nil)
+
+    /// Original, then lower steps (Plex's own ladder, roughly).
+    public static let ladder: [StreamQuality] = [
+        .original,
+        StreamQuality(maxBitrate: 20_000, maxHeight: 1080),
+        StreamQuality(maxBitrate: 12_000, maxHeight: 1080),
+        StreamQuality(maxBitrate: 8_000, maxHeight: 1080),
+        StreamQuality(maxBitrate: 4_000, maxHeight: 720),
+        StreamQuality(maxBitrate: 2_000, maxHeight: 720),
+        StreamQuality(maxBitrate: 1_000, maxHeight: 480),
+    ]
+
+    /// The choices for a file of `bitrate` kbps: original, then every step below the file's bitrate.
+    public static func choices(forFileBitrate bitrate: Int?) -> [StreamQuality] {
+        guard let bitrate else { return ladder }
+        return ladder.filter { $0.maxBitrate.map { $0 < bitrate } ?? true }
+    }
+}
+
+/// What to convert, for `MediaServerBackend.transcodedSource`.
+public struct TranscodeRequest: Sendable, Equatable {
+    public let item: ItemID
+    /// The version's position in `MediaItem.media`.
+    public let versionIndex: Int
+    public let partIndex: Int
+    public let quality: StreamQuality
+    public let audioStreamID: String?
+    /// Burned into the picture; nil: none.
+    public let subtitleStreamID: String?
+    /// Where the player will start (seconds into the file): the server converts from here first.
+    /// The stream still covers the whole file, so player time is file time.
+    public let offset: TimeInterval
+
+    public init(item: ItemID, versionIndex: Int, partIndex: Int = 0, quality: StreamQuality, audioStreamID: String?,
+                subtitleStreamID: String?, offset: TimeInterval = 0) {
+        self.offset = max(0, offset)
+        self.item = item
+        self.versionIndex = versionIndex
+        self.partIndex = partIndex
+        self.quality = quality
+        self.audioStreamID = audioStreamID
+        self.subtitleStreamID = subtitleStreamID
+    }
+}

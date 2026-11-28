@@ -117,6 +117,9 @@ struct PartDTO: Decodable {
     let size: Int64?
     let container: String?
     let file: String?
+    /// "sd" when the server has made preview thumbnails (UNVERIFIED on the owner's server: none of
+    /// its recorded parts have them).
+    let indexes: String?
     let Stream: [Failable<StreamDTO>]?
 }
 
@@ -334,6 +337,7 @@ extension PartDTO {
         part.size = size
         part.container = container
         part.file = file
+        part.hasPreviewThumbnails = indexes?.split(separator: ",").contains("sd") ?? false
         part.streams = (Stream ?? []).compactValues().map(\.stream)
         return part
     }

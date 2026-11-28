@@ -93,6 +93,9 @@ struct MPVSwiftUIHostingTests {
         func subtitleURL(for stream: MediaStream) -> URL? { live.subtitleURL(for: stream) }
         func reportProgress(_ progress: PlaybackProgress) async throws {}
         func markWatched(_ id: ItemID, watched: Bool) async throws {}
+        func previewThumbnails(for part: MediaPart) async throws -> PreviewThumbnails? { try await live.previewThumbnails(for: part) }
+        func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource { try await live.transcodedSource(request) }
+        func stopTranscode(_ source: PlaybackSource) async { await live.stopTranscode(source) }
     }
 
     /// The app's whole path: `PlaybackSession` plans, opens MPV, applies tracks and offsets.

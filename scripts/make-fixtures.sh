@@ -130,6 +130,12 @@ audio_mkv dca    audio_dts.mkv    -strict -2
 audio_mkv truehd audio_truehd.mkv -strict -2
 audio_mkv flac   audio_flac.mkv
 
+# 7.1 hi-res, audio only: channel n carries a (n+1)×250 Hz tone, so tests can check channel order,
+# labels, the 96 kHz rate and 24-bit exactness through the decoder (AudioChannelLayoutTests).
+TONES=$(for n in 1 2 3 4 5 6 7 8; do printf '0.5*sin(%d*2*PI*t)|' $((n * 250)); done)
+make audio_flac_7_1_96k.mkv "${FF[@]}" -f lavfi -i "aevalsrc=${TONES%|}:s=96000:d=0.5:c=7.1" \
+  -c:a flac -sample_fmt s32 -bits_per_raw_sample 24 "$WORK/audio_flac_7_1_96k.mkv"
+
 # ---- Embedded subtitles -----------------------------------------------------------------------
 make subs_ass.mkv "${FF[@]}" "${VIDEO[@]}" "${AUDIO[@]}" -i "$WORK/sub.ass" \
   -map 0:v -map 1:a -map 2:s "${H264[@]}" -c:a aac -c:s ass \

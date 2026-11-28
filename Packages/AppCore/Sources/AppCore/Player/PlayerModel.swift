@@ -1,5 +1,6 @@
 import DesignSystem
 import Foundation
+import ImageIO
 import MediaCore
 import Observation
 import os
@@ -43,6 +44,11 @@ public final class PlayerModel: Identifiable {
     public var showsStats = false
 
     private(set) var session: PlaybackSession?
+    /// The server's scrubber pictures for the current file, once downloaded.
+    private var thumbnails: PreviewThumbnails?
+    @ObservationIgnored private var thumbnailCache: [Int: CGImage] = [:]
+    @ObservationIgnored private var thumbnailTask: Task<Void, Never>?
+    @ObservationIgnored private var speedTask: Task<Void, Never>?
     private unowned let library: LibraryModel
     private var backend: (any MediaServerBackend)?
     private var closed = false
@@ -71,16 +77,21 @@ public final class PlayerModel: Identifiable {
     public var isPlaying: Bool { session?.state == .playing }
     public var isBuffering: Bool { session?.state == .buffering || session?.state == .loading || phase == .loading }
     public var hasEnded: Bool { session?.state == .ended }
-    public var currentTime: TimeInterval { session?.currentTime ?? 0 }
+    public var currentTime: TimeInterval { pendingStart ?? session?.currentTime ?? 0 }
+    /// Where playing will start, from when the item is known until the session takes over (the
+    /// connection check runs first): shown on the timeline, and moved by a seek meanwhile.
+    private var pendingStart: TimeInterval?
+
+    /// Cover the video with black: during the first load, after a seek, until it gets there (the
+    /// frame it opened on would flash by first).
+    public var hidesPicture: Bool { session?.hidesPicture ?? false }
     public var duration: TimeInterval { session?.duration ?? item?.duration ?? 0 }
 
-    /// Under the buffering spinner when the connection is slower than the file: "Connection
-    /// 3.6 Mbps · this file needs 10.2 Mbps". Poll it while buffering (it isn't observable).
-    public var bufferingDetail: String? {
-        guard isBuffering, phase == .ready, let speed = session?.player?.networkSpeed, speed > 0,
-              let kbps = session?.version?.bitrate, Double(kbps) * 1000 > speed else { return nil }
-        return String(format: "Connection %.1f Mbps · this file needs %.1f Mbps", speed / 1_000_000, Double(kbps) / 1000)
-    }
+    /// The file is opening (not a stall or a resume): show the spinner at once.
+    public var isOpening: Bool { phase == .loading || session?.state == .loading }
+    /// Show the spinner only once buffering has lasted this long: engines report a moment of it on
+    /// every resume (AVPlayer checks its buffer before playing), which isn't worth a flash.
+    public static let spinnerDelay: Duration = .milliseconds(500)
 
     /// The layer to show: the current engine's (it changes when the session falls back to another engine).
     /// The engine still opening the file counts: its layer goes into the window before frames arrive.
@@ -131,10 +142,129 @@ public final class PlayerModel: Identifiable {
     /// The next episode, offered near the end.
     public var nextUp: MediaItem? { session?.nextUp }
 
-    /// The quality picker's choices. Only the original file for now: server transcoding is the
-    /// bandwidth fallback in M5.
-    public let qualityOptions = ["Original"]
-    public var selectedQuality: String { "Original" }
+    /// Whole seconds until the next episode plays by itself (autoplay on); nil without a countdown.
+    public var nextUpCountdown: Int? {
+        guard nextUp != nil, let at = session?.nextUpAutoplayAt else { return nil }
+        return max(0, Int((at - currentTime).rounded(.up)))
+    }
+
+    /// "Intro skipped" for a few seconds after auto-skip jumped over one (with a Watch button).
+    public var autoSkippedTitle: String? {
+        guard let marker = session?.autoSkipped else { return nil }
+        return switch marker.kind {
+        case .intro: "Intro skipped"
+        case .credits: "Credits skipped"
+        case .commercial: "Ad skipped"
+        case .other: "Skipped"
+        }
+    }
+
+    /// Goes back to what auto-skip just jumped over.
+    public func watchSkipped() {
+        guard let session else { return }
+        Task { await session.watchSkipped() }
+    }
+
+    /// How the app draws text subtitles (and MPV draws its own).
+    public var subtitleStyle: SubtitleStyle { library.settings.subtitleStyle }
+
+    /// Hands a changed subtitle style (Settings) to the playing engine.
+    public func subtitleStyleChanged() {
+        session?.subtitleStyle = library.settings.subtitleStyle
+    }
+
+    /// One choice in the quality picker.
+    public enum QualityOption: Hashable, Identifiable, Sendable {
+        /// The session switches by itself.
+        case auto
+        case fixed(StreamQuality)
+        public var id: String { if case let .fixed(quality) = self { quality.id } else { "auto" } }
+    }
+
+    /// The quality picker: Auto, Original, then the server's conversions below the file's bitrate.
+    public var qualityOptions: [QualityOption] { [.auto] + (session?.qualityChoices ?? [.original]).map { .fixed($0) } }
+    public var selectedQualityOption: QualityOption {
+        session?.isAutoQuality ?? true ? .auto : .fixed(selectedQuality)
+    }
+    /// What is playing now (in Auto, what Auto picked).
+    public var selectedQuality: StreamQuality { session?.quality ?? .original }
+
+    public func selectQualityOption(_ option: QualityOption) {
+        switch option {
+        case .auto: session?.setAutoQuality(true)
+        case let .fixed(quality):
+            if session?.isAutoQuality == true, quality == selectedQuality {
+                session?.setAutoQuality(false)   // keep what plays, stop switching
+            } else {
+                selectQuality(quality)
+            }
+        }
+    }
+
+    /// "Auto (Original)", "8 Mbps · 1080p".
+    public func title(for option: QualityOption) -> String {
+        switch option {
+        case .auto: "Auto (\(Self.qualityTitle(selectedQuality)))"
+        case let .fixed(quality): Self.qualityTitle(quality)
+        }
+    }
+
+    /// The stream that will take over, shown underneath the playing one so its first frame is
+    /// already up when it does (a layer that only enters the window then flashes black): the one
+    /// Auto is preparing, or one opening to replace the current stream (a quality chosen, a track
+    /// change on a conversion).
+    public var standbyVideoLayer: CALayer? { underneathPlayer?.videoLayer }
+
+    private var underneathPlayer: (any PlayerAdapter)? {
+        guard let session else { return nil }
+        if let standby = session.standbyPlayer { return standby }
+        // Opening the first stream, it is the main layer itself (`videoLayer`).
+        return session.player != nil ? session.loadingPlayer : nil
+    }
+
+    /// The layer underneath is in a window now.
+    public func standbyLayerAttached() {
+        guard let player = underneathPlayer else { return }
+        Task { await player.videoLayerDidMoveToWindow() }
+    }
+
+    /// "Original", "8 Mbps · 1080p".
+    public static func qualityTitle(_ quality: StreamQuality) -> String {
+        guard let kbps = quality.maxBitrate else { return "Original" }
+        let rate = kbps >= 1000 ? "\(kbps / 1000) Mbps" : "\(kbps) kbps"
+        return quality.maxHeight.map { "\(rate) · \($0)p" } ?? rate
+    }
+
+    /// One sentence on why a conversion failed, for the alert.
+    static func qualityFailureReason(_ error: Error) -> String {
+        switch error {
+        case let PlaybackSession.SessionError.server(.http(status)): "The server refused to convert this file (HTTP \(status))."
+        case PlaybackSession.SessionError.server(.serverUnreachable): "The server couldn't be reached."
+        case PlaybackSession.SessionError.server(.unsupported): "This server can't convert files."
+        case PlaybackSession.SessionError.server: "The server couldn't convert this file."
+        case let PlaybackSession.SessionError.playback(playback): "The converted stream wouldn't play (\(playback))."
+        default: "The server couldn't convert this file."
+        }
+    }
+
+    /// After repeated stalls: "Playback keeps pausing to load. Switch to 8 Mbps · 1080p?"
+    public var qualitySuggestion: StreamQuality? { session?.suggestedQuality }
+
+    public func dismissQualitySuggestion() { session?.dismissQualitySuggestion() }
+
+    /// Switches to `quality` at the current position (Original plays the file directly again).
+    public func selectQuality(_ quality: StreamQuality) {
+        guard let session, quality != session.quality || session.isAutoQuality else { return }
+        Task {
+            do {
+                try await session.selectQuality(quality)
+            } catch {
+                Self.logger.error("Quality change failed: \(String(describing: error), privacy: .public)")
+                library.alert = AlertContent(title: "Couldn't Change Quality",
+                                             message: "\(Self.qualityFailureReason(error)) Playback continues as before.")
+            }
+        }
+    }
 
     /// Engine, file and plan facts for the stats overlay.
     public var stats: [StatsLine] {
@@ -151,6 +281,7 @@ public final class PlayerModel: Identifiable {
     private func load(_ request: PlayRequest) async {
         self.request = request
         phase = .loading
+        pendingStart = nil
         do {
             let backend = try await library.backend(for: request.item.serverID)
             self.backend = backend
@@ -158,17 +289,32 @@ public final class PlayerModel: Identifiable {
             guard !closed else { return }
             item = detail.item
             chapters = detail.chapters
+            pendingStart = request.startAt ?? PlaybackSession.resumePosition(for: detail.item)
             let version = request.versionID.flatMap { id in detail.item.media.first { $0.id == id } }
             let next = await nextEpisode(after: detail.item)
             let session = library.playback.makeSession(backend)
             self.session = session
-            try await session.start(detail, version: version, startAt: request.startAt, next: next)
+            let settings = library.settings
+            let item = detail.item
+            session.subtitleStyle = settings.subtitleStyle
+            session.onTrackChoice = { choice in settings.remember(choice, for: item) }
+            session.onAutoplayNext = { [weak self] _ in self?.playNext() }
+            var preferences = settings.playbackPreferences(for: item)
+            preferences.startQuality = await startQuality(for: version ?? detail.item.media.first, preferences: preferences,
+                                                          backend: backend)
+            guard !closed else { return }
+            // From here the session shows the position and takes seeks (also while it opens the file).
+            let startAt = pendingStart
+            pendingStart = nil
+            try await session.start(detail, version: version, startAt: startAt, next: next, preferences: preferences)
             guard !closed else {
                 await session.stop()
                 return
             }
             audioDelay = 0
             phase = .ready
+            loadThumbnails(backend: backend, part: session.part)
+            watchSpeed(of: session, server: request.item.serverID)
         } catch {
             guard !closed else { return }
             Self.logger.error("Couldn't start playback: \(String(describing: error), privacy: .public)")
@@ -195,6 +341,75 @@ public final class PlayerModel: Identifiable {
         Task { await load(request) }
     }
 
+    // MARK: Connection speed
+
+    /// In Auto: min(what the connection carries, the title itself). The connection comes from what
+    /// earlier titles measured on this server, else a two-second download now. Without Auto: the original.
+    private func startQuality(for version: MediaVersion?, preferences: PlaybackSession.Preferences,
+                              backend: any MediaServerBackend) async -> StreamQuality {
+        guard preferences.autoQuality, let version, let part = version.parts.first else { return .original }
+        let choices = StreamQuality.choices(forFileBitrate: version.bitrate)
+        guard choices.count > 1 else { return .original }
+        let server = request.item.serverID
+        var estimate = library.network.estimate(for: server)
+        if estimate == nil, let measure = library.playback.measureSpeed,
+           let source = try? await backend.playbackSource(for: part) {
+            estimate = await measure(source)
+            if let estimate { library.network.record(estimate, for: server) }
+        }
+        let quality = AutoQuality.startQuality(estimate: estimate, choices: choices, fileBitrate: version.bitrate)
+        Self.logger.info("Starting on \(quality.id, privacy: .public) (connection \(estimate.map { String(format: "%.1f Mbps", $0 / 1_000_000) } ?? "unknown", privacy: .public))")
+        return quality
+    }
+
+    /// While playing, what the engine measures keeps the server's estimate current (MPV's figure
+    /// drops to nothing when its cache is full, so it isn't used).
+    private func watchSpeed(of session: PlaybackSession, server: String) {
+        speedTask?.cancel()
+        speedTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard let self, !Task.isCancelled, let player = session.player, session.state == .playing,
+                      player.engine != .mpv, let speed = player.networkSpeed else { continue }
+                self.library.network.record(speed, for: server)
+            }
+        }
+    }
+
+    // MARK: Scrubber pictures
+
+    /// The server has scrubber pictures for this file and they have arrived.
+    public var hasPreviewThumbnails: Bool { thumbnails != nil }
+
+    /// The scrubber picture for `time`, when the server made them.
+    public func previewImage(at time: TimeInterval) -> CGImage? {
+        guard let thumbnails, let index = thumbnails.frameIndex(at: time) else { return nil }
+        if let cached = thumbnailCache[index] { return cached }
+        guard let data = thumbnails.imageData(at: index),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        if thumbnailCache.count > 120 { thumbnailCache.removeAll(keepingCapacity: true) }
+        thumbnailCache[index] = image
+        return image
+    }
+
+    /// Downloads the file's scrubber pictures in the background; playback never waits for them.
+    private func loadThumbnails(backend: any MediaServerBackend, part: MediaPart?) {
+        thumbnailTask?.cancel()
+        thumbnails = nil
+        thumbnailCache = [:]
+        guard let part, part.hasPreviewThumbnails else { return }
+        thumbnailTask = Task { [weak self] in
+            do {
+                let thumbnails = try await backend.previewThumbnails(for: part)
+                guard !Task.isCancelled else { return }
+                self?.thumbnails = thumbnails
+            } catch {
+                Self.logger.info("No preview thumbnails: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
     // MARK: Transport
 
     public func togglePlayPause() {
@@ -203,8 +418,9 @@ public final class PlayerModel: Identifiable {
     }
 
     public func seek(to time: TimeInterval) {
-        guard let session else { return }
         let target = min(max(0, time), max(0, duration - 1))
+        if pendingStart != nil { return pendingStart = target }   // not started yet: start there
+        guard let session else { return }
         Task { await session.seek(to: target) }
     }
 
@@ -395,6 +611,8 @@ public final class PlayerModel: Identifiable {
     public func close() {
         guard !closed else { return }
         closed = true
+        thumbnailTask?.cancel()
+        speedTask?.cancel()
         library.playerDidClose(self)
         Task { await finishCurrent() }
     }
@@ -402,6 +620,8 @@ public final class PlayerModel: Identifiable {
     /// Stops without telling the server (sign-out, or another title replacing this one).
     func closeWithoutReporting() {
         closed = true
+        thumbnailTask?.cancel()
+        speedTask?.cancel()
         session?.player?.stop()
     }
 

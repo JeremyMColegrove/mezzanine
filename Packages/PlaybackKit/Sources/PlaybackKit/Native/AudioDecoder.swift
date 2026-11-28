@@ -5,9 +5,12 @@ import Libavcodec
 import Libavutil
 import Libswresample
 
-/// Decodes one audio stream with FFmpeg to interleaved 32-bit float PCM, keeping the file's channel
-/// layout, and wraps it in `CMSampleBuffer`s for `AVSampleBufferAudioRenderer`. Used only on the
-/// demux thread. (AC3/EAC3 passthrough comes in the audio step.)
+/// Decodes one audio stream with FFmpeg to interleaved 32-bit float PCM and wraps it in
+/// `CMSampleBuffer`s for `AVSampleBufferAudioRenderer`. Nothing is lost on the way: every channel the
+/// decoder produces is kept, in its order, at its sample rate (only the sample format changes, and
+/// 32-bit float holds 24-bit integer samples exactly), each labelled with its speaker position so the
+/// system can route it (HDMI LPCM to a receiver) or downmix it (built-in speakers, headphones).
+/// Used only on the demux thread.
 final class AudioDecoder {
     private var context: UnsafeMutablePointer<AVCodecContext>?
     private var resampler: OpaquePointer?
@@ -15,7 +18,13 @@ final class AudioDecoder {
     private let timeBase: AVRational
     private let startTime: TimeInterval
     private var formatDescription: CMAudioFormatDescription?
-    private var formatKey: (rate: Int32, channels: Int32, mask: UInt64)?
+    private var formatKey: FormatKey?
+
+    private struct FormatKey: Equatable {
+        let rate: Int32
+        let sampleFormat: Int32
+        let channels: [Int32]
+    }
     /// Where the next frame starts when a packet has no timestamp.
     private var nextTime: TimeInterval?
 
@@ -66,16 +75,19 @@ final class AudioDecoder {
 
     private func convert(_ frame: UnsafeMutablePointer<AVFrame>, from: TimeInterval?, delay: TimeInterval) -> (CMSampleBuffer, TimeInterval)? {
         let rate = frame.pointee.sample_rate
-        var layout = frame.pointee.ch_layout
-        let channels = layout.nb_channels
+        let channels = frame.pointee.ch_layout.nb_channels
         guard rate > 0, channels > 0, frame.pointee.nb_samples > 0 else { return nil }
-        if layout.order != AV_CHANNEL_ORDER_NATIVE {
-            av_channel_layout_default(&layout, channels)
-        }
-        let mask = layout.order == AV_CHANNEL_ORDER_NATIVE ? layout.u.mask : 0
-        guard prepare(rate: rate, layout: &layout, mask: mask, frame: frame) else { return nil }
+        guard prepare(rate: rate, frame: frame) else { return nil }
 
-        var start = FFmpeg.seconds(frame.pointee.best_effort_timestamp, timeBase).map { $0 - startTime } ?? nextTime ?? 0
+        // Frames follow on from the last one. A container timestamp only resets the clock when it
+        // is clearly elsewhere (a gap, a jump): Matroska rounds to milliseconds, and TrueHD frames
+        // are 0.83 ms long, so trusting each one would make neighbouring buffers overlap or gap.
+        let stamped = FFmpeg.seconds(frame.pointee.best_effort_timestamp, timeBase).map { $0 - startTime }
+        var start: TimeInterval = if let nextTime, stamped.map({ abs($0 - nextTime) < Self.clockTolerance }) ?? true {
+            nextTime
+        } else {
+            stamped ?? 0
+        }
         let frameCount = Int(frame.pointee.nb_samples)
         nextTime = start + Double(frameCount) / Double(rate)
 
@@ -122,13 +134,18 @@ final class AudioDecoder {
     }
 
     /// (Re)creates the converter and format description when the stream's format changes.
-    private func prepare(rate: Int32, layout: inout AVChannelLayout, mask: UInt64, frame: UnsafeMutablePointer<AVFrame>) -> Bool {
-        let channels = layout.nb_channels
-        if let key = formatKey, key.rate == rate, key.channels == channels, key.mask == mask, resampler != nil { return true }
+    private func prepare(rate: Int32, frame: UnsafeMutablePointer<AVFrame>) -> Bool {
+        let positions = Self.positions(of: frame.pointee.ch_layout)
+        let key = FormatKey(rate: rate, sampleFormat: frame.pointee.format, channels: positions.map { Int32($0.rawValue) })
+        if key == formatKey, resampler != nil { return true }
+        let channels = Int32(positions.count)
         swr_free(&resampler)
-        var input = frame.pointee.ch_layout
-        if input.order != AV_CHANNEL_ORDER_NATIVE { av_channel_layout_default(&input, channels) }
-        guard swr_alloc_set_opts2(&resampler, &layout, AV_SAMPLE_FMT_FLT, rate, &input,
+        // Sample format conversion only: both sides "unspecified" with the same count, so channel i
+        // stays channel i and nothing is ever rematrixed, whatever the file's layout.
+        var layout = AVChannelLayout()
+        layout.order = AV_CHANNEL_ORDER_UNSPEC
+        layout.nb_channels = channels
+        guard swr_alloc_set_opts2(&resampler, &layout, AV_SAMPLE_FMT_FLT, rate, &layout,
                                   AVSampleFormat(rawValue: frame.pointee.format), rate, 0, nil) >= 0,
               swr_init(resampler) >= 0 else { return false }
 
@@ -137,14 +154,118 @@ final class AudioDecoder {
             mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
             mBytesPerPacket: UInt32(channels) * 4, mFramesPerPacket: 1, mBytesPerFrame: UInt32(channels) * 4,
             mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0)
-        var channelLayout = Self.channelLayout(channels: channels, mask: mask)
+        let channelLayout = Self.pcmChannelLayout(positions)
         var formatDescription: CMAudioFormatDescription?
-        guard CMAudioFormatDescriptionCreate(allocator: nil, asbd: &description, layoutSize: MemoryLayout<AudioChannelLayout>.size,
-                                             layout: &channelLayout, magicCookieSize: 0, magicCookie: nil, extensions: nil,
-                                             formatDescriptionOut: &formatDescription) == noErr else { return false }
+        guard channelLayout.withUnsafeBytes({ layout in
+            CMAudioFormatDescriptionCreate(allocator: nil, asbd: &description, layoutSize: layout.count,
+                                           layout: layout.baseAddress?.assumingMemoryBound(to: AudioChannelLayout.self),
+                                           magicCookieSize: 0, magicCookie: nil, extensions: nil,
+                                           formatDescriptionOut: &formatDescription)
+        }) == noErr else { return false }
         self.formatDescription = formatDescription
-        formatKey = (rate, channels, mask)
+        formatKey = key
         return true
+    }
+
+    /// The speaker position of each channel, in buffer order, for any FFmpeg channel order. A layout
+    /// that names no positions ("unspecified", e.g. some raw PCM) gets FFmpeg's usual layout for its
+    /// count (6 → 5.1, 8 → 7.1), as other players do; with no usual layout the channels stay discrete.
+    static func positions(of layout: AVChannelLayout) -> [AVChannel] {
+        var layout = layout
+        let count = layout.nb_channels
+        if layout.order == AV_CHANNEL_ORDER_UNSPEC {
+            av_channel_layout_default(&layout, count)
+            if layout.order == AV_CHANNEL_ORDER_UNSPEC { return Array(repeating: AV_CHAN_UNKNOWN, count: Int(count)) }
+        }
+        return (0..<UInt32(max(0, count))).map { av_channel_layout_channel_from_index(&layout, $0) }
+    }
+
+    /// How far a container timestamp may stray from the running sample clock before it wins.
+    static let clockTolerance: TimeInterval = 0.04
+
+    /// The layout of decoded PCM for `AVSampleBufferAudioRenderer`: the Mono/Stereo tags for plain
+    /// mono and stereo, else one channel description per channel, in buffer order. Never a channel
+    /// bitmap: it can't express custom orders or most positions past 7.1, and FFmpeg's side pair
+    /// lands on Core Audio's "surround direct" bits in it. Labels follow Apple's 7.1 convention (as
+    /// VLC does): with a side pair present, sides are Ls/Rs and backs Rls/Rrs; otherwise the back
+    /// pair is Ls/Rs (5.1 "back", quad). A position Core Audio has no label for stays a numbered
+    /// discrete channel: kept, just not placed.
+    static func pcmChannelLayout(_ positions: [AVChannel]) -> Data {
+        if positions == [AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT] || positions == [AV_CHAN_FRONT_CENTER] {
+            var layout = AudioChannelLayout()
+            layout.mChannelLayoutTag = positions.count == 1 ? kAudioChannelLayoutTag_Mono : kAudioChannelLayoutTag_Stereo
+            return Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size)
+        }
+        let hasSides = positions.contains(AV_CHAN_SIDE_LEFT) || positions.contains(AV_CHAN_SIDE_RIGHT)
+        var discrete: UInt32 = 0
+        let labels = positions.map { position -> AudioChannelLabel in
+            if let label = label(for: position, hasSides: hasSides) { return label }
+            defer { discrete += 1 }
+            return kAudioChannelLabel_Discrete_0 | discrete
+        }
+        let size = MemoryLayout<AudioChannelLayout>.size + max(0, labels.count - 1) * MemoryLayout<AudioChannelDescription>.stride
+        var data = Data(count: size)
+        data.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
+            let layout = raw.baseAddress!.assumingMemoryBound(to: AudioChannelLayout.self)
+            layout.pointee.mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelDescriptions
+            layout.pointee.mChannelBitmap = AudioChannelBitmap(rawValue: 0)
+            layout.pointee.mNumberChannelDescriptions = UInt32(labels.count)
+            let offset = MemoryLayout<AudioChannelLayout>.offset(of: \.mChannelDescriptions)!
+            let descriptions = (raw.baseAddress! + offset).assumingMemoryBound(to: AudioChannelDescription.self)
+            for (index, label) in labels.enumerated() {
+                descriptions[index] = AudioChannelDescription(mChannelLabel: label, mChannelFlags: [], mCoordinates: (0, 0, 0))
+            }
+        }
+        return data
+    }
+
+    /// Core Audio's label for an FFmpeg position (nil: none fits).
+    static func label(for position: AVChannel, hasSides: Bool) -> AudioChannelLabel? {
+        let raw = position.rawValue
+        if raw >= AV_CHAN_AMBISONIC_BASE.rawValue, raw <= AV_CHAN_AMBISONIC_END.rawValue {
+            // FFmpeg's ambisonics are ACN order, SN3D normalisation.
+            return kAudioChannelLabel_HOA_SN3D | UInt32(raw - AV_CHAN_AMBISONIC_BASE.rawValue)
+        }
+        return switch position {
+        case AV_CHAN_FRONT_LEFT: kAudioChannelLabel_Left
+        case AV_CHAN_FRONT_RIGHT: kAudioChannelLabel_Right
+        case AV_CHAN_FRONT_CENTER: kAudioChannelLabel_Center
+        case AV_CHAN_LOW_FREQUENCY: kAudioChannelLabel_LFEScreen
+        case AV_CHAN_BACK_LEFT: hasSides ? kAudioChannelLabel_RearSurroundLeft : kAudioChannelLabel_LeftSurround
+        case AV_CHAN_BACK_RIGHT: hasSides ? kAudioChannelLabel_RearSurroundRight : kAudioChannelLabel_RightSurround
+        case AV_CHAN_FRONT_LEFT_OF_CENTER: kAudioChannelLabel_LeftCenter
+        case AV_CHAN_FRONT_RIGHT_OF_CENTER: kAudioChannelLabel_RightCenter
+        case AV_CHAN_BACK_CENTER: kAudioChannelLabel_CenterSurround
+        case AV_CHAN_SIDE_LEFT: kAudioChannelLabel_LeftSurround
+        case AV_CHAN_SIDE_RIGHT: kAudioChannelLabel_RightSurround
+        case AV_CHAN_TOP_CENTER: kAudioChannelLabel_TopCenterSurround
+        case AV_CHAN_TOP_FRONT_LEFT: kAudioChannelLabel_VerticalHeightLeft
+        case AV_CHAN_TOP_FRONT_CENTER: kAudioChannelLabel_VerticalHeightCenter
+        case AV_CHAN_TOP_FRONT_RIGHT: kAudioChannelLabel_VerticalHeightRight
+        case AV_CHAN_TOP_BACK_LEFT: kAudioChannelLabel_TopBackLeft
+        case AV_CHAN_TOP_BACK_CENTER: kAudioChannelLabel_TopBackCenter
+        case AV_CHAN_TOP_BACK_RIGHT: kAudioChannelLabel_TopBackRight
+        case AV_CHAN_STEREO_LEFT: kAudioChannelLabel_LeftTotal
+        case AV_CHAN_STEREO_RIGHT: kAudioChannelLabel_RightTotal
+        case AV_CHAN_WIDE_LEFT: kAudioChannelLabel_LeftWide
+        case AV_CHAN_WIDE_RIGHT: kAudioChannelLabel_RightWide
+        case AV_CHAN_SURROUND_DIRECT_LEFT: kAudioChannelLabel_LeftSurroundDirect
+        case AV_CHAN_SURROUND_DIRECT_RIGHT: kAudioChannelLabel_RightSurroundDirect
+        case AV_CHAN_LOW_FREQUENCY_2: kAudioChannelLabel_LFE2
+        case AV_CHAN_TOP_SIDE_LEFT: kAudioChannelLabel_LeftTopMiddle
+        case AV_CHAN_TOP_SIDE_RIGHT: kAudioChannelLabel_RightTopMiddle
+        case AV_CHAN_BOTTOM_FRONT_CENTER: kAudioChannelLabel_CenterBottom
+        case AV_CHAN_BOTTOM_FRONT_LEFT: kAudioChannelLabel_LeftBottom
+        case AV_CHAN_BOTTOM_FRONT_RIGHT: kAudioChannelLabel_RightBottom
+        case AV_CHAN_SIDE_SURROUND_LEFT: kAudioChannelLabel_LeftSideSurround
+        case AV_CHAN_SIDE_SURROUND_RIGHT: kAudioChannelLabel_RightSideSurround
+        case AV_CHAN_TOP_SURROUND_LEFT: kAudioChannelLabel_LeftTopSurround
+        case AV_CHAN_TOP_SURROUND_RIGHT: kAudioChannelLabel_RightTopSurround
+        case AV_CHAN_BINAURAL_LEFT: kAudioChannelLabel_BinauralLeft
+        case AV_CHAN_BINAURAL_RIGHT: kAudioChannelLabel_BinauralRight
+        case AV_CHAN_UNUSED: kAudioChannelLabel_Unused
+        default: nil
+        }
     }
 
     /// FFmpeg's native channel mask uses the same bit order as Core Audio's channel bitmap for the

@@ -143,6 +143,20 @@ public protocol PlayerAdapter: AnyObject {
     /// Positive values play audio later. Engines without support ignore it (`supportsAudioDelay`).
     func setAudioDelay(_ seconds: Double)
     var supportsAudioDelay: Bool { get }
+    /// How text subtitles look, for engines that draw them (`drawsSubtitles`); others ignore it
+    /// (the app draws their text in this style).
+    func setSubtitleStyle(_ style: SubtitleStyle)
+    /// Stop (true) or resume reading ahead over the network while another stream opens, so they
+    /// don't share the bandwidth. Data playback needs is still fetched. Engines without control ignore it.
+    func holdReadAhead(_ held: Bool)
+
+    /// How many seconds to buffer ahead over the network; nil: the engine's own (deep) amount.
+    /// Kept for later loads. Engines without control ignore it.
+    func setForwardBuffer(_ seconds: TimeInterval?)
+
+    /// Plays now with what is buffered, without the engine's usual wait to judge the buffer
+    /// (AVPlayer's stall avoidance). For a handover to a stream that loaded ahead at the point.
+    func playImmediately()
 
     /// True when the engine renders subtitles into the picture itself (MPV); false when the app
     /// draws `currentSubtitle` over the video (AVPlayer, native).
@@ -162,6 +176,9 @@ public protocol PlayerAdapter: AnyObject {
     var diagnostics: [(label: String, value: String)] { get }
     /// Bits per second the engine is reading from the network now; nil when it can't tell.
     var networkSpeed: Double? { get }
+    /// Seconds of playback the engine has downloaded ahead of the position (`.infinity` once it
+    /// has the whole rest of the file); nil when it can't tell.
+    var bufferedAhead: TimeInterval? { get }
     /// The engine's own recent log lines, newest last (Debug diagnostics).
     var engineLog: [String] { get }
 
@@ -174,10 +191,15 @@ public protocol PlayerAdapter: AnyObject {
 }
 
 public extension PlayerAdapter {
+    func setSubtitleStyle(_ style: SubtitleStyle) {}
+    func holdReadAhead(_ held: Bool) {}
+    func setForwardBuffer(_ seconds: TimeInterval?) {}
+    func playImmediately() { play() }
     var videoLayer: CALayer? { nil }
     func videoLayerDidMoveToWindow() async {}
     var diagnostics: [(label: String, value: String)] { [] }
     var networkSpeed: Double? { nil }
+    var bufferedAhead: TimeInterval? { nil }
     var engineLog: [String] { [] }
     #if os(tvOS)
     var displayCriteria: AVDisplayCriteria? { nil }

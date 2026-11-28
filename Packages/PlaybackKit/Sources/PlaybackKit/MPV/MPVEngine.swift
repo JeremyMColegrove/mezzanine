@@ -113,7 +113,9 @@ public final class MPVEngine: PlayerAdapter {
         // until several seconds are buffered before resuming, rather than stuttering second by second.
         for (name, value) in [
             ("cache", "yes"), ("demuxer-max-bytes", "300MiB"), ("demuxer-max-back-bytes", "100MiB"),
-            ("demuxer-readahead-secs", "600"), ("cache-pause-wait", "5"), ("cache-pause-initial", "no"),
+            // With the cache on, `cache-secs` overrides the readahead when larger (its default is an hour).
+            ("demuxer-readahead-secs", String(Int(Self.deepReadAhead))), ("cache-secs", String(Int(Self.deepReadAhead))),
+            ("cache-pause-wait", "5"), ("cache-pause-initial", "no"),
         ] {
             mpv.setOption(name, value)
         }
@@ -276,6 +278,8 @@ public final class MPVEngine: PlayerAdapter {
 
     public func pause() {
         mpv.setProperty("pause", flag: true)
+        // Exactly where it stopped, not the last time event.
+        if let time = mpv.double("time-pos") { currentTime = time }
     }
 
     public func seek(to time: TimeInterval) async {
@@ -338,6 +342,18 @@ public final class MPVEngine: PlayerAdapter {
         mpv.setProperty("audio-delay", double: seconds)
     }
 
+    public func setSubtitleStyle(_ style: SubtitleStyle) {
+        for name in applySubtitleStyle(style) {
+            Self.logger.error("mpv refused subtitle property \(name, privacy: .public)")
+        }
+    }
+
+    /// Sets the style's properties; returns the names mpv refused.
+    @discardableResult
+    func applySubtitleStyle(_ style: SubtitleStyle) -> [String] {
+        style.mpvProperties.compactMap { name, value in mpv.setProperty(name, value) < 0 ? name : nil }
+    }
+
     /// mpv's messages quote URLs, and backends put credentials in query strings: drop every query
     /// before a line is logged (the unified log keeps these lines as public).
     nonisolated static func redactingQueries(_ text: String) -> String {
@@ -372,6 +388,18 @@ public final class MPVEngine: PlayerAdapter {
             add("Buffered", String(format: "%.0f s ahead", buffered))
         }
         return lines
+    }
+
+    public var bufferedAhead: TimeInterval? { mpv.double("demuxer-cache-duration") }
+
+    /// How far ahead to read by default (within `demuxer-max-bytes`).
+    private static let deepReadAhead: TimeInterval = 600
+
+    public func setForwardBuffer(_ seconds: TimeInterval?) {
+        let value = String(Int((seconds ?? Self.deepReadAhead).rounded()))
+        // Both: with the cache on, `cache-secs` wins when it's the larger.
+        _ = mpv.setProperty("cache-secs", value)
+        _ = mpv.setProperty("demuxer-readahead-secs", value)
     }
 
     public var networkSpeed: Double? {

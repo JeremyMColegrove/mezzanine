@@ -22,5 +22,6 @@ struct RootView: View {
             }
         }
         .errorAlert($model.alert)
+        .sheet(isPresented: $model.showsUserSwitcher) { SwitchUserSheet() }
     }
 }

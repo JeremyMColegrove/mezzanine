@@ -1,4 +1,5 @@
 import Foundation
+import MediaCore
 import Testing
 @testable import PlaybackKit
 
@@ -82,6 +83,22 @@ struct MPVSmokeTests {
             #expect(freed == nil, "the engine was freed")
             // Let the wakeups queued for the freed engine run.
             try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+}
+
+/// Every subtitle style maps to properties this libmpv accepts.
+@MainActor
+@Suite struct MPVSubtitleStyleTests {
+    @Test func everyStyleIsAccepted() throws {
+        let engine = try MPVEngine(muted: true)
+        for size in SubtitleStyle.Size.allCases {
+            for edge in SubtitleStyle.Edge.allCases {
+                for background in SubtitleStyle.Background.allCases {
+                    let style = SubtitleStyle(size: size, color: .yellow, edge: edge, background: background)
+                    #expect(engine.applySubtitleStyle(style).isEmpty, "\(style)")
+                }
+            }
         }
     }
 }

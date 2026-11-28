@@ -21,6 +21,8 @@ final class FakePlayer: PlayerAdapter {
     var supportsAudioDelay: Bool { engine == .mpv }
     var drawsSubtitles: Bool { engine == .mpv }
     var currentSubtitle: SubtitleText?
+    var networkSpeed: Double?
+    var bufferedAhead: TimeInterval?
     private(set) var loaded: (source: PlayerSource, startAt: TimeInterval)?
     /// Thrown by `load`, to test engine fallback.
     var loadError: PlaybackError?
@@ -44,6 +46,7 @@ final class FakePlayer: PlayerAdapter {
         state = .paused
     }
     func play() { calls.append("play"); state = .playing }
+    func playImmediately() { calls.append("play immediately"); state = .playing }
     func pause() { calls.append("pause"); state = .paused }
     func seek(to time: TimeInterval) async { calls.append("seek \(time)"); currentTime = time }
     func stop() { calls.append("stop"); state = .idle }
@@ -51,6 +54,10 @@ final class FakePlayer: PlayerAdapter {
     func selectSubtitleTrack(_ id: TrackID?) async throws { selectedSubtitleTrack = id }
     func setSubtitleOffset(_ seconds: Double) { subtitleOffset = seconds }
     func setAudioDelay(_ seconds: Double) {}
+    private(set) var readAheadHeld = false
+    func holdReadAhead(_ held: Bool) { readAheadHeld = held }
+    private(set) var forwardBuffer: TimeInterval?
+    func setForwardBuffer(_ seconds: TimeInterval?) { forwardBuffer = seconds }
 }
 
 final class FakeServer: MediaServerBackend, @unchecked Sendable {
@@ -68,8 +75,11 @@ final class FakeServer: MediaServerBackend, @unchecked Sendable {
     func item(_ id: ItemID) async throws -> MediaItemDetail { throw MediaError.notFound }
     func children(of id: ItemID) async throws -> [MediaItem] { [] }
     func imageURL(for image: ImageRef, width: Int, height: Int) -> URL? { nil }
+    /// Thrown by `playbackSource` (the server unreachable for the original).
+    var playbackSourceError: MediaError?
     func playbackSource(for part: MediaPart) async throws -> PlaybackSource {
-        PlaybackSource(url: URL(string: "https://server.test\(part.key)?token=t")!, playSessionID: "session-1")
+        if let playbackSourceError { throw playbackSourceError }
+        return PlaybackSource(url: URL(string: "https://server.test\(part.key)?token=t")!, playSessionID: "session-1")
     }
     func subtitleURL(for stream: MediaStream) -> URL? {
         stream.key.map { URL(string: "https://server.test\($0)?token=t")! }
@@ -79,6 +89,29 @@ final class FakeServer: MediaServerBackend, @unchecked Sendable {
         lock.withLock { _progress.append(progress) }
     }
     func markWatched(_ id: ItemID, watched: Bool) async throws {}
+
+    private var _transcodes: [TranscodeRequest] = []
+    private var _stopped: [String] = []
+    var transcodes: [TranscodeRequest] { lock.withLock { _transcodes } }
+    var stoppedTranscodes: [String] { lock.withLock { _stopped } }
+    var refusesTranscode = false
+    /// How long the server takes to start a conversion. Not cut short by cancellation: like a
+    /// request already sent, the answer still arrives.
+    var transcodeDelay: TimeInterval = 0
+    func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource {
+        if refusesTranscode { throw MediaError.http(status: 400) }
+        if transcodeDelay > 0 {
+            let delay = transcodeDelay
+            await withCheckedContinuation { done in
+                DispatchQueue.global().asyncAfter(deadline: .now() + delay) { done.resume() }
+            }
+        }
+        let count = lock.withLock { _transcodes.append(request); return _transcodes.count }
+        return PlaybackSource(url: URL(string: "https://server.test/transcode/\(count).m3u8")!, playSessionID: "t\(count)")
+    }
+    func stopTranscode(_ source: PlaybackSource) async {
+        lock.withLock { _stopped.append(source.playSessionID ?? "") }
+    }
 }
 
 // MARK: Test data
@@ -382,6 +415,592 @@ enum Episode {
         #expect(session.nextUp == Episode.next)
         await session.handle(.seeked(100))
         #expect(session.nextUp == nil, "seeking back withdraws it")
+    }
+
+    @Test func autoSkipJumpsOverTheIntroOnceAndOffersWatch() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(markers: [Episode.intro]), startAt: 0,
+                                preferences: .init(autoSkip: [.intro]))
+        await session.handle(.time(31))
+        #expect(try player(session).calls.last == "seek 90.0")
+        #expect(session.autoSkipped == Episode.intro)
+        #expect(session.skipMarker == nil)
+        await session.handle(.time(91))
+        #expect(session.autoSkipped == Episode.intro, "the Watch undo stays for a few seconds")
+        await session.handle(.time(96))
+        #expect(session.autoSkipped == nil)
+        // Seeking back into the intro plays it, with the manual skip button.
+        await session.handle(.seeked(40))
+        #expect(try player(session).calls.last == "seek 90.0", "no second auto-skip")
+        #expect(session.skipMarker == Episode.intro)
+    }
+
+    @Test func watchSkippedGoesBackAndPlaysTheIntro() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(markers: [Episode.intro]), startAt: 0, preferences: .init(autoSkip: [.intro]))
+        await session.handle(.time(31))
+        await session.watchSkipped()
+        #expect(try player(session).calls.last == "seek 30.0")
+        await session.handle(.seeked(30))
+        await session.handle(.time(31))
+        #expect(try player(session).calls.last == "seek 30.0", "not skipped again")
+        #expect(session.skipMarker == nil, "nor offered: the user chose to watch it")
+    }
+
+    @Test func autoSkipLeavesTheFinalCreditsToNextUp() async throws {
+        let (session, _) = session()
+        let early = Marker(kind: .credits, start: 500, end: 520, isFinal: false)
+        try await session.start(Episode.detail(markers: [early, Episode.credits]), startAt: 0, next: Episode.next,
+                                preferences: .init(autoSkip: [.credits]))
+        await session.handle(.time(501))
+        #expect(try player(session).calls.last == "seek 520.0")
+        await session.handle(.seeked(520))
+        await session.handle(.time(951))
+        #expect(try player(session).calls.last == "seek 520.0", "final credits are not auto-skipped")
+        #expect(session.nextUp == Episode.next)
+    }
+
+    @Test func autoplayCountsDownFromTheFinalCredits() async throws {
+        let (session, _) = session()
+        var autoplayed: [MediaItem] = []
+        session.onAutoplayNext = { autoplayed.append($0) }
+        try await session.start(Episode.detail(markers: [Episode.credits]), next: Episode.next, preferences: .init(autoplayNext: true))
+        await session.handle(.time(951))
+        #expect(session.nextUpAutoplayAt == 960)
+        await session.handle(.time(959))
+        #expect(autoplayed.isEmpty)
+        await session.handle(.time(960))
+        await session.handle(.time(961))
+        #expect(autoplayed == [Episode.next], "fires once")
+    }
+
+    @Test func dismissingStopsTheCountdown() async throws {
+        let (session, _) = session()
+        var autoplayed: [MediaItem] = []
+        session.onAutoplayNext = { autoplayed.append($0) }
+        try await session.start(Episode.detail(markers: [Episode.credits]), next: Episode.next, preferences: .init(autoplayNext: true))
+        await session.handle(.time(951))
+        session.dismissNextUp()
+        #expect(session.nextUpAutoplayAt == nil)
+        await session.handle(.time(970))
+        await session.handle(.state(.ended))
+        #expect(autoplayed.isEmpty)
+    }
+
+    @Test func withoutMarkersAutoplayWaitsForTheEnd() async throws {
+        let (session, _) = session()
+        var autoplayed: [MediaItem] = []
+        session.onAutoplayNext = { autoplayed.append($0) }
+        try await session.start(Episode.detail(), next: Episode.next, preferences: .init(autoplayNext: true))
+        await session.handle(.time(975))
+        #expect(session.nextUp == Episode.next)
+        #expect(session.nextUpAutoplayAt == 1_000)
+        #expect(autoplayed.isEmpty)
+        await session.handle(.state(.ended))
+        #expect(autoplayed == [Episode.next])
+    }
+
+    @Test func withoutAutoplayNothingPlaysByItself() async throws {
+        let (session, _) = session()
+        var autoplayed: [MediaItem] = []
+        session.onAutoplayNext = { autoplayed.append($0) }
+        try await session.start(Episode.detail(markers: [Episode.credits]), next: Episode.next)
+        await session.handle(.time(990))
+        await session.handle(.state(.ended))
+        #expect(session.nextUpAutoplayAt == nil)
+        #expect(autoplayed.isEmpty)
+    }
+
+    // MARK: Quality
+
+    /// Plays, then runs dry for `seconds` at clock time `at`.
+    func stall(_ session: PlaybackSession, at time: TimeInterval, for seconds: TimeInterval) async {
+        clock.time = time
+        await session.handle(.state(.playing))
+        await session.handle(.state(.buffering))
+        clock.time = time + seconds
+        await session.handle(.state(.playing))
+    }
+
+    func bitrateDetail(_ kbps: Int) -> MediaItemDetail {
+        var detail = Episode.detail()
+        detail.item.media[0].bitrate = kbps
+        return detail
+    }
+
+    @Test func twoLongStallsInAMinuteOfferALowerQuality() async throws {
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000))
+        await stall(session, at: 100, for: 2.5)
+        #expect(session.suggestedQuality == nil, "one stall is not enough")
+        await stall(session, at: 130, for: 3)
+        #expect(session.suggestedQuality == StreamQuality(maxBitrate: 8_000, maxHeight: 1080))
+    }
+
+    @Test func shortOrDistantStallsDontCount() async throws {
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000))
+        await stall(session, at: 100, for: 1.5)
+        await stall(session, at: 110, for: 1.9)
+        await stall(session, at: 200, for: 3)
+        await stall(session, at: 300, for: 3)
+        #expect(session.suggestedQuality == nil)
+    }
+
+    @Test func bufferingAfterASeekIsNotAStall() async throws {
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000))
+        for start in [100.0, 120] {
+            clock.time = start
+            await session.handle(.state(.playing))
+            await session.seek(to: 500)
+            await session.handle(.state(.buffering))
+            clock.time = start + 5
+            await session.handle(.state(.playing))
+        }
+        #expect(session.suggestedQuality == nil)
+    }
+
+    @Test func aStallStillGoingOnCounts() async throws {
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000))
+        await stall(session, at: 100, for: 3)
+        clock.time = 120
+        await session.handle(.state(.playing))
+        await session.handle(.state(.buffering))
+        clock.time = 122.5
+        session.switcher.checkStalls()
+        #expect(session.suggestedQuality != nil)
+    }
+
+    @Test func choosingAQualityPlaysTheConversionWithTheSameTracks() async throws {
+        let (session, players) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        let subtitle = try #require(session.subtitleStreams.first { $0.id == "s-en" })
+        try await session.selectSubtitle(subtitle)
+        let quality = StreamQuality(maxBitrate: 4_000, maxHeight: 720)
+        try await session.selectQuality(quality)
+        let request = try #require(server.transcodes.last)
+        #expect(request.quality == quality)
+        #expect(request.audioStreamID == "a-en")
+        #expect(request.subtitleStreamID == "s-en", "burned in")
+        #expect(request.offset == 300, "converted from where playback is")
+        #expect(session.quality == quality)
+        #expect(session.engine == .avPlayer)
+        let player = try player(session)
+        #expect(player.loaded?.startAt == 300)
+        #expect(player.loaded?.source.source.url.absoluteString == "https://server.test/transcode/1.m3u8")
+        #expect(players().first?.calls.last == "stop", "the original stops once the conversion is open")
+        // Changing audio while converted asks the server again; back to Original stops the conversion.
+        try await session.selectAudio(try #require(session.audioStreams.first { $0.id == "a-fr" }))
+        #expect(server.transcodes.last?.audioStreamID == "a-fr")
+        #expect(session.selectedAudio?.id == "a-fr")
+        #expect(server.stoppedTranscodes == ["t1"])
+        try await session.selectQuality(.original)
+        #expect(session.quality == .original)
+        #expect(server.stoppedTranscodes == ["t1", "t2"])
+        #expect(try self.player(session).loaded?.source.source.url.absoluteString.contains("/library/parts/1") == true)
+    }
+
+    // MARK: Auto quality
+
+    /// Auto on, playing at 300 s of a 10 Mbps file.
+    func autoSession() async throws -> (PlaybackSession, () -> [FakePlayer]) {
+        let (session, players) = session()
+        try await session.start(bitrateDetail(10_000), startAt: 300, preferences: .init(autoQuality: true))
+        await session.handle(.state(.playing))
+        return (session, players)
+    }
+
+    func tick(_ session: PlaybackSession, times: Int, speed mbps: Double, buffer: TimeInterval) throws {
+        let player = try player(session)
+        for _ in 0..<times {
+            clock.time += 1
+            player.networkSpeed = mbps * 1_000_000
+            player.bufferedAhead = buffer
+            session.switcher.autoQualityTick()
+        }
+    }
+
+    @Test func autoStepsDownSeamlesslyInsideTheBuffer() async throws {
+        let (session, players) = try await autoSession()
+        let old = try player(session)
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        await session.switcher.preparedSwitch()
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        #expect(server.transcodes.last?.quality == StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        #expect(standby.loaded?.startAt == 320, "20 s ahead, inside the 30 s buffer")
+        #expect(server.transcodes.last?.offset == 320)
+        #expect(!old.calls.contains("stop"), "the original keeps playing meanwhile")
+        #expect(old.readAheadHeld, "without reading ahead, so the conversion gets the bandwidth")
+        #expect(session.player === old)
+        await session.handle(.time(319.5))
+        #expect(session.player === old)
+        await session.handle(.time(320))
+        #expect(session.player === standby)
+        #expect(standby.calls.contains("play immediately"), "no wait to judge a buffer it loaded ahead")
+        #expect(old.calls.last == "stop")
+        #expect(session.quality == StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        #expect(session.standbyPlayer == nil)
+        #expect(players().count == 2)
+    }
+
+    @Test func autoWithAnEmptyBufferSwitchesAtOnce() async throws {
+        let (session, _) = try await autoSession()
+        let old = try player(session)
+        try tick(session, times: 1, speed: 9, buffer: 2)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(server.transcodes.count == 1)
+        #expect(session.player !== old)
+        #expect(session.standbyPlayer == nil)
+    }
+
+    @Test func seekingCancelsAPreparedSwitch() async throws {
+        let (session, _) = try await autoSession()
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        await session.switcher.preparedSwitch()
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        await session.seek(to: 600)
+        #expect(session.standbyPlayer == nil)
+        #expect(try player(session).readAheadHeld == false, "released on cancel")
+        #expect(standby.calls.last == "stop")
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(server.stoppedTranscodes == ["t1"])
+        await session.handle(.time(316))
+        #expect(session.quality == .original)
+    }
+
+    @Test func autoClimbsBackToTheOriginalAndStopsTheConversion() async throws {
+        let (session, _) = try await autoSession()
+        try tick(session, times: 1, speed: 3, buffer: 1)      // urgent: 2 Mbps now
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(session.quality == StreamQuality(maxBitrate: 2_000, maxHeight: 720))
+        session.setAutoQuality(true)
+        // Plenty of speed for a long while: straight back up.
+        var rungs: [StreamQuality] = []
+        for _ in 0..<12 {
+            try tick(session, times: 21, speed: 40, buffer: 20)
+            await session.switcher.preparedSwitch()
+            if let at = session.switcher.pendingSwitchPoint {
+                await session.handle(.time(at))
+                rungs.append(session.quality)
+            }
+            if session.quality == .original { break }
+        }
+        #expect(rungs == [.original], "in one jump")
+        #expect(session.plan != nil, "the original is planned again")
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(server.stoppedTranscodes.count == server.transcodes.count, "every conversion stopped")
+    }
+
+    @Test func aStreamAutoLoweredBuffersShortSoItCanClimbBackSoon() async throws {
+        let (session, _) = try await autoSession()
+        let original = try player(session)
+        #expect(original.forwardBuffer == nil, "the original buffers deep")
+        try tick(session, times: 1, speed: 3, buffer: 1)      // urgent: lowered
+        await session.switcher.finishedSwitch()
+        let lowered = try player(session)
+        #expect(lowered !== original)
+        #expect(lowered.forwardBuffer == QualitySwitcher.reactiveBuffer)
+        session.setAutoQuality(false)
+        #expect(lowered.forwardBuffer == nil, "a quality kept by hand buffers deep")
+        session.setAutoQuality(true)
+        #expect(lowered.forwardBuffer == QualitySwitcher.reactiveBuffer)
+        try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        #expect(try player(session).forwardBuffer == nil, "chosen by hand: Auto is off")
+    }
+
+    @Test func aRefusedConversionLeavesTheOriginalPlaying() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        let original = try player(session)
+        server.refusesTranscode = true
+        await #expect(throws: PlaybackSession.SessionError.server(.http(status: 400))) {
+            try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        }
+        #expect(session.player === original)
+        #expect(!original.readAheadHeld)
+        #expect(original.state == .playing)
+        #expect(!original.calls.contains("stop"))
+        #expect(session.quality == .original)
+    }
+
+    @Test func startsStraightOnTheChosenQuality() async throws {
+        let (session, players) = session()
+        let q4 = StreamQuality(maxBitrate: 4_000, maxHeight: 720)
+        try await session.start(bitrateDetail(10_000), startAt: 300,
+                                preferences: .init(subtitleLanguage: "en", autoQuality: true, startQuality: q4))
+        #expect(players().count == 1, "the original is never opened")
+        #expect(session.quality == q4)
+        #expect(session.engine == .avPlayer)
+        let request = try #require(server.transcodes.first)
+        #expect(request.offset == 300)
+        #expect(request.audioStreamID == "a-en", "the plan's audio")
+        #expect(request.subtitleStreamID == "s-en", "the plan's subtitle, burned in")
+        #expect(try player(session).calls.contains("play"))
+    }
+
+    @Test func aRefusedStartConversionPlaysTheOriginal() async throws {
+        let (session, _) = session()
+        server.refusesTranscode = true
+        try await session.start(bitrateDetail(10_000), startAt: 300,
+                                preferences: .init(autoQuality: true, startQuality: StreamQuality(maxBitrate: 4_000, maxHeight: 720)))
+        #expect(session.quality == .original)
+        #expect(try player(session).loaded?.source.source.url.absoluteString.contains("/library/parts/1") == true)
+    }
+
+    @Test func scrubbingKeepsTheQuality() async throws {
+        let (session, _) = try await autoSession()
+        await session.seek(to: 900)
+        // The empty buffer right after the seek is expected: no switch for 10 s.
+        try tick(session, times: 9, speed: 6, buffer: 1)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(server.transcodes.isEmpty)
+        #expect(session.quality == .original)
+    }
+
+    @Test func choosingAQualityByHandTurnsAutoOff() async throws {
+        let (session, _) = try await autoSession()
+        try await session.selectQuality(StreamQuality(maxBitrate: 8_000, maxHeight: 1080))
+        #expect(!session.isAutoQuality)
+        try tick(session, times: 120, speed: 100, buffer: 60)
+        await session.switcher.preparedSwitch()
+        #expect(session.standbyPlayer == nil)
+    }
+
+    @Test func autoOpensOneConversionAtATime() async throws {
+        let (session, _) = try await autoSession()
+        server.transcodeDelay = 0.2
+        // The buffer nearly empty every second while the first conversion opens.
+        try tick(session, times: 5, speed: 3, buffer: 2)
+        await session.switcher.finishedSwitch()
+        #expect(server.transcodes.count == 1)
+        #expect(session.quality == StreamQuality(maxBitrate: 2_000, maxHeight: 720))
+    }
+
+    @Test func aFailedReturnToTheOriginalKeepsTheConversionPlaying() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        let q4 = StreamQuality(maxBitrate: 4_000, maxHeight: 720)
+        try await session.selectQuality(q4)
+        let conversion = try player(session)
+        server.playbackSourceError = .serverUnreachable
+        await #expect(throws: PlaybackSession.SessionError.server(.serverUnreachable)) {
+            try await session.selectQuality(.original)
+        }
+        #expect(session.player === conversion)
+        #expect(!conversion.calls.contains("stop"))
+        #expect(session.quality == q4)
+        #expect(server.stoppedTranscodes.isEmpty, "the conversion is still in use")
+    }
+
+    @Test func aCancelledConversionLeavesTheOriginalReadingAhead() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        let original = try player(session)
+        server.transcodeDelay = 0.1
+        let switching = Task { try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720)) }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(original.readAheadHeld)
+        // A subtitle change cancels the switch and waits for it to clean up.
+        try await session.selectSubtitle(nil)
+        await #expect(throws: CancellationError.self) { try await switching.value }
+        #expect(session.player === original)
+        #expect(!original.readAheadHeld)
+        #expect(!original.calls.contains("stop"))
+        #expect(session.quality == .original)
+        #expect(server.stoppedTranscodes == ["t1"], "the conversion that arrived late is stopped")
+    }
+
+    @Test func aCancelledPreparationLeavesTheNextOneAlone() async throws {
+        let (session, _) = try await autoSession()
+        server.transcodeDelay = 0.1
+        session.switcher.prepareSeamlessSwitch(to: StreamQuality(maxBitrate: 4_000, maxHeight: 720), lead: 20)
+        session.setAutoQuality(false)   // cancels it
+        session.switcher.prepareSeamlessSwitch(to: StreamQuality(maxBitrate: 2_000, maxHeight: 720), lead: 20)
+        await session.switcher.preparedSwitch()
+        try await Task.sleep(for: .milliseconds(50))
+        // The fake numbers conversions as they finish, which the two may do in either order.
+        let number = { (kbps: Int) in (self.server.transcodes.firstIndex { $0.quality.maxBitrate == kbps } ?? -2) + 1 }
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        #expect(standby.loaded?.source.source.url.absoluteString == "https://server.test/transcode/\(number(2_000)).m3u8",
+                "the newer preparation's stream")
+        #expect(session.switcher.pendingSwitchPoint != nil)
+        #expect(server.stoppedTranscodes == ["t\(number(4_000))"], "the cancelled one is stopped")
+    }
+
+    @Test func pausingBeforeTheSwitchPointStaysPaused() async throws {
+        let (session, _) = try await autoSession()
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        await session.switcher.preparedSwitch()
+        let old = try player(session)
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        session.pause()
+        await session.handle(.time(320))
+        #expect(session.player === old, "no handover while paused")
+        session.switcher.completeSwitch()
+        #expect(session.player === standby)
+        #expect(!standby.calls.contains { $0.hasPrefix("play") })
+    }
+
+    @Test func backOnTheOriginalReportsItsOwnPlaybackSession() async throws {
+        let (session, _) = try await autoSession()
+        session.switcher.prepareSeamlessSwitch(to: StreamQuality(maxBitrate: 4_000, maxHeight: 720), lead: 20)
+        await session.switcher.preparedSwitch()
+        await session.handle(.time(try #require(session.switcher.pendingSwitchPoint)))
+        session.switcher.prepareSeamlessSwitch(to: .original, lead: 20)
+        await session.switcher.preparedSwitch()
+        await session.handle(.time(try #require(session.switcher.pendingSwitchPoint)))
+        #expect(session.quality == .original)
+        await session.handle(.state(.paused))
+        #expect(server.progress.last?.playSessionID == "session-1")
+    }
+
+    @Test func seekingIntoTheCreditsPastTheCountdownWaitsForTheEnd() async throws {
+        let (session, _) = session()
+        var autoplayed: [MediaItem] = []
+        session.onAutoplayNext = { autoplayed.append($0) }
+        try await session.start(Episode.detail(markers: [Episode.credits]), next: Episode.next, preferences: .init(autoplayNext: true))
+        await session.handle(.seeked(980))
+        await session.handle(.time(980.25))
+        #expect(autoplayed.isEmpty, "the user chose to watch the credits")
+        #expect(session.nextUpAutoplayAt == 1_000)
+        await session.handle(.state(.ended))
+        #expect(autoplayed == [Episode.next])
+    }
+
+    @Test func subtitlesOnAConversionComeOnRightHereLikeASeek() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        let conversion = try player(session)
+        conversion.currentTime = 400
+        server.transcodeDelay = 0.1
+        let subtitle = try #require(session.subtitleStreams.first { $0.id == "s-en" })
+        let selecting = Task { try await session.selectSubtitle(subtitle) }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(conversion.calls.last == "pause", "held where it was turned on, not played on")
+        #expect(session.state == .loading, "the spinner shows at once")
+        try await selecting.value
+        #expect(server.transcodes.last?.subtitleStreamID == "s-en", "burned in")
+        #expect(server.transcodes.last?.offset == 400, "from right here")
+        let burned = try player(session)
+        #expect(burned !== conversion)
+        #expect(burned.loaded?.startAt == 400)
+        #expect(burned.calls.last == "play")
+        #expect(session.selectedSubtitle == subtitle)
+        #expect(conversion.calls.last == "stop")
+    }
+
+    @Test func subtitlesOnAPausedConversionStayPaused() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        session.pause()
+        try await session.selectSubtitle(try #require(session.subtitleStreams.first { $0.id == "s-en" }))
+        #expect(server.transcodes.last?.offset == 300)
+        #expect(!(try player(session)).calls.contains { $0.hasPrefix("play") }, "stays paused")
+        #expect(session.selectedSubtitle?.id == "s-en")
+    }
+
+    @Test func aSeekWhileSubtitlesOpenIsWhereTheyStart() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        server.transcodeDelay = 0.1
+        let selecting = Task { try await session.selectSubtitle(try #require(session.subtitleStreams.first { $0.id == "s-en" })) }
+        try await Task.sleep(for: .milliseconds(20))
+        await session.seek(to: 700)
+        try await selecting.value
+        let burned = try player(session)
+        #expect(burned.calls.contains("seek 700.0"))
+        #expect(burned.calls.last == "play")
+    }
+
+    @Test func subtitlesThatCantOpenLeaveTheConversionPlayingOn() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        let conversion = try player(session)
+        server.refusesTranscode = true
+        await #expect(throws: PlaybackSession.SessionError.server(.http(status: 400))) {
+            try await session.selectSubtitle(try #require(session.subtitleStreams.first { $0.id == "s-en" }))
+        }
+        #expect(session.player === conversion)
+        #expect(conversion.calls.last == "play", "resumed from where it paused")
+        #expect(session.selectedSubtitle == nil)
+    }
+
+    @Test func whileOpeningTheTimelineShowsTheStartAndSeeksMoveIt() async throws {
+        let (session, _) = session()
+        server.transcodeDelay = 0.1
+        let starting = Task {
+            try await session.start(bitrateDetail(10_000), startAt: 300,
+                                    preferences: .init(autoQuality: true, startQuality: StreamQuality(maxBitrate: 4_000, maxHeight: 720)))
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(session.player == nil, "still opening")
+        #expect(session.currentTime == 300, "where it will start, not 0")
+        #expect(session.duration == 1_000)
+        #expect(!session.hidesPicture, "no seek yet: the opening frame is the right one")
+        await session.seek(to: 700)
+        #expect(session.currentTime == 700)
+        #expect(session.hidesPicture, "the frame it opens on isn't where it's going")
+        try await starting.value
+        #expect(session.currentTime == 700, "not back to where it opened")
+        #expect(session.hidesPicture, "until it lands there")
+        let player = try player(session)
+        #expect(player.calls.contains("seek 700.0"), "goes there once open")
+        #expect(player.calls.last == "play")
+        // The opening's own reports, delivered late, don't pull the timeline back.
+        await session.handle(.seeked(300))
+        await session.handle(.time(300.1))
+        #expect(session.currentTime == 700)
+        #expect(session.hidesPicture)
+        await session.handle(.seeked(700))
+        #expect(!session.hidesPicture, "there: the picture shows")
+        await session.handle(.time(700.25))
+        #expect(session.currentTime == 700.25)
+    }
+
+    @Test func aSeekDuringOpeningBackToTheStartNeedsNoWait() async throws {
+        let (session, _) = session()
+        server.transcodeDelay = 0.1
+        let starting = Task {
+            try await session.start(bitrateDetail(10_000), startAt: 300,
+                                    preferences: .init(autoQuality: true, startQuality: StreamQuality(maxBitrate: 4_000, maxHeight: 720)))
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        await session.seek(to: 700)
+        await session.seek(to: 300)
+        try await starting.value
+        #expect(!session.hidesPicture, "it opened right there")
+    }
+
+    @Test func aSeekShowsItsTargetUntilTheEngineLands() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        await session.seek(to: 600)
+        #expect(session.currentTime == 600, "not the old position while the engine seeks")
+        await session.handle(.time(300.5))   // from before the seek
+        #expect(session.currentTime == 600)
+        await session.handle(.seeked(599.96))
+        #expect(session.currentTime == 599.96, "where it actually landed")
+        await session.handle(.time(300.75))   // the filter is done once landed: later times count
+        #expect(session.currentTime == 300.75)
+    }
+
+    @Test func timeFromBeforeAnAutoSkipLandsIsIgnored() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(markers: [Episode.intro]), startAt: 0, preferences: .init(autoSkip: [.intro]))
+        await session.handle(.time(31))
+        await session.handle(.time(31.25))   // sent before the seek landed
+        #expect(session.autoSkipped == Episode.intro)
+        #expect(session.skipMarker == nil)
+        #expect(try player(session).calls.filter { $0.hasPrefix("seek") } == ["seek 90.0"])
+        await session.handle(.seeked(90))
+        await session.handle(.time(90.5))
+        #expect(session.autoSkipped == Episode.intro)
     }
 
     /// Real markers from the owner's server (canonical fixture).

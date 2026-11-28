@@ -144,16 +144,19 @@ public enum Profile7Handling: String, Sendable, Equatable, Codable {
 public struct PlaybackPreferences: Sendable, Equatable {
     /// BCP 47 or ISO 639; nil: the file's own default.
     public var audioLanguage: String?
-    /// nil: subtitles off.
+    /// The language subtitles are wanted in; nil: none (only `forcedOnly`/`automatic` may still
+    /// pick a forced track in the audio's language).
     public var subtitleLanguage: String?
+    public var subtitleMode: SubtitleMode
     /// Bitstream AC3/EAC3 to a receiver when the route accepts it.
     public var allowsPassthrough: Bool
     public var profile7: Profile7Handling
 
-    public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, allowsPassthrough: Bool = true,
-                profile7: Profile7Handling = .convertToProfile8) {
+    public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, subtitleMode: SubtitleMode = .always,
+                allowsPassthrough: Bool = true, profile7: Profile7Handling = .convertToProfile8) {
         self.audioLanguage = audioLanguage
         self.subtitleLanguage = subtitleLanguage
+        self.subtitleMode = subtitleMode
         self.allowsPassthrough = allowsPassthrough
         self.profile7 = profile7
     }

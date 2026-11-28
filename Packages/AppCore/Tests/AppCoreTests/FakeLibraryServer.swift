@@ -19,6 +19,7 @@ final class FakeLibraryServer: MediaServerBackend, @unchecked Sendable {
         var listings = 0
         var watched: [(ItemID, Bool)] = []
         var progress: [PlaybackProgress] = []
+        var transcodes: [TranscodeRequest] = []
         /// Listings wait for `release()` while set.
         var hold = false
     }
@@ -103,6 +104,10 @@ final class FakeLibraryServer: MediaServerBackend, @unchecked Sendable {
     func subtitleURL(for stream: MediaStream) -> URL? { nil }
     func reportProgress(_ progress: PlaybackProgress) async throws { state.withLock { $0.progress.append(progress) } }
     func markWatched(_ id: ItemID, watched: Bool) async throws { state.withLock { $0.watched.append((id, watched)) } }
+    func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource {
+        let count = state.withLock { $0.transcodes.append(request); return $0.transcodes.count }
+        return PlaybackSource(url: URL(string: "https://\(serverID).test/transcode/\(count).m3u8")!, playSessionID: "t\(count)")
+    }
 }
 
 extension MediaServer {
@@ -136,7 +141,11 @@ final class FakePlayer: PlayerAdapter {
         (events, continuation) = AsyncStream.makeStream()
     }
 
+    /// Where `load` opened it.
+    private(set) var openedAt: TimeInterval?
+
     func load(_ source: PlayerSource, startAt: TimeInterval) async throws {
+        openedAt = startAt
         currentTime = startAt
         state = .paused
     }
@@ -159,12 +168,16 @@ final class FakePlayer: PlayerAdapter {
 extension PlaybackFactory {
     /// Every engine is a `FakePlayer`; `players` collects them.
     @MainActor
-    static func fake(_ players: PlayerBox) -> PlaybackFactory {
+    /// - Parameter speedDelay: how long the connection check takes.
+    static func fake(_ players: PlayerBox, speed: Double? = nil, speedDelay: Duration = .zero) -> PlaybackFactory {
         PlaybackFactory(environment: { .conservative(platform: .macOS) }, makePlayer: { engine in
             let player = FakePlayer(engine: engine)
             players.all.append(player)
             return player
-        })
+        }, measureSpeed: { _ in
+            if speedDelay > .zero { try? await Task.sleep(for: speedDelay) }
+            return speed
+        }, watchesNetwork: false)
     }
 }
 

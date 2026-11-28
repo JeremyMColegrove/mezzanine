@@ -20,6 +20,8 @@ public final class AppModel {
     public private(set) var signIn: SignInModel?
     /// An error to show as an alert; set to nil to dismiss.
     public var alert: AlertContent?
+    /// The household-user picker is showing (Account → Switch User…).
+    public var showsUserSwitcher = false
 
     /// The signed-in account's servers and library; nil while signed out.
     public private(set) var library: LibraryModel?
@@ -137,6 +139,45 @@ public final class AppModel {
             alert = AlertContent(title: "Keychain Problem", message: "Couldn't remove your sign-in from the Keychain.")
         }
         phase = .signedOut
+    }
+
+    // MARK: Household users (Plex Home)
+
+    /// The account's household members; empty without a household. Errors are the backend's.
+    public func homeUsers() async throws -> [HomeUser] {
+        guard let session else { return [] }
+        return try await provider.homeUsers(for: session)
+    }
+
+    /// The signed-in user is this household member: by account ID, or by name when the backend
+    /// gave no account ID (the switch ID is a different key).
+    public func isCurrentUser(_ user: HomeUser) -> Bool {
+        guard case let .signedIn(account) = phase else { return false }
+        if let accountID = user.accountID { return accountID == account.id }
+        return account.displayName == user.name || account.username == user.name
+    }
+
+    /// Becomes `user` (their PIN when `user.isProtected`). Their watch history and libraries differ,
+    /// so the cache is erased and rebuilt for them. Throws `MediaError.wrongPIN` for a wrong PIN;
+    /// on any failure the current user stays signed in.
+    public func switchUser(to user: HomeUser, pin: String?) async throws {
+        guard let current = session else { return }
+        let switched = try await provider.switchUser(to: user, pin: pin, from: current)
+        guard session == current else { return }  // signed out meanwhile
+        library?.shutDown()
+        library = nil
+        settings.clearAccountData()
+        if let store { try? await store.erase() }
+        session = switched
+        do {
+            try accounts.save(switched)
+        } catch {
+            alert = AlertContent(title: "Keychain Problem",
+                                 message: "Switched user, but couldn't save it to the Keychain. Streamarr will open as the previous user next time.")
+        }
+        exportDeveloperSession(switched)
+        phase = .signedIn(switched.account)
+        openLibrary(switched)
     }
 
     private func completeSignIn(_ session: AccountSession) {

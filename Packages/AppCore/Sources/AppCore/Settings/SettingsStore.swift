@@ -1,5 +1,7 @@
 import Foundation
+import MediaCore
 import Observation
+import PlaybackKit
 
 /// Where settings live. Local for now (`UserDefaultsSettingsStore`); CloudKit sync comes in M10
 /// behind the same protocol. Never holds secrets: tokens stay in the Keychain.
@@ -47,11 +49,62 @@ extension SettingsStore {
 @MainActor
 @Observable
 public final class AppSettings {
-    private let store: SettingsStore
+    let store: SettingsStore
 
     public init(store: SettingsStore) {
         self.store = store
         allowInsecureConnections = store.value(Bool.self, forKey: Keys.allowInsecure) ?? false
+        subtitleStyle = store.value(SubtitleStyle.self, forKey: Keys.subtitleStyle) ?? .standard
+        audioLanguage = store.value(Optional<String>.self, forKey: Keys.audioLanguage) ?? nil
+        subtitleLanguage = store.value(Optional<String>.self, forKey: Keys.subtitleLanguage) ?? Self.systemLanguage
+        subtitleMode = store.value(SubtitleMode.self, forKey: Keys.subtitleMode) ?? .automatic
+        autoSkipIntro = store.value(Bool.self, forKey: Keys.autoSkipIntro) ?? false
+        autoSkipCredits = store.value(Bool.self, forKey: Keys.autoSkipCredits) ?? false
+        autoplayNext = store.value(Bool.self, forKey: Keys.autoplayNext) ?? true
+        autoQuality = store.value(Bool.self, forKey: Keys.autoQuality) ?? true
+    }
+
+    // MARK: Playback
+
+    /// How text subtitles look.
+    public var subtitleStyle: SubtitleStyle {
+        didSet { store.setValue(subtitleStyle, forKey: Keys.subtitleStyle) }
+    }
+
+    /// The audio language to pick; nil: the file's default track.
+    public var audioLanguage: String? {
+        didSet { store.setValue(Optional(audioLanguage), forKey: Keys.audioLanguage) }
+    }
+
+    /// The language subtitles are wanted in (default: the system's); nil: none.
+    public var subtitleLanguage: String? {
+        didSet { store.setValue(Optional(subtitleLanguage), forKey: Keys.subtitleLanguage) }
+    }
+
+    /// When subtitles come on by themselves (default: automatic, so forced lines with audio in
+    /// your language and full subtitles for foreign audio).
+    public var subtitleMode: SubtitleMode {
+        didSet { store.setValue(subtitleMode, forKey: Keys.subtitleMode) }
+    }
+
+    public var autoSkipIntro: Bool {
+        didSet { store.setValue(autoSkipIntro, forKey: Keys.autoSkipIntro) }
+    }
+
+    /// Credits in the middle of an episode; the final credits lead to the next-up countdown.
+    public var autoSkipCredits: Bool {
+        didSet { store.setValue(autoSkipCredits, forKey: Keys.autoSkipCredits) }
+    }
+
+    /// Play the next episode when the next-up countdown ends.
+    public var autoplayNext: Bool {
+        didSet { store.setValue(autoplayNext, forKey: Keys.autoplayNext) }
+    }
+
+    /// Start in Auto quality (on by default): the original file while the connection keeps up,
+    /// a server conversion when it can't, switched inside the buffer so playback doesn't stop.
+    public var autoQuality: Bool {
+        didSet { store.setValue(autoQuality, forKey: Keys.autoQuality) }
     }
 
     /// Also try plain-HTTP server addresses. Off by default: over HTTP the server's credential crosses
@@ -71,9 +124,19 @@ public final class AppSettings {
         store.set(nil, forKey: Keys.knownServers)
     }
 
-    private enum Keys {
+    enum Keys {
         static let allowInsecure = "connections.allowInsecure"
         static let knownServers = "servers.known"
+        static let subtitleStyle = "playback.subtitleStyle"
+        static let audioLanguage = "playback.audioLanguage"
+        static let subtitleLanguage = "playback.subtitleLanguage"
+        static let subtitleMode = "playback.subtitleMode"
+        static let autoSkipIntro = "playback.autoSkipIntro"
+        static let autoSkipCredits = "playback.autoSkipCredits"
+        static let autoplayNext = "playback.autoplayNext"
+        static let autoQuality = "playback.autoQuality"
+        static func series(_ id: ItemID) -> String { "playback.series.\(id)" }
+        static func offset(_ id: ItemID) -> String { "playback.subtitleOffset.\(id)" }
     }
 }
 

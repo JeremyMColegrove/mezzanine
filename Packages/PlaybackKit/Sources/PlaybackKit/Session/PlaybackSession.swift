@@ -13,26 +13,58 @@ import os
 @MainActor
 @Observable
 public final class PlaybackSession {
-    /// Track choices to apply when playback starts (remembered per series or globally; M5 stores them).
+    /// Choices to apply when playback starts (the app's settings, and what was remembered for the
+    /// series or the item).
     public struct Preferences: Sendable, Equatable {
         public var audioLanguage: String?
-        /// nil: subtitles off.
+        /// The language subtitles are wanted in.
         public var subtitleLanguage: String?
+        /// When subtitles come on by themselves (`SubtitleMode`).
+        public var subtitleMode: SubtitleMode
         public var subtitleOffset: Double
+        /// Markers jumped over without asking (intro; credits that aren't the final ones).
+        public var autoSkip: Set<Marker.Kind>
+        /// Play the next episode when the next-up countdown ends.
+        public var autoplayNext: Bool
+        /// Auto quality: switch streams by themselves to keep playing (`AutoQuality`).
+        public var autoQuality: Bool
+        /// The stream to start on (Auto picks it from the measured connection; `AutoQuality.startQuality`).
+        public var startQuality: StreamQuality
 
-        public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, subtitleOffset: Double = 0) {
+        public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, subtitleMode: SubtitleMode = .always,
+                    subtitleOffset: Double = 0, autoSkip: Set<Marker.Kind> = [], autoplayNext: Bool = false,
+                    autoQuality: Bool = false, startQuality: StreamQuality = .original) {
+            self.autoQuality = autoQuality
+            self.startQuality = startQuality
             self.audioLanguage = audioLanguage
             self.subtitleLanguage = subtitleLanguage
+            self.subtitleMode = subtitleMode
             self.subtitleOffset = subtitleOffset
+            self.autoSkip = autoSkip
+            self.autoplayNext = autoplayNext
         }
     }
+
+    /// How long the next-up card counts down at the final credits before the next episode plays.
+    public static let nextUpCountdown: TimeInterval = 10
 
     /// What the user just chose, for remembering (`onTrackChoice`).
     public struct TrackChoice: Sendable, Equatable {
         public var audioLanguage: String?
         public var subtitleLanguage: String?
         public var subtitlesOn: Bool
+        /// The chosen subtitle is a forced track.
+        public var subtitleForced: Bool
         public var subtitleOffset: Double
+
+        public init(audioLanguage: String?, subtitleLanguage: String?, subtitlesOn: Bool, subtitleForced: Bool = false,
+                    subtitleOffset: Double) {
+            self.audioLanguage = audioLanguage
+            self.subtitleLanguage = subtitleLanguage
+            self.subtitlesOn = subtitlesOn
+            self.subtitleForced = subtitleForced
+            self.subtitleOffset = subtitleOffset
+        }
     }
 
     public enum SessionError: Error, Equatable, Sendable {
@@ -66,14 +98,40 @@ public final class PlaybackSession {
     public private(set) var skipMarker: Marker?
     /// Offer the next episode while set (from the final credits, or the last 30 s without markers).
     public private(set) var nextUp: MediaItem?
+    /// With autoplay on: the playback position at which the next episode starts (the countdown's end).
+    /// Counted in playback time, so pausing pauses the countdown.
+    public private(set) var nextUpAutoplayAt: TimeInterval?
+    /// The marker just jumped over by auto-skip, while its "Watch" undo is offered (about 5 s).
+    public private(set) var autoSkipped: Marker?
     /// The player's state, position and length, kept current from its events (for the UI).
     public private(set) var state: PlayerState = .idle
     public private(set) var currentTime: TimeInterval = 0
     public private(set) var duration: TimeInterval?
+    /// Keep the picture black: a seek during the first opening is under way, and the frame the
+    /// file opened on (the old start) isn't worth a glimpse. Until it lands.
+    public private(set) var hidesPicture = false
     /// The subtitle text the app should draw now (engines with `drawsSubtitles == false`).
     public private(set) var subtitle: SubtitleText?
+    /// How text subtitles look; given to the engine now and to every engine opened later.
+    public var subtitleStyle: SubtitleStyle = .standard {
+        didSet { if subtitleStyle != oldValue { player?.setSubtitleStyle(subtitleStyle) } }
+    }
+    /// Original (direct play) or the server's conversion the user or a step-down chose.
+    public var quality: StreamQuality { switcher.quality }
+    /// Offered after repeated stalls: switch to this lower quality (not in Auto, which switches itself).
+    public var suggestedQuality: StreamQuality? { switcher.suggestedQuality }
+    /// Auto quality is on: the session picks the stream (`quality` is what it picked).
+    public var isAutoQuality: Bool { switcher.isAuto }
+    /// The stream being prepared for a seamless switch: loaded paused at the switch point, its
+    /// layer shown under the current one. Becomes `player` when playback reaches that point.
+    public var standbyPlayer: (any PlayerAdapter)? { switcher.standbyPlayer }
+    /// Picks the stream: by hand, after stalls, or by itself in Auto (`QualitySwitcher`).
+    let switcher: QualitySwitcher
     /// Called whenever the user changes tracks or the subtitle offset.
     public var onTrackChoice: (@MainActor (TrackChoice) -> Void)?
+    /// Called once when the next-up countdown ends (or the file ends) with autoplay on: the app
+    /// plays `nextUp`.
+    public var onAutoplayNext: (@MainActor (MediaItem) -> Void)?
 
     private let backend: any MediaServerBackend
     private let makePlayer: @MainActor (EngineChoice) throws -> any PlayerAdapter
@@ -92,6 +150,26 @@ public final class PlaybackSession {
     private var eventTask: Task<Void, Never>?
     private var dismissedMarker: Marker?
     private var nextUpDismissed = false
+    private var autoSkip: Set<Marker.Kind> = []
+    private var autoplayNext = false
+    /// Markers auto-skip has already jumped over: seeking back into one plays it.
+    private var autoSkippedMarkers: [Marker] = []
+    private var autoplayFired = false
+    /// A seek landed past the next-up countdown (the user wants the credits): autoplay waits for the end.
+    private var autoplayAtEnd = false
+    /// Where a seek the session asked for is going, until the engine gets there: time events
+    /// sent before it landed are stale and ignored.
+    private var seekTarget: TimeInterval?
+    private var seekRequestedAt: TimeInterval = 0
+    /// A seek that never lands near its target (the engine clamped it) stops filtering after this.
+    private static let seekGiveUp: TimeInterval = 10
+    /// The server conversion playing now, to stop when it's replaced.
+    private var transcode: PlaybackSource?
+    /// While a track change reopens the conversion (`reopenInPlace`): where the new one starts,
+    /// moved by a seek in the meantime.
+    private var reopening: TimeInterval?
+    /// While `start` opens the file: where playing starts, moved by a seek in the meantime.
+    private var starting: TimeInterval?
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Session")
 
     /// - Parameters:
@@ -109,6 +187,8 @@ public final class PlaybackSession {
         self.timelineInterval = timelineInterval
         self.now = now
         self.makePlayer = makePlayer
+        switcher = QualitySwitcher(now: now)
+        switcher.host = self
     }
 
     /// The current file's picture width ÷ height: the video stream's size, else the version's, else
@@ -149,8 +229,18 @@ public final class PlaybackSession {
         self.next = next
         skipMarker = nil
         nextUp = nil
+        nextUpAutoplayAt = nil
+        autoSkipped = nil
         dismissedMarker = nil
         nextUpDismissed = false
+        autoSkip = preferences.autoSkip
+        autoplayNext = preferences.autoplayNext
+        autoSkippedMarkers = []
+        autoplayFired = false
+        autoplayAtEnd = false
+        seekTarget = nil
+        switcher.reset(auto: preferences.autoQuality)
+        if let previous = swapTranscode(nil) { let backend = backend; Task { await backend.stopTranscode(previous) } }
 
         audioStreams = part.streams.filter { $0.kind == .audio }
         failedEngines = []
@@ -158,32 +248,67 @@ public final class PlaybackSession {
         let facts = MediaFacts(version: version, part: part)
         self.facts = facts
         plannerPreferences = PlaybackPreferences(audioLanguage: preferences.audioLanguage,
-                                                 subtitleLanguage: preferences.subtitleLanguage)
+                                                 subtitleLanguage: preferences.subtitleLanguage,
+                                                 subtitleMode: preferences.subtitleMode)
         let plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences)
-        try await open(plan, at: startAt ?? Self.resumePosition(for: detail.item), selection: TrackSelection(),
-                       subtitleOffset: preferences.subtitleOffset)
+        let position = startAt ?? Self.resumePosition(for: detail.item)
+        // Shown while the file opens (not 0), and where a seek meanwhile goes (`playFromStart`).
+        currentTime = position
+        duration = detail.item.duration
+        starting = position
+        hidesPicture = false
+        defer {
+            starting = nil
+            if player == nil { hidesPicture = false }   // didn't open
+        }
+        if !preferences.startQuality.isOriginal {
+            // Straight onto the stream the connection carries, with the tracks the plan picked.
+            let audio = plan.audio.flatMap { audio in audioStreams.first { $0.id == audio.streamID } }
+            let subtitle = plan.subtitles.streamID.flatMap { id in part.streams.first { $0.id == id } }
+            do {
+                try await openTranscoded(preferences.startQuality, at: position, audio: audio, subtitle: subtitle)
+                switcher.started(on: preferences.startQuality)
+                await playFromStart(opened: position)
+                switcher.startTicking()
+                return
+            } catch {
+                Self.logger.error("Couldn't start on \(preferences.startQuality.id, privacy: .public) kbps; playing the original: \(String(describing: error), privacy: .public)")
+            }
+        }
+        try await open(plan, at: position, selection: TrackSelection(), subtitleOffset: preferences.subtitleOffset)
+        await playFromStart(opened: position)
+        switcher.startTicking()
+    }
+
+    /// Plays the file just opened at `position`, from where a seek during the opening went instead.
+    private func playFromStart(opened position: TimeInterval) async {
+        let target = starting
+        starting = nil
+        if let target, abs(target - position) > 0.5 {
+            await seek(to: target)
+        } else {
+            hidesPicture = false   // back where it opened: nothing to wait for
+        }
         player?.play()
     }
 
     /// Opens the part in the plan's engine at `position` and applies the plan's tracks. If the
     /// engine can't open it, re-plans without that engine and tries the next one; the error is
     /// thrown only when no engine is left (or the failure is the network's, which every engine shares).
+    /// - Parameter keepCurrent: the current player plays on until the new one is open (a quality
+    ///   switch), so a failure leaves it playing; otherwise it stops first.
     private func open(_ plan: PlaybackPlan, at position: TimeInterval, selection: TrackSelection,
-                      subtitleOffset: Double) async throws {
+                      subtitleOffset: Double, keepCurrent: Bool = false) async throws {
         guard let part, let facts else { throw SessionError.noPlayableVersion }
-        player?.stop()
+        if !keepCurrent { player?.stop() }
         let source: PlaybackSource
         do {
             source = try await backend.playbackSource(for: part)
         } catch let error as MediaError {
             throw SessionError.server(error)
         }
-        playbackSessionID = source.playSessionID
-        let sidecars = part.streams.compactMap { stream -> SidecarSubtitle? in
-            guard stream.isExternal, let url = backend.subtitleURL(for: stream) else { return nil }
-            return SidecarSubtitle(id: stream.id, url: url, format: stream.format ?? stream.codec ?? "", language: stream.languageTag ?? stream.languageCode,
-                                   title: stream.displayTitle)
-        }
+        try Task.checkCancellation()
+        let sidecars = sidecars(for: part)
 
         var plan = plan
         // The plan for the next engine after `plan.engine` failed with `error`; throws when there is none.
@@ -220,9 +345,19 @@ public final class PlaybackSession {
                 continue
             } catch {
                 loadingPlayer = nil
+                player.stop()
                 throw error
             }
             loadingPlayer = nil
+            if Task.isCancelled {
+                player.stop()
+                throw CancellationError()
+            }
+            if keepCurrent {
+                stopObserving()
+                self.player?.stop()
+            }
+            playbackSessionID = source.playSessionID
             await adopt(player, plan: plan, part: part, subtitleOffset: subtitleOffset)
             return
         }
@@ -241,7 +376,7 @@ public final class PlaybackSession {
         self.plan = plan
         engine = plan.engine
         state = player.state
-        currentTime = player.currentTime
+        currentTime = starting ?? player.currentTime   // a seek during the opening shows its target
         duration = player.duration
         subtitle = nil
         let offered = Set(plan.subtitles.offered)
@@ -250,6 +385,7 @@ public final class PlaybackSession {
         if let audio { selectAudioTrack(audio, on: player) }
         selectedAudio = audio
         player.setSubtitleOffset(subtitleOffset)
+        player.setSubtitleStyle(subtitleStyle)
         let subtitle = plan.subtitles.streamID.flatMap { id in subtitleStreams.first { $0.id == id } }
         try? await selectSubtitleTrack(subtitle, on: player)
         observe(player)
@@ -258,10 +394,33 @@ public final class PlaybackSession {
     // MARK: Transport
 
     public func play() { player?.play() }
-    public func pause() { player?.pause() }
+    public func pause() {
+        switcher.paused()
+        player?.pause()
+    }
 
+    /// The position shows `time` at once: the engine takes a moment to land, and until it does
+    /// its time events are from before the seek (ignored, `isStale`). `.seeked` then sets where it
+    /// actually landed.
     public func seek(to time: TimeInterval) async {
-        await player?.seek(to: time)
+        guard let player else {
+            // Still opening: it starts there instead. Until then, the engine's reports from the
+            // opening (its seek to the old start) are stale.
+            if starting != nil {
+                starting = time
+                currentTime = time
+                seekTarget = time
+                seekRequestedAt = now()
+                hidesPicture = true
+            }
+            return
+        }
+        switcher.seekRequested()
+        seekTarget = time
+        seekRequestedAt = now()
+        currentTime = time
+        if reopening != nil { reopening = time }   // the stream opening goes there instead
+        await player.seek(to: time)
     }
 
     /// Jumps past the marker currently offered.
@@ -275,6 +434,15 @@ public final class PlaybackSession {
     public func dismissNextUp() {
         nextUpDismissed = true
         nextUp = nil
+        nextUpAutoplayAt = nil
+    }
+
+    /// Goes back to the start of the marker auto-skip just jumped over; it plays this time.
+    public func watchSkipped() async {
+        guard let marker = autoSkipped else { return }
+        autoSkipped = nil
+        dismissedMarker = marker
+        await seek(to: marker.start)
     }
 
     /// Reports the final position and releases the player.
@@ -283,9 +451,151 @@ public final class PlaybackSession {
         stopObserving()
         await report(.stopped, position: player.currentTime)
         player.stop()
+        switcher.stop()
+        if let previous = swapTranscode(nil) { await backend.stopTranscode(previous) }
         self.player = nil
         state = .idle
         subtitle = nil
+    }
+
+    // MARK: Quality
+
+    /// Original, then the conversions below the file's bitrate.
+    public var qualityChoices: [StreamQuality] {
+        StreamQuality.choices(forFileBitrate: version?.bitrate)
+    }
+
+    var fileBitrate: Int? { version?.bitrate }
+
+    /// Plays the current file at `quality` from the current position: the original file directly,
+    /// or the server's conversion (in AVPlayer, else MPV). The chosen tracks carry over; a subtitle
+    /// is burned into a conversion. A failure leaves the current stream playing. Auto turns off.
+    public func selectQuality(_ quality: StreamQuality) async throws {
+        try await switcher.select(quality)
+    }
+
+    /// Auto quality on (from the current stream) or off (staying on the current stream).
+    public func setAutoQuality(_ on: Bool) {
+        switcher.setAuto(on)
+    }
+
+    public func dismissQualitySuggestion() {
+        switcher.dismissSuggestion()
+    }
+
+    /// Makes `source` the conversion playing (nil: none); returns the one it replaced, for the
+    /// caller to stop on the server.
+    private func swapTranscode(_ source: PlaybackSource?) -> PlaybackSource? {
+        let previous = transcode
+        transcode = source
+        return previous == source ? nil : previous
+    }
+
+    /// The server's conversion of the current part at `quality`, from `position`.
+    private func transcodeRequest(_ quality: StreamQuality, at position: TimeInterval, audio: MediaStream?,
+                                  subtitle: MediaStream?) throws -> TranscodeRequest {
+        guard let detail, let version, let part,
+              let versionIndex = detail.item.media.firstIndex(of: version),
+              let partIndex = version.parts.firstIndex(of: part) else { throw SessionError.noPlayableVersion }
+        return TranscodeRequest(item: detail.item.id, versionIndex: versionIndex, partIndex: partIndex, quality: quality,
+                                audioStreamID: audio?.id, subtitleStreamID: subtitle?.id, offset: position)
+    }
+
+    /// The current tracks, as a planner choice.
+    private var currentSelection: TrackSelection {
+        TrackSelection(audio: selectedAudio?.id, subtitle: selectedSubtitle.map { .stream($0.id) } ?? .off)
+    }
+
+    /// Opens the server's conversion of the current part at `quality` and makes it the player.
+    /// The current stream keeps playing until it's open; on any failure (or cancellation) it plays
+    /// on, reading ahead again, and the conversion is stopped on the server.
+    private func openTranscoded(_ quality: StreamQuality, at position: TimeInterval, audio: MediaStream?,
+                                subtitle: MediaStream?) async throws {
+        guard let part else { throw SessionError.noPlayableVersion }
+        let request = try transcodeRequest(quality, at: position, audio: audio, subtitle: subtitle)
+        let previousPlayer = player
+        // The playing stream's buffer covers the wait; its read-ahead would slow the conversion's start.
+        previousPlayer?.holdReadAhead(true)
+        var source: PlaybackSource?
+        var candidate: (any PlayerAdapter)?
+        let engine: EngineChoice
+        do {
+            let opened: PlaybackSource
+            do {
+                opened = try await backend.transcodedSource(request)
+            } catch let error as MediaError {
+                Self.logger.error("The server refused a conversion: \(String(describing: error), privacy: .public)")
+                throw SessionError.server(error)
+            }
+            source = opened
+            try Task.checkCancellation()
+            var lastError: PlaybackError = .unsupported("no engine for a converted stream")
+            var openedIn: EngineChoice?
+            for choice in [EngineChoice.avPlayer, .mpv] where environment.device.engines.contains(choice) {
+                do {
+                    let next = try makePlayer(choice)
+                    candidate = next
+                    loadingPlayer = next
+                    try await next.load(PlayerSource(source: opened, videoAspectRatio: videoAspectRatio), startAt: position)
+                    openedIn = choice
+                    break
+                } catch let error as PlaybackError {
+                    candidate?.stop()
+                    candidate = nil
+                    loadingPlayer = nil
+                    lastError = error
+                }
+            }
+            guard let openedIn else {
+                Self.logger.error("No engine could play the conversion: \(String(describing: lastError), privacy: .public)")
+                throw SessionError.playback(lastError)
+            }
+            try Task.checkCancellation()
+            engine = openedIn
+        } catch {
+            if let candidate, loadingPlayer === candidate { loadingPlayer = nil }
+            candidate?.stop()
+            if self.player === previousPlayer { previousPlayer?.holdReadAhead(false) }
+            if let source { await backend.stopTranscode(source) }
+            throw error
+        }
+        guard let candidate, let source else { return }
+        loadingPlayer = nil
+        stopObserving()
+        previousPlayer?.stop()
+        let previousTranscode = swapTranscode(source)
+        playbackSessionID = source.playSessionID
+        self.player = candidate
+        self.engine = engine
+        plan = nil
+        state = candidate.state
+        currentTime = starting ?? candidate.currentTime   // a seek during the opening shows its target
+        duration = candidate.duration ?? duration
+        self.subtitle = nil
+        // The server burns in any subtitle, and converts any audio track.
+        subtitleStreams = part.streams.filter { $0.kind == .subtitle }
+        selectedAudio = audio ?? selectedAudio
+        selectedSubtitle = subtitle
+        candidate.setSubtitleStyle(subtitleStyle)
+        observe(candidate)
+        if let previousTranscode { await backend.stopTranscode(previousTranscode) }
+    }
+
+    private func sidecars(for part: MediaPart) -> [SidecarSubtitle] {
+        part.streams.compactMap { stream -> SidecarSubtitle? in
+            guard stream.isExternal, let url = backend.subtitleURL(for: stream) else { return nil }
+            return SidecarSubtitle(id: stream.id, url: url, format: stream.format ?? stream.codec ?? "",
+                                   language: stream.languageTag ?? stream.languageCode, title: stream.displayTitle)
+        }
+    }
+
+    /// The engine track for a backend subtitle stream: sidecars by ID, embedded ones by position
+    /// among the offered embedded streams.
+    static func trackID(for stream: MediaStream, offered: [MediaStream], on player: any PlayerAdapter) -> TrackID? {
+        if stream.isExternal { return TrackID(rawValue: "sidecar-\(stream.id)") }
+        let embedded = offered.filter { !$0.isExternal }
+        let tracks = player.availableSubtitleTracks.filter { !$0.isExternal }
+        return embedded.firstIndex(of: stream).flatMap { tracks.indices.contains($0) ? tracks[$0].id : nil }
     }
 
     // MARK: Tracks
@@ -293,7 +603,14 @@ public final class PlaybackSession {
     /// Switching to audio the current engine can't play (DTS while on AVPlayer) re-plans with that
     /// track and reopens the file in the engine the new plan picks, at the same position.
     public func selectAudio(_ stream: MediaStream) async throws {
+        await switcher.settle()
         guard let player, let engine, let facts else { return }
+        switcher.cancelPending()
+        if !quality.isOriginal {
+            try await reopenInPlace(audio: stream, subtitle: selectedSubtitle)
+            rememberChoice()
+            return
+        }
         let selection = TrackSelection(audio: stream.id, subtitle: selectedSubtitle.map { .stream($0.id) } ?? .off)
         if PlaybackPlanner.engine(engine, plays: stream.id, in: facts) {
             selectAudioTrack(stream, on: player)
@@ -313,9 +630,50 @@ public final class PlaybackSession {
 
     /// nil turns subtitles off.
     public func selectSubtitle(_ stream: MediaStream?) async throws {
+        await switcher.settle()
         guard let player else { return }
+        switcher.cancelPending()
+        if !quality.isOriginal {
+            try await reopenInPlace(audio: selectedAudio, subtitle: stream)
+            rememberChoice()
+            return
+        }
         try await selectSubtitleTrack(stream, on: player)
         rememberChoice()
+    }
+
+    /// A conversion with other tracks (burned in), right away and from right here, like a seek: the
+    /// current stream pauses where it is and the spinner shows while the new one opens there, then
+    /// it plays on (or stays paused). A seek meanwhile is where the new one starts. If it can't
+    /// open, the current stream carries on from where it paused.
+    private func reopenInPlace(audio: MediaStream?, subtitle: MediaStream?) async throws {
+        guard let current = player else { return }
+        let wasPlaying = current.state == .playing || current.state == .buffering
+        // Paused first, then read: the new stream starts on the very frame left on screen.
+        current.pause()
+        let position = current.currentTime
+        reopening = position
+        defer { reopening = nil }
+        stopObserving()
+        state = .loading
+        do {
+            try await switcher.run { [self] in
+                try await openTranscoded(quality, at: position, audio: audio, subtitle: subtitle)
+            }
+        } catch {
+            if player === current {
+                observe(current)
+                state = current.state
+                if wasPlaying { current.play() }
+            }
+            throw error
+        }
+        guard let opened = player else { return }
+        if let target = reopening, abs(target - position) > 0.5 { await opened.seek(to: target) }
+        if wasPlaying {
+            state = .buffering   // the spinner carries on until it plays (its events take over)
+            opened.play()
+        }
     }
 
     public func setSubtitleOffset(_ seconds: Double) {
@@ -342,15 +700,7 @@ public final class PlaybackSession {
             if request == subtitleRequest { selectedSubtitle = nil }
             return
         }
-        let trackID: TrackID?
-        if stream.isExternal {
-            trackID = TrackID(rawValue: "sidecar-\(stream.id)")
-        } else {
-            let embedded = subtitleStreams.filter { !$0.isExternal }
-            let tracks = player.availableSubtitleTracks.filter { !$0.isExternal }
-            trackID = embedded.firstIndex(of: stream).flatMap { tracks.indices.contains($0) ? tracks[$0].id : nil }
-        }
-        guard let trackID, player.availableSubtitleTracks.contains(where: { $0.id == trackID }) else {
+        guard let trackID = Self.trackID(for: stream, offered: subtitleStreams, on: player), player.availableSubtitleTracks.contains(where: { $0.id == trackID }) else {
             throw SessionError.playback(.cannotOpen("subtitle not available"))
         }
         do {
@@ -366,13 +716,17 @@ public final class PlaybackSession {
     private func rememberChoice() {
         onTrackChoice?(TrackChoice(audioLanguage: selectedAudio.flatMap { $0.languageTag ?? $0.languageCode },
                                    subtitleLanguage: selectedSubtitle.flatMap { $0.languageTag ?? $0.languageCode },
-                                   subtitlesOn: selectedSubtitle != nil, subtitleOffset: player?.subtitleOffset ?? 0))
+                                   subtitlesOn: selectedSubtitle != nil, subtitleForced: selectedSubtitle?.forced ?? false,
+                                   subtitleOffset: player?.subtitleOffset ?? 0))
     }
 
     // MARK: Events
 
     private func observe(_ player: any PlayerAdapter) {
         eventTask?.cancel()
+        // A new player's events have nothing to do with a seek on the old one; a seek made while
+        // the file opened is this player's, though.
+        if starting == nil { seekTarget = nil }
         let events = player.events
         eventTask = Task { [weak self] in
             for await event in events {
@@ -391,6 +745,15 @@ public final class PlaybackSession {
     func handle(_ event: PlayerEvent) async {
         guard let player else { return }
         switch event {
+        case let .time(time) where isStale(time): return
+        case let .seeked(time) where isStale(time): return   // an earlier seek's landing
+        case .seeked:
+            seekTarget = nil
+            hidesPicture = false
+        default: break
+        }
+        if case let .state(newState) = event { switcher.playerStateChanged(newState) }
+        switch event {
         case let .state(newState): state = newState
         case let .time(time): currentTime = time
         case let .seeked(time): currentTime = time
@@ -407,14 +770,18 @@ public final class PlaybackSession {
             await report(.buffering, position: player.currentTime)
         case .state(.ended):
             await report(.stopped, position: player.duration ?? player.currentTime)
-            if next != nil, !nextUpDismissed { nextUp = next }
+            if let next, !nextUpDismissed {
+                nextUp = next
+                if autoplayNext { fireAutoplay(next) }
+            }
         case let .time(time):
-            updatePrompts(at: time)
+            switcher.timeChanged(time)
+            await updatePrompts(at: time)
             if player.state == .playing, let lastReport, now() - lastReport >= timelineInterval {
                 await report(.playing, position: time)
             }
         case let .seeked(time):
-            updatePrompts(at: time)
+            await updatePrompts(at: time, seeked: true)
             let state: PlaybackProgress.State = player.state == .playing ? .playing : .paused
             await report(state, position: time)
         default:
@@ -422,7 +789,22 @@ public final class PlaybackSession {
         }
     }
 
-    private func updatePrompts(at time: TimeInterval) {
+    /// How far from a seek's target a time event can be and still come from after it landed.
+    private static let seekTolerance: TimeInterval = 2
+
+    /// A time (or landing) the engine reported for before the session's seek landed: the position
+    /// shows the seek's target until one near it comes (it has landed).
+    private func isStale(_ time: TimeInterval) -> Bool {
+        guard let seekTarget else { return false }
+        if abs(time - seekTarget) <= Self.seekTolerance || now() - seekRequestedAt > Self.seekGiveUp {
+            self.seekTarget = nil
+            hidesPicture = false
+            return false
+        }
+        return true
+    }
+
+    private func updatePrompts(at time: TimeInterval, seeked: Bool = false) async {
         let markers = detail?.markers ?? []
         let duration = player?.duration ?? detail?.item.duration
         let finalCredits = markers.last { $0.kind == .credits && $0.isFinal } ?? markers.last { $0.kind == .credits }
@@ -431,8 +813,21 @@ public final class PlaybackSession {
         let nextUpStart = finalCredits?.start ?? duration.map { $0 - 30 }
         if let next, !nextUpDismissed, let nextUpStart, time >= nextUpStart {
             nextUp = next
+            if autoplayNext {
+                // Counted from the credits; without markers, the file plays to its end first.
+                let countdownEnd = finalCredits.map { $0.start + Self.nextUpCountdown } ?? duration ?? time
+                // Seeking past the countdown is choosing to watch the credits: the end of the file
+                // (`.ended`) plays the next episode instead.
+                if seeked, time >= countdownEnd { autoplayAtEnd = true }
+                let end = autoplayAtEnd ? duration : countdownEnd
+                nextUpAutoplayAt = end.map { end in duration.map { min(end, $0) } ?? end }
+                if let at = nextUpAutoplayAt, time >= at, !seeked { fireAutoplay(next) }
+            }
         } else if nextUp != nil, let nextUpStart, time < nextUpStart {
             nextUp = nil
+            nextUpAutoplayAt = nil
+            autoplayFired = false
+            autoplayAtEnd = false
         }
 
         let current = markers.first { marker in
@@ -441,8 +836,31 @@ public final class PlaybackSession {
                 && !(marker == finalCredits && next != nil)   // the next-up prompt replaces "skip credits"
                 && [.intro, .credits, .commercial].contains(marker.kind)
         }
-        if current != skipMarker { skipMarker = current }
         if let dismissedMarker, !(dismissedMarker.start <= time && time < dismissedMarker.end) { self.dismissedMarker = nil }
+        if let autoSkipped, !(autoSkipped.end <= time && time < autoSkipped.end + 5) { self.autoSkipped = nil }
+
+        if let current, shouldAutoSkip(current, finalCredits: finalCredits) {
+            autoSkippedMarkers.append(current)
+            autoSkipped = current
+            skipMarker = nil
+            await seek(to: current.end)
+            return
+        }
+        if current != skipMarker { skipMarker = current }
+    }
+
+    /// Intro and non-final credits, once each: a marker the user went back into plays.
+    /// The final credits are left to the next-up countdown (or play, for a movie's post-credits).
+    private func shouldAutoSkip(_ marker: Marker, finalCredits: Marker?) -> Bool {
+        guard autoSkip.contains(marker.kind), !autoSkippedMarkers.contains(marker) else { return false }
+        if marker.kind == .credits, marker.isFinal || marker == finalCredits { return false }
+        return true
+    }
+
+    private func fireAutoplay(_ next: MediaItem) {
+        guard !autoplayFired else { return }
+        autoplayFired = true
+        onAutoplayNext?(next)
     }
 
     private func report(_ state: PlaybackProgress.State, position: TimeInterval) async {
@@ -455,6 +873,100 @@ public final class PlaybackSession {
         } catch {
             // Progress is best effort: never interrupt playback for it.
             Self.logger.error("Progress report failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+}
+
+// MARK: Opening streams for the quality switcher
+
+extension PlaybackSession: QualitySwitchHost {
+    func reopen(at quality: StreamQuality, from position: TimeInterval) async throws {
+        if quality.isOriginal {
+            guard let facts, let player else { return }
+            let selection = currentSelection
+            let plan = PlaybackPlanner.plan(facts, environment: plannerEnvironment, preferences: plannerPreferences, choice: selection)
+            try await open(plan, at: position, selection: selection, subtitleOffset: player.subtitleOffset, keepCurrent: true)
+            if let previous = swapTranscode(nil) { await backend.stopTranscode(previous) }
+        } else {
+            try await openTranscoded(quality, at: position, audio: selectedAudio, subtitle: selectedSubtitle)
+        }
+        self.player?.play()
+    }
+
+    func openStandby(_ quality: StreamQuality, at position: TimeInterval,
+                     created: (any PlayerAdapter) -> Void) async throws -> StandbyStream {
+        guard let part, let facts else { throw SessionError.noPlayableVersion }
+        let audio = selectedAudio
+        let subtitle = selectedSubtitle
+        let offset = player?.subtitleOffset ?? 0
+        var standby: (any PlayerAdapter)?
+        var transcode: PlaybackSource?
+        do {
+            let source: PlaybackSource
+            var plan: PlaybackPlan?
+            if quality.isOriginal {
+                plan = PlaybackPlanner.plan(facts, environment: plannerEnvironment, preferences: plannerPreferences,
+                                            choice: currentSelection)
+                source = try await backend.playbackSource(for: part)
+            } else {
+                let request = try transcodeRequest(quality, at: position, audio: audio, subtitle: subtitle)
+                source = try await backend.transcodedSource(request)
+                transcode = source
+            }
+            try Task.checkCancellation()
+            let next = try makePlayer(plan?.engine ?? .avPlayer)
+            standby = next
+            created(next)
+            let sidecars = plan == nil ? [] : sidecars(for: part)
+            try await next.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan,
+                                             videoAspectRatio: videoAspectRatio), startAt: position)
+            try Task.checkCancellation()
+            if let plan {
+                // A conversion has its tracks burned in; the original gets the chosen ones.
+                if let audio { selectAudioTrack(audio, on: next) }
+                next.setSubtitleOffset(offset)
+                let offered = part.streams.filter { $0.kind == .subtitle && plan.subtitles.offered.contains($0.id) }
+                try? await next.selectSubtitleTrack(subtitle.flatMap { Self.trackID(for: $0, offered: offered, on: next) })
+            }
+            next.setSubtitleStyle(subtitleStyle)
+            return StandbyStream(quality: quality, player: next, plan: plan, transcode: transcode,
+                                 playSessionID: source.playSessionID)
+        } catch {
+            standby?.stop()
+            if let transcode { await backend.stopTranscode(transcode) }
+            throw error
+        }
+    }
+
+    func install(_ standby: StandbyStream, play: Bool) {
+        guard let old = player else { return }
+        let next = standby.player
+        // It has been loading ahead at this point: no wait to judge its buffer (a spinner's flash).
+        if play { next.playImmediately() }
+        old.stop()
+        if let previous = swapTranscode(standby.transcode) {
+            let backend = backend
+            Task { await backend.stopTranscode(previous) }
+        }
+        playbackSessionID = standby.playSessionID
+        player = next
+        engine = next.engine
+        plan = standby.plan
+        state = next.state
+        currentTime = next.currentTime
+        subtitle = nil
+        if let part {
+            let offered = standby.plan.map { Set($0.subtitles.offered) }
+            subtitleStreams = part.streams.filter { $0.kind == .subtitle && offered?.contains($0.id) != false }
+        }
+        observe(next)
+    }
+
+    func discard(_ standby: StandbyStream) {
+        standby.player.stop()
+        if let transcode = standby.transcode {
+            let backend = backend
+            Task { await backend.stopTranscode(transcode) }
         }
     }
 }

@@ -173,8 +173,19 @@ final class NativePipeline: @unchecked Sendable {
     /// Audio streams that can't be played (no decoder): they never produce samples.
     private var unplayableAudio: Set<Int32> = []
 
+    /// Network files go through a read-ahead cache (minutes of buffer, measured speed); nil for
+    /// local files, or when it couldn't be created (libavformat's own HTTP then).
+    let cache: ReadAheadCache?
+    /// Guarded by `condition`: the file's average bitrate, for turning cached bytes into seconds.
+    private var fileBitRate: Int64?
+
     init(videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer, plan: PlaybackPlan?,
-         clock: Clock? = nil, onEvent: @escaping @Sendable (Event) -> Void) {
+         clock: Clock? = nil, cacheURL: URL? = nil, headers: [String: String] = [:], onEvent: @escaping @Sendable (Event) -> Void) {
+        if let cacheURL, !cacheURL.isFileURL, NativePipeline.usesReadAhead {
+            cache = try? ReadAheadCache(url: cacheURL, headers: headers, configuration: Self.cacheConfiguration())
+        } else {
+            cache = nil
+        }
         self.clock = clock
         self.videoRenderer = videoRenderer
         self.audioRenderer = audioRenderer
@@ -182,6 +193,20 @@ final class NativePipeline: @unchecked Sendable {
         let formats = plan?.compressedAudio ?? [.ac3, .eac3]
         compressedCodecs = Set(formats.map { $0 == .ac3 ? AV_CODEC_ID_AC3 : AV_CODEC_ID_EAC3 })
         self.onEvent = onEvent
+    }
+
+    /// Off only to compare against libavformat's own HTTP reading.
+    nonisolated(unsafe) static var usesReadAhead = true
+    /// The cache's URLSession setup (tests serve files through a URLProtocol).
+    nonisolated(unsafe) static var cacheConfiguration: @Sendable () -> URLSessionConfiguration = { .default }
+
+    /// Seconds of the file downloaded ahead of the playback position, beyond what is demuxed.
+    /// nil without a cache or a known bitrate.
+    func cachedAhead() -> TimeInterval? {
+        guard let cache else { return nil }
+        let bitRate = condition.withLock { fileBitRate }
+        guard let bitRate, bitRate > 0 else { return nil }
+        return Double(cache.bytesAhead) * 8 / Double(bitRate)
     }
 
     // MARK: Control (any thread)
@@ -414,10 +439,14 @@ final class NativePipeline: @unchecked Sendable {
 
     private func run(url: URL, headers: [String: String], chooseAudio: @Sendable (OpenInfo) -> Int32?) {
         let demuxer = Demuxer(interrupt: interrupt)
+        defer { cache?.close() }
         var videoFormat: VideoFormat?
         var videoStream: Demuxer.Stream?
         do {
-            try demuxer.open(url: url, headers: headers, timeout: 30)
+            try demuxer.open(url: url, headers: headers, timeout: 30, cache: cache)
+            condition.withLock { fileBitRate = demuxer.bitRate ?? demuxer.duration.flatMap { duration in
+                cache?.size(timeout: 0).map { Int64(Double($0) * 8 / max(duration, 1)) }
+            } }
             videoStream = demuxer.streams.first { $0.kind == .video && !$0.isAttachedPicture }
             if let videoStream, let parameters = demuxer.parameters(of: videoStream.index) {
                 let rate = demuxer.context!.pointee.streams[Int(videoStream.index)]!.pointee.avg_frame_rate

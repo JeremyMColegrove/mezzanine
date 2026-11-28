@@ -42,6 +42,22 @@ struct PlexAccountAPI: Sendable {
         return resources.compactValues().compactMap(\.server)
     }
 
+    /// The Plex Home members, including the current one. Empty for an account without a Home.
+    func homeUsers(token: String) async throws -> [HomeUser] {
+        let dto = try await http.decode(PlexHomeUsersDTO.self, from: Endpoint.homeUsers(baseURL, token: token), using: Self.decoder)
+        return (dto.users ?? []).compactValues().map(\.homeUser)
+    }
+
+    /// Becomes another member of the Home. A wrong PIN is refused (UNVERIFIED: assumed HTTP 401/403).
+    func switchUser(uuid: String, pin: String?, token: String) async throws -> AccountSession {
+        do {
+            return try await http.decode(PlexSwitchedUserDTO.self, from: Endpoint.switchUser(baseURL, uuid: uuid, pin: pin, token: token),
+                                         using: Self.decoder).session
+        } catch let error as MediaError where pin != nil && (error == .unauthorized || error == .http(status: 403)) {
+            throw MediaError.wrongPIN
+        }
+    }
+
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -60,6 +76,17 @@ struct PlexAccountAPI: Sendable {
 
         static func user(_ base: URL, token: String) -> PlexRequest {
             PlexRequest(baseURL: base, path: "api/v2/user", token: token)
+        }
+
+        static func homeUsers(_ base: URL, token: String) -> PlexRequest {
+            PlexRequest(baseURL: base, path: "api/v2/home/users", token: token)
+        }
+
+        /// The PIN goes in the query, as Plex's own web app sends it (UNVERIFIED). Never logged:
+        /// the client logs paths only.
+        static func switchUser(_ base: URL, uuid: String, pin: String?, token: String) -> PlexRequest {
+            PlexRequest(method: .post, baseURL: base, path: "api/v2/home/users/\(uuid)/switch",
+                        query: pin.map { [URLQueryItem(name: "pin", value: $0)] } ?? [], token: token)
         }
 
         static func resources(_ base: URL, token: String) -> PlexRequest {

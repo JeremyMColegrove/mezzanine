@@ -128,7 +128,8 @@ public final class NativeEngine: PlayerAdapter {
         lastClockSample = nil
         lastRendererMetrics = nil
         let pipeline = NativePipeline(videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer,
-                                      plan: source.plan, clock: NativePipeline.Clock(synchronizer: synchronizer)) { [weak self] event in
+                                      plan: source.plan, clock: NativePipeline.Clock(synchronizer: synchronizer),
+                                      cacheURL: source.source.url, headers: source.source.headers) { [weak self] event in
             Task { @MainActor in
                 guard let self, self.loadID == load else { return }
                 self.handle(event)
@@ -259,6 +260,9 @@ public final class NativeEngine: PlayerAdapter {
         guard pipeline != nil else { return }
         wantsPlay = false
         synchronizer.rate = 0
+        // Exactly where the clock stopped, not the last tick.
+        let stopped = synchronizer.currentTime().seconds
+        if stopped.isFinite { currentTime = max(0, stopped) }
         if state == .playing || state == .buffering { state = .paused }
         trace.log(at: currentTime, "pause")
     }
@@ -358,9 +362,31 @@ public final class NativeEngine: PlayerAdapter {
     /// For tests: the pipeline's buffering state.
     var pipelineStatus: NativePipeline.Status? { pipeline?.status() }
 
+    public func holdReadAhead(_ held: Bool) {
+        pipeline?.cache?.setHeld(held)
+    }
+
+    /// The read-ahead cache's measured download speed.
+    public var networkSpeed: Double? { pipeline?.cache?.downloadSpeed }
+
+    /// Demuxed plus downloaded-but-not-demuxed, ahead of the clock.
+    public var bufferedAhead: TimeInterval? {
+        guard let pipeline else { return nil }
+        let status = pipeline.status()
+        if status.endOfFile || pipeline.cache?.reachedEnd == true { return .infinity }
+        let demuxed = max(0, status.bufferedUntil - currentTime)
+        guard pipeline.cache != nil else { return demuxed }
+        return pipeline.cachedAhead().map { demuxed + $0 }
+    }
+
     public var diagnostics: [(label: String, value: String)] {
         guard let openInfo else { return [] }
         var rows: [(label: String, value: String)] = []
+        if let speed = networkSpeed { rows.append(("Network", String(format: "%.1f Mbps", speed / 1_000_000))) }
+        if let ahead = bufferedAhead {
+            rows.append(("Buffered", ahead.isInfinite ? "to the end" : String(format: "%.0f s ahead", ahead)
+                         + (pipeline?.cache?.isFull == true ? " (full)" : "")))
+        }
         if openInfo.convertsProfile7 {
             rows.append(("Dolby Vision", "profile 7 → 8.1 (enhancement layer dropped)"))
         } else if openInfo.isDolbyVision {

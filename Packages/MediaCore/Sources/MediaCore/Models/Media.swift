@@ -38,10 +38,29 @@ public struct MediaPart: Sendable, Equatable, Codable {
     public var file: String?
     /// Only filled in by item detail.
     public var streams: [MediaStream] = []
+    /// The server has made scrubber pictures for this file (`MediaServerBackend.previewThumbnails`).
+    public var hasPreviewThumbnails = false
 
     public init(id: String, key: String) {
         self.id = id
         self.key = key
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, key, duration, size, container, file, streams, hasPreviewThumbnails
+    }
+
+    /// `hasPreviewThumbnails` may be missing (cached and canonical copies made before it existed).
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        key = try container.decode(String.self, forKey: .key)
+        duration = try container.decodeIfPresent(TimeInterval.self, forKey: .duration)
+        size = try container.decodeIfPresent(Int64.self, forKey: .size)
+        self.container = try container.decodeIfPresent(String.self, forKey: .container)
+        file = try container.decodeIfPresent(String.self, forKey: .file)
+        streams = try container.decodeIfPresent([MediaStream].self, forKey: .streams) ?? []
+        hasPreviewThumbnails = try container.decodeIfPresent(Bool.self, forKey: .hasPreviewThumbnails) ?? false
     }
 }
 

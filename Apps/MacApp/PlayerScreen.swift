@@ -12,13 +12,16 @@ struct PlayerScreen: View {
     @State private var controlsVisible = true
     @State private var lastActivity = Date()
     @State private var scrubTime: TimeInterval?
+    /// Buffering has lasted long enough to show (`PlayerModel.spinnerDelay`), or the file is opening.
+    @State private var showsSpinner = false
     @State private var showsOptions = false
     @FocusState private var focused: Bool
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VideoSurface(layer: model.videoLayer) { model.videoLayerAttached() }
+            VideoSurface(layer: model.videoLayer, standbyLayer: model.standbyVideoLayer,
+                         attached: { model.videoLayerAttached() }, standbyAttached: { model.standbyLayerAttached() })
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             WindowAspectLock(aspectRatio: model.videoAspectRatio)
@@ -32,28 +35,19 @@ struct PlayerScreen: View {
             }
 
             if let text = model.subtitleText {
-                VStack {
-                    Spacer()
-                    SubtitleOverlay(text: text)
-                        .padding(.bottom, controlsVisible ? 130 : 48)
-                        .animation(.easeOut(duration: 0.2), value: controlsVisible)
-                }
+                SubtitleOverlay(text: text, style: model.subtitleStyle, aspectRatio: model.videoAspectRatio,
+                                controlsVisible: controlsVisible)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
             }
 
-            if model.isBuffering, !model.isFailed {
-                VStack(spacing: 14) {
-                    ProgressView().controlSize(.large).tint(.white)
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        if let detail = model.bufferingDetail {
-                            Text(detail)
-                                .font(.callout)
-                                .foregroundStyle(.white.opacity(0.8))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(.black.opacity(0.5), in: Capsule())
-                        }
-                    }
-                }
+            if model.hidesPicture {
+                // Over the video and its subtitles; the spinner and controls stay on top.
+                Color.black.ignoresSafeArea().allowsHitTesting(false)
+            }
+
+            if showsSpinner, model.isBuffering, !model.isFailed {
+                ProgressView().controlSize(.large).tint(.white)
             }
 
             if case let .failed(alert) = model.phase {
@@ -79,6 +73,13 @@ struct PlayerScreen: View {
         .focused($focused)
         .onAppear { focused = true }
         .onContinuousHover { _ in noteActivity() }
+        .onChange(of: model.subtitleStyle) { model.subtitleStyleChanged() }
+        .task(id: model.isBuffering) {
+            // Opening shows the spinner at once; a stall only once it lasts (not a resume's blip).
+            guard model.isBuffering else { return showsSpinner = false }
+            if !model.isOpening { try? await Task.sleep(for: PlayerModel.spinnerDelay) }
+            if !Task.isCancelled, model.isBuffering { showsSpinner = true }
+        }
         .onKeyPress(keys: [.space, .leftArrow, .rightArrow, .escape]) { press in handle(press) }
         .onKeyPress(characters: CharacterSet(charactersIn: "safidSAFID")) { press in handle(press) }
         .task(id: lastActivity) {
@@ -95,8 +96,33 @@ struct PlayerScreen: View {
             Spacer()
             HStack {
                 Spacer()
-                if let next = model.nextUp {
-                    NextUpCard(item: next, play: model.playNext, dismiss: model.dismissNextUp)
+                if let lower = model.qualitySuggestion {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Playback keeps pausing to load").font(.headline)
+                        Text("Switch to \(PlayerModel.qualityTitle(lower))? The server converts the file to fit your connection.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        HStack {
+                            Button("Switch") { model.selectQuality(lower) }
+                                .buttonStyle(.borderedProminent)
+                                .keyboardShortcut(.return, modifiers: [])
+                            Button("Keep Original", action: model.dismissQualitySuggestion)
+                        }
+                    }
+                    .padding(16)
+                    .frame(width: 320, alignment: .leading)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                } else if let next = model.nextUp {
+                    NextUpCard(item: next, countdown: model.nextUpCountdown, play: model.playNext, dismiss: model.dismissNextUp)
+                } else if let skipped = model.autoSkippedTitle {
+                    HStack(spacing: 12) {
+                        Text(skipped).font(.callout.weight(.medium))
+                        Button("Watch", action: model.watchSkipped)
+                            .keyboardShortcut(.return, modifiers: [])
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .transition(.opacity)
                 } else if let skip = model.skipTitle {
                     Button(skip) { model.skip() }
                         .buttonStyle(.borderedProminent)
@@ -263,31 +289,53 @@ private extension PlayerModel {
 
 /// Hosts the engine's layer (AVPlayerLayer, MPV's Metal layer, the native display layer) and
 /// keeps it sized to the view.
+/// Hosts the playing engine's layer, and under it the layer of the stream that will take over
+/// (`PlayerModel.standbyVideoLayer`): in a window already, so its first frame is up when it does.
 private struct VideoSurface: NSViewRepresentable {
     let layer: CALayer?
+    let standbyLayer: CALayer?
     let attached: () -> Void
+    let standbyAttached: () -> Void
 
     func makeNSView(context: Context) -> HostView {
         let view = HostView()
-        view.attached = attached
-        view.videoLayer = layer
+        update(view)
         return view
     }
 
     func updateNSView(_ view: HostView, context: Context) {
+        update(view)
+    }
+
+    private func update(_ view: HostView) {
         view.attached = attached
-        view.videoLayer = layer
+        view.standbyAttached = standbyAttached
+        view.setLayers(main: layer, standby: standbyLayer)
     }
 
     final class HostView: NSView {
         var attached: () -> Void = {}
-        var videoLayer: CALayer? {
-            didSet {
-                guard videoLayer !== oldValue else { return }
-                oldValue?.removeFromSuperlayer()
-                if let videoLayer { layer?.addSublayer(videoLayer) }
-                relayout()
-                if window != nil, videoLayer != nil { attached() }
+        var standbyAttached: () -> Void = {}
+        private(set) var videoLayer: CALayer?
+        private var standbyLayer: CALayer?
+
+        /// The standby layer becomes the main one when a switch completes: it is moved, not re-added.
+        func setLayers(main: CALayer?, standby: CALayer?) {
+            guard main !== videoLayer || standby !== standbyLayer else { return }
+            let keep: [CALayer] = [main, standby].compactMap { $0 }
+            for old in [videoLayer, standbyLayer].compactMap({ $0 }) where !keep.contains(where: { $0 === old }) {
+                old.removeFromSuperlayer()
+            }
+            let mainChanged = main !== videoLayer
+            let standbyChanged = standby !== standbyLayer
+            videoLayer = main
+            standbyLayer = standby
+            if let standby { layer?.insertSublayer(standby, at: 0) }
+            if let main { layer?.addSublayer(main) }   // on top
+            relayout()
+            if window != nil {
+                if mainChanged, main != nil { attached() }
+                if standbyChanged, standby != nil { standbyAttached() }
             }
         }
 
@@ -309,6 +357,7 @@ private struct VideoSurface: NSViewRepresentable {
             super.viewDidMoveToWindow()
             relayout()
             if window != nil, videoLayer != nil { attached() }
+            if window != nil, standbyLayer != nil { standbyAttached() }
         }
 
 
@@ -318,24 +367,80 @@ private struct VideoSurface: NSViewRepresentable {
         }
 
         private func relayout() {
-            guard let videoLayer else { return }
-            PlayerModel.layoutVideo(videoLayer, bounds: bounds, scale: window?.backingScaleFactor ?? 2)
+            for layer in [videoLayer, standbyLayer].compactMap({ $0 }) {
+                PlayerModel.layoutVideo(layer, bounds: bounds, scale: window?.backingScaleFactor ?? 2)
+            }
         }
     }
 }
 
+/// Text subtitles in the user's style, sized to the picture (not the window) and kept near its
+/// bottom edge, above the controls while they show.
 private struct SubtitleOverlay: View {
     let text: AttributedString
+    let style: SubtitleStyle
+    let aspectRatio: Double?
+    let controlsVisible: Bool
 
     var body: some View {
+        GeometryReader { geometry in
+            let video = SubtitleImagesOverlay.videoRect(in: geometry.size, aspectRatio: aspectRatio)
+            let margin = max(video.height * 0.06, geometry.size.height - video.maxY + 24)
+            VStack {
+                Spacer()
+                StyledSubtitleText(text: text, style: style, videoHeight: video.height)
+                    .frame(maxWidth: video.width * 0.9)
+                    .padding(.bottom, controlsVisible ? max(margin, 130) : margin)
+                    .animation(.easeOut(duration: 0.2), value: controlsVisible)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// One subtitle in a `SubtitleStyle`: letter height a share of the picture's height, the chosen
+/// colour, edge and background box. Also the Settings preview.
+struct StyledSubtitleText: View {
+    let text: AttributedString
+    let style: SubtitleStyle
+    let videoHeight: CGFloat
+
+    var body: some View {
+        let size = max(12, videoHeight * style.size.heightFraction)
+        let rgb = style.color.rgb
         Text(text)
-            .font(.system(size: 30, weight: .medium))
-            .foregroundStyle(.white)
+            .font(.system(size: size, weight: .medium))
+            .foregroundStyle(Color(red: rgb.red, green: rgb.green, blue: rgb.blue))
             .multilineTextAlignment(.center)
-            .shadow(color: .black, radius: 2)
-            .shadow(color: .black.opacity(0.8), radius: 5)
-            .padding(.horizontal, 60)
+            .modifier(SubtitleEdge(edge: style.edge, size: size))
+            .padding(.horizontal, style.background == .none ? 0 : size * 0.35)
+            .padding(.vertical, style.background == .none ? 0 : size * 0.12)
+            .background(.black.opacity(style.background.opacity), in: RoundedRectangle(cornerRadius: size * 0.15))
             .accessibilityLabel(String(text.characters))
+    }
+}
+
+private struct SubtitleEdge: ViewModifier {
+    let edge: SubtitleStyle.Edge
+    let size: CGFloat
+
+    func body(content: Content) -> some View {
+        switch edge {
+        case .outline:
+            // Four hard shadows make an outline.
+            let width = max(1, size * 0.05)
+            content
+                .shadow(color: .black, radius: 0, x: width, y: width)
+                .shadow(color: .black, radius: 0, x: -width, y: -width)
+                .shadow(color: .black, radius: 0, x: width, y: -width)
+                .shadow(color: .black, radius: 0, x: -width, y: width)
+        case .dropShadow:
+            content
+                .shadow(color: .black, radius: 2)
+                .shadow(color: .black.opacity(0.8), radius: size * 0.15)
+        case .none:
+            content
+        }
     }
 }
 
@@ -458,6 +563,8 @@ private struct Scrubber: View {
     let model: PlayerModel
     @Binding var scrubTime: TimeInterval?
     let activity: () -> Void
+    /// Where the pointer is over the bar (shows the time and the server's preview picture).
+    @State private var hoverTime: TimeInterval?
 
     var body: some View {
         GeometryReader { geometry in
@@ -479,18 +586,36 @@ private struct Scrubber: View {
                     .frame(width: scrubTime == nil ? 12 : 16)
                     .offset(x: width * fraction - (scrubTime == nil ? 6 : 8))
                     .shadow(radius: 2)
-                if let scrubTime {
-                    Text(label(at: scrubTime))
-                        .font(.caption.monospacedDigit().weight(.semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4))
+                if let shown = scrubTime ?? hoverTime {
+                    let x = width * min(1, max(0, shown / duration))
+                    if let image = model.previewImage(at: shown) {
+                        let size = Self.previewSize(image)
+                        VStack(spacing: 4) {
+                            Image(decorative: image, scale: 1)
+                                .resizable()
+                                .frame(width: size.width, height: size.height)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
+                            timeLabel(shown)
+                        }
                         .fixedSize()
-                        .offset(x: min(max(0, width * fraction - 40), width - 80), y: -24)
+                        .frame(width: size.width)
+                        .offset(x: min(max(0, x - size.width / 2), max(0, width - size.width)), y: -(size.height + 30) / 2 - 14)
+                    } else {
+                        timeLabel(shown)
+                            .fixedSize()
+                            .offset(x: min(max(0, x - 40), width - 80), y: -24)
+                    }
                 }
             }
             .frame(height: 20)
             .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case let .active(location): hoverTime = min(1, max(0, location.x / width)) * duration
+                case .ended: hoverTime = nil
+                }
+            }
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
@@ -499,7 +624,9 @@ private struct Scrubber: View {
                     }
                     .onEnded { value in
                         model.seek(to: min(1, max(0, value.location.x / width)) * duration)
-                        scrubTime = nil
+                        // After the seek has started (main-actor tasks run in order), which shows its
+                        // target at once: dropping the drag position now would flash the old time.
+                        Task { scrubTime = nil }
                     }
             )
         }
@@ -510,6 +637,21 @@ private struct Scrubber: View {
         .accessibilityAdjustableAction { direction in
             model.seek(by: direction == .increment ? 10 : -10)
         }
+    }
+
+    private func timeLabel(_ time: TimeInterval) -> some View {
+        Text(label(at: time))
+            .font(.caption.monospacedDigit().weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4))
+    }
+
+    /// Plex's pictures are small (320 px wide); shown 240 pt wide in their own shape.
+    static func previewSize(_ image: CGImage) -> CGSize {
+        let width: CGFloat = 240
+        let ratio = image.width > 0 ? CGFloat(image.height) / CGFloat(image.width) : 9.0 / 16
+        return CGSize(width: width, height: (width * ratio).rounded())
     }
 
     /// The time, plus the chapter's title when it has one.
@@ -567,11 +709,16 @@ private struct OptionsPanel: View {
                 }
             }
             Section("Quality") {
-                Picker("Quality", selection: .constant(model.selectedQuality)) {
-                    ForEach(model.qualityOptions, id: \.self) { Text($0).tag($0) }
+                Picker("Quality", selection: Binding(get: { model.selectedQualityOption }, set: { model.selectQualityOption($0) })) {
+                    ForEach(model.qualityOptions) { Text(model.title(for: $0)).tag($0) }
                 }
                 .labelsHidden()
-                Text("The original file, direct from the server.").font(.caption).foregroundStyle(.secondary)
+                Text(model.selectedQualityOption == .auto
+                     ? "The original file while your connection keeps up; a lower quality from the server when it can't, switched before playback would stop."
+                     : model.selectedQuality.isOriginal
+                     ? "The original file, direct from the server."
+                     : "Converted by the server to fit a slower connection. Picture and sound are reduced.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -626,12 +773,19 @@ private struct StatsOverlay: View {
 
 private struct NextUpCard: View {
     let item: MediaItem
+    /// Seconds until it plays by itself; nil without autoplay.
+    let countdown: Int?
     let play: () -> Void
     let dismiss: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Up Next").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(countdown.map { "Up Next in \($0)" } ?? "Up Next")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+                .animation(.default, value: countdown)
             Text(ItemText.episodeLabel(item, includeTitle: true)).font(.headline).lineLimit(2)
             HStack {
                 Button("Play Now", action: play)

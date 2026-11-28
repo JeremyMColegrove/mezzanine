@@ -503,3 +503,55 @@ private func p7(enhancementLayer: MediaFacts.EnhancementLayer? = nil) -> MediaFa
     }
 }
 
+
+/// `SubtitleMode`: which subtitle comes on by itself, given the audio's language.
+@Suite struct SubtitleModeTests {
+    /// English and Japanese audio; English forced + full, Japanese full.
+    static func facts(audio: String?) -> MediaFacts {
+        Make.facts("mkv", [
+            Make.video("hevc"), Make.audio("a", "eac3", language: audio),
+            Make.subtitle("en-forced", "srt", language: "en", forced: true),
+            Make.subtitle("en-full", "srt", language: "en"),
+            Make.subtitle("ja-full", "srt", language: "ja"),
+            Make.subtitle("ja-forced", "srt", language: "ja", forced: true),
+        ])
+    }
+
+    static func pick(_ mode: SubtitleMode, audio: String?, subtitles: String? = "en") -> String? {
+        PlaybackPlanner.plan(facts(audio: audio), environment: tv,
+                             preferences: PlaybackPreferences(subtitleLanguage: subtitles, subtitleMode: mode)).subtitles.streamID
+    }
+
+    @Test(arguments: [
+        // mode, audio, subtitle language, expected
+        (SubtitleMode.off, "ja", "en", nil),
+        (.always, "en", "en", "en-full"),
+        (.always, "ja", "en", "en-full"),
+        (.forcedOnly, "ja", "en", "en-forced"),
+        (.forcedOnly, "en", "en", "en-forced"),
+        (.automatic, "ja", "en", "en-full"),    // foreign audio: full subtitles
+        (.automatic, "eng", "en", "en-forced"), // own language: forced lines only
+        (.automatic, nil, "en", "en-forced"),   // unknown audio language: treated as own
+        (.automatic, "und", "en", "en-forced"),
+        (.automatic, "ja", nil, "ja-forced"),   // no subtitle language: forced in the audio's language
+        (.forcedOnly, "ja", "de", "ja-forced"), // none in German: forced in the audio's language
+        (.always, "ja", "de", nil),
+    ] as [(SubtitleMode, String?, String?, String?)])
+    func picks(mode: SubtitleMode, audio: String?, subtitles: String?, expected: String?) {
+        #expect(Self.pick(mode, audio: audio, subtitles: subtitles) == expected)
+    }
+
+    @Test func automaticWithoutAForcedTrackShowsNothingForOwnLanguage() {
+        var facts = Self.facts(audio: "en")
+        facts.streams.removeAll { $0.forced }
+        let plan = PlaybackPlanner.plan(facts, environment: tv, preferences: PlaybackPreferences(subtitleLanguage: "en", subtitleMode: .automatic))
+        #expect(plan.subtitles.streamID == nil)
+    }
+
+    @Test func anExplicitChoiceBeatsTheMode() {
+        let plan = PlaybackPlanner.plan(Self.facts(audio: "en"), environment: tv,
+                                        preferences: PlaybackPreferences(subtitleLanguage: "en", subtitleMode: .off),
+                                        choice: TrackSelection(subtitle: .stream("ja-full")))
+        #expect(plan.subtitles.streamID == "ja-full")
+    }
+}

@@ -38,6 +38,10 @@ enum UserMessage {
             // Retrying gets the same response.
             return AlertContent(title: "Unexpected Response",
                                 message: "The server sent a response this version of Streamarr doesn't understand.")
+        case .wrongPIN:
+            return AlertContent(title: "Wrong PIN", message: "That PIN isn't right. Try again.")
+        case .unsupported:
+            return AlertContent(title: "Not Available", message: "\(service) doesn't support this.")
         case let .http(status):
             return AlertContent(title: "Something Went Wrong", message: "The server returned an error (\(status)). Please try again.",
                                 retryTitle: "Try Again")

@@ -98,13 +98,14 @@ import Testing
 @MainActor
 @Suite struct LibraryModelTests {
     func model(servers: [MediaServer], backends: [FakeLibraryServer], settings: AppSettings? = nil,
-               players: PlayerBox = PlayerBox()) throws -> (LibraryModel, FakeAccountProvider) {
+               players: PlayerBox = PlayerBox(), speed: Double? = nil,
+               speedDelay: Duration = .zero) throws -> (LibraryModel, FakeAccountProvider) {
         let provider = FakeAccountProvider()
         provider.serverList.withLock { $0 = .success(servers) }
         provider.backends.withLock { map in for backend in backends { map[backend.serverID] = backend } }
         let library = LibraryModel(session: AccountSession(account: .sample, token: "t"), provider: provider,
                                    store: try LibraryStore.inMemory(), settings: settings ?? AppSettings(store: InMemorySettingsStore()),
-                                   playback: .fake(players))
+                                   playback: .fake(players, speed: speed, speedDelay: speedDelay))
         return (library, provider)
     }
 

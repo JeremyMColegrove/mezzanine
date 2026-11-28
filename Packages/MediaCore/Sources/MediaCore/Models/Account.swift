@@ -86,3 +86,31 @@ public struct ClientInfo: Sendable, Equatable {
         self.deviceName = deviceName
     }
 }
+
+/// A member of the account's household (Plex Home): each has their own watch history, and managed
+/// members may see only some libraries.
+public struct HomeUser: Sendable, Equatable, Identifiable, Codable {
+    /// The backend's ID for switching to this user.
+    public let id: String
+    /// The same user's `Account.id`, when the backend gives it (to recognise the signed-in user).
+    public let accountID: String?
+    public let name: String
+    public let avatar: URL?
+    /// The household's administrator (the account owner).
+    public let isAdmin: Bool
+    /// Switching to this user needs their PIN.
+    public let isProtected: Bool
+    /// A managed user (restricted content, no sign-in of their own).
+    public let isRestricted: Bool
+
+    public init(id: String, accountID: String? = nil, name: String, avatar: URL? = nil, isAdmin: Bool = false,
+                isProtected: Bool = false, isRestricted: Bool = false) {
+        self.id = id
+        self.accountID = accountID
+        self.name = name
+        self.avatar = avatar
+        self.isAdmin = isAdmin
+        self.isProtected = isProtected
+        self.isRestricted = isRestricted
+    }
+}

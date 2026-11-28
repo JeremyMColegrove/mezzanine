@@ -26,6 +26,9 @@ struct StreamarrMacApp: App {
                     .disabled(model.library == nil)
             }
             CommandMenu("Account") {
+                Button("Switch User…") { model.showsUserSwitcher = true }
+                    .keyboardShortcut("u", modifiers: [.command, .shift])
+                    .disabled({ if case .signedIn = model.phase { false } else { true } }())
                 Button("Sign Out") { model.signOut() }
                     .disabled({ if case .signedIn = model.phase { false } else { true } }())
             }

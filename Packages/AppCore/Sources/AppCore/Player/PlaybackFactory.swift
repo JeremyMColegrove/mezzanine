@@ -7,11 +7,19 @@ import PlaybackKit
 public struct PlaybackFactory: Sendable {
     let environment: @MainActor @Sendable () -> PlaybackEnvironment
     let makePlayer: @MainActor @Sendable (EngineChoice) throws -> any PlayerAdapter
+    /// Measures the connection before a title starts (nil: don't). Tests pass a fake.
+    let measureSpeed: (@Sendable (PlaybackSource) async -> Double?)?
+    /// Watches this device's network to forget speeds when it changes (off in tests).
+    let watchesNetwork: Bool
 
     init(environment: @escaping @MainActor @Sendable () -> PlaybackEnvironment,
-         makePlayer: @escaping @MainActor @Sendable (EngineChoice) throws -> any PlayerAdapter) {
+         makePlayer: @escaping @MainActor @Sendable (EngineChoice) throws -> any PlayerAdapter,
+         measureSpeed: (@Sendable (PlaybackSource) async -> Double?)? = { await NetworkEstimates.measure($0) },
+         watchesNetwork: Bool = true) {
         self.environment = environment
         self.makePlayer = makePlayer
+        self.measureSpeed = measureSpeed
+        self.watchesNetwork = watchesNetwork
     }
 
     @MainActor

@@ -40,6 +40,8 @@ public final class LibraryModel {
     public let sync: SyncCoordinator
     public let store: LibraryStore
     public let settings: AppSettings
+    /// Connection speed per server, shared by every title played (Auto quality).
+    let network: NetworkEstimates
 
     let session: AccountSession
     private let provider: any AccountProvider
@@ -59,6 +61,7 @@ public final class LibraryModel {
         self.store = store
         self.settings = settings
         self.playback = playback
+        network = NetworkEstimates(watchesNetwork: playback.watchesNetwork)
         sync = SyncCoordinator(store: store, policy: syncPolicy)
         sync.didChange = { [weak self] _ in self?.cacheChanged() }
     }

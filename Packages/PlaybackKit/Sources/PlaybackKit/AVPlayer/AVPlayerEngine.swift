@@ -18,6 +18,56 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
 
     /// For the video layer (`AVPlayerLayer`) of the player view.
     public let player = AVPlayer()
+
+    /// The network's speed over the last few seconds of downloading: bytes over time spent
+    /// transferring, from the access log. (Its own `observedBitrate` averages the whole log event,
+    /// so it would lag far behind a connection that recovered.) Between downloads, the last figure.
+    public var networkSpeed: Double? {
+        guard let events = player.currentItem?.accessLog()?.events, !events.isEmpty else { return nil }
+        let total = TransferTotal(bytes: events.reduce(0) { $0 + $1.numberOfBytesTransferred },
+                                  seconds: events.reduce(0) { $0 + max(0, $1.transferDuration) })
+        let now = ProcessInfo.processInfo.systemUptime
+        if let last = transfers.last, total.bytes < last.total.bytes { transfers = [] }   // another item
+        if transfers.last?.total != total { transfers.append((now, total)) }
+        // Keep the window, plus the newest sample before it as the baseline.
+        if let firstInWindow = transfers.firstIndex(where: { now - $0.at <= Self.speedWindow }), firstInWindow > 1 {
+            transfers.removeFirst(firstInWindow - 1)
+        }
+        if let first = transfers.first?.total, let last = transfers.last?.total,
+           last.seconds - first.seconds > 0.05, last.bytes > first.bytes {
+            recentSpeed = Double(last.bytes - first.bytes) * 8 / (last.seconds - first.seconds)
+        } else if recentSpeed == nil, let rate = events.last?.observedBitrate, rate > 0 {
+            recentSpeed = rate
+        }
+        return recentSpeed
+    }
+    private struct TransferTotal: Equatable {
+        var bytes: Int64
+        var seconds: Double
+    }
+    private var transfers: [(at: TimeInterval, total: TransferTotal)] = []
+    private var recentSpeed: Double?
+    /// The speed is judged over this many seconds of playback.
+    private static let speedWindow: TimeInterval = 8
+
+    /// `setForwardBuffer`; nil: AVPlayer's own choice.
+    private var forwardBuffer: TimeInterval?
+
+    public func setForwardBuffer(_ seconds: TimeInterval?) {
+        forwardBuffer = seconds
+        item?.preferredForwardBufferDuration = seconds ?? 0
+    }
+
+    public var bufferedAhead: TimeInterval? {
+        guard let item = player.currentItem else { return nil }
+        let now = item.currentTime().seconds
+        for value in item.loadedTimeRanges {
+            let range = value.timeRangeValue
+            let start = range.start.seconds, end = (range.start + range.duration).seconds
+            if start <= now + 0.5, now <= end { return max(0, end - now) }
+        }
+        return 0
+    }
     private let sidecarLoader: SidecarLoader
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.AVPlayer")
 
@@ -92,6 +142,9 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         state = .loading
         let asset = AVURLAsset(url: source.source.url)
         let item = AVPlayerItem(asset: asset)
+        item.preferredForwardBufferDuration = forwardBuffer ?? 0
+        transfers = []
+        recentSpeed = nil
         let output = AVPlayerItemLegibleOutput(mediaSubtypesForNativeRepresentation: [])
         output.suppressesPlayerRendering = true
         output.setDelegate(self, queue: .main)
@@ -210,7 +263,16 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         }
     }
 
-    public func pause() { player.pause() }
+    public func playImmediately() {
+        guard item != nil, state != .ended else { return play() }
+        player.playImmediately(atRate: 1)
+    }
+
+    public func pause() {
+        player.pause()
+        // Exactly where it stopped: the periodic time can be a few frames behind the picture.
+        if item != nil { currentTime = player.currentTime().seconds }
+    }
 
     public func seek(to time: TimeInterval) async {
         guard item != nil else { return }

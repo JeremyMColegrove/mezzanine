@@ -16,6 +16,17 @@ public protocol AccountProvider: Sendable {
     func servers(for session: AccountSession) async throws -> [MediaServer]
     /// Chooses a working connection to `server` and returns a client for it.
     func connect(to server: MediaServer, session: AccountSession) async throws -> any MediaServerBackend
+    /// The household's members (Plex Home); empty when the account has none or the backend has no such thing.
+    func homeUsers(for session: AccountSession) async throws -> [HomeUser]
+    /// Becomes `user`, from any member's session. Throws `MediaError.wrongPIN` for a wrong PIN.
+    func switchUser(to user: HomeUser, pin: String?, from session: AccountSession) async throws -> AccountSession
+}
+
+public extension AccountProvider {
+    func homeUsers(for session: AccountSession) async throws -> [HomeUser] { [] }
+    func switchUser(to user: HomeUser, pin: String?, from session: AccountSession) async throws -> AccountSession {
+        throw MediaError.unsupported
+    }
 }
 
 /// Everything the app needs from one media server. All values are in MediaCore's units:
@@ -44,10 +55,20 @@ public protocol MediaServerBackend: Sendable {
     func subtitleURL(for stream: MediaStream) -> URL?
     func reportProgress(_ progress: PlaybackProgress) async throws
     func markWatched(_ id: ItemID, watched: Bool) async throws
+    /// The scrubber pictures for `part`, when `part.hasPreviewThumbnails`; nil when there are none.
+    func previewThumbnails(for part: MediaPart) async throws -> PreviewThumbnails?
+    /// A stream the server converts to `request.quality` (HLS, H.264), from the start of the file.
+    /// Throws `MediaError.unsupported` when the backend can't convert.
+    func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource
+    /// Tells the server it can stop converting (best effort).
+    func stopTranscode(_ source: PlaybackSource) async
 }
 
 public extension MediaServerBackend {
     var connectionKind: ServerConnection.Kind? { nil }
+    func previewThumbnails(for part: MediaPart) async throws -> PreviewThumbnails? { nil }
+    func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource { throw MediaError.unsupported }
+    func stopTranscode(_ source: PlaybackSource) async {}
 
     func items(in library: Library) -> AsyncThrowingStream<[MediaItem], Error> {
         items(in: library, type: nil, updatedSince: nil)

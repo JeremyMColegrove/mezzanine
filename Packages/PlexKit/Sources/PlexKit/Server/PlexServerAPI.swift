@@ -174,6 +174,18 @@ struct PlexServerAPI: MediaServerBackend {
         connection.baseURL.plexURL(path: path, query: query + [URLQueryItem(name: "X-Plex-Token", value: token)])
     }
 
+    // MARK: Preview thumbnails
+
+    func previewThumbnails(for part: MediaPart) async throws -> PreviewThumbnails? {
+        guard part.hasPreviewThumbnails else { return nil }
+        let data = try await http.data(for: Endpoint.previewIndex(self, partID: part.id))
+        do {
+            return try BIFParser.parse(data)
+        } catch {
+            throw MediaError.decoding(underlying: String(describing: error))
+        }
+    }
+
     // MARK: Progress
 
     func reportProgress(_ progress: PlaybackProgress) async throws {
@@ -189,6 +201,13 @@ struct PlexServerAPI: MediaServerBackend {
     enum Endpoint {
         static func request(_ api: PlexServerAPI, _ path: String, _ query: [URLQueryItem] = []) -> PlexRequest {
             PlexRequest(baseURL: api.connection.baseURL, path: path, query: query, token: api.token)
+        }
+
+        /// The preview thumbnails (BIF) of a part. A few MB for a movie, so a longer timeout.
+        static func previewIndex(_ api: PlexServerAPI, partID: String) -> PlexRequest {
+            var request = request(api, "/library/parts/\(partID)/indexes/sd")
+            request.timeout = 60
+            return request
         }
 
         static func sections(_ api: PlexServerAPI) -> PlexRequest {

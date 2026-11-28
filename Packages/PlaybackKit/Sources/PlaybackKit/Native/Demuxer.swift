@@ -27,6 +27,11 @@ final class Demuxer {
     /// The file's own start time, subtracted from every timestamp so playback times start at 0.
     private(set) var startTime: TimeInterval = 0
     private(set) var duration: TimeInterval?
+    /// The file's average bitrate (bits per second), when the container says.
+    private(set) var bitRate: Int64?
+    /// Custom I/O over a `ReadAheadCache` (network files); freed on close.
+    private var io: UnsafeMutablePointer<AVIOContext>?
+    private var ioSource: CacheIOSource?
 
     init(interrupt: InterruptFlag) {
         self.interrupt = interrupt
@@ -39,16 +44,32 @@ final class Demuxer {
     deinit { close() }
 
     /// Opens `url` and reads the stream headers. Throws `PlaybackError.cannotOpen` (or `.network`).
-    func open(url: URL, headers: [String: String], timeout: TimeInterval) throws {
+    /// With `cache`, the file is read through it (network files) instead of libavformat's HTTP.
+    func open(url: URL, headers: [String: String], timeout: TimeInterval, cache: ReadAheadCache? = nil) throws {
         close()
         var context = avformat_alloc_context()
         guard context != nil else { throw PlaybackError.engine("out of memory") }
         context!.pointee.interrupt_callback = AVIOInterruptCB(
             callback: InterruptFlag.callback, opaque: Unmanaged.passUnretained(interrupt).toOpaque())
+        if let cache {
+            let source = CacheIOSource(cache: cache, interrupt: interrupt)
+            let size: Int32 = 256 * 1024
+            guard let buffer = av_malloc(Int(size)),
+                  let io = avio_alloc_context(buffer.assumingMemoryBound(to: UInt8.self), size, 0,
+                                              Unmanaged.passUnretained(source).toOpaque(),
+                                              CacheIOSource.read, nil, CacheIOSource.seek) else {
+                avformat_free_context(context)
+                throw PlaybackError.engine("out of memory")
+            }
+            self.io = io
+            ioSource = source
+            context!.pointee.pb = io
+            context!.pointee.flags |= AVFMT_FLAG_CUSTOM_IO
+        }
 
         var options: OpaquePointer?
         defer { av_dict_free(&options) }
-        if !url.isFileURL {
+        if !url.isFileURL, cache == nil {
             let headerLines = headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)\r\n" }.joined()
             if !headerLines.isEmpty { av_dict_set(&options, "headers", headerLines, 0) }
             av_dict_set(&options, "user_agent", "Streamarr", 0)
@@ -58,12 +79,14 @@ final class Demuxer {
             av_dict_set(&options, "reconnect_delay_max", "4", 0)
             av_dict_set(&options, "rw_timeout", "15000000", 0)          // microseconds
         }
-        let location = url.isFileURL ? url.path : url.absoluteString
+        // With custom I/O the name only hints the format (no query: it may carry a token).
+        let location = url.isFileURL ? url.path : cache != nil ? url.lastPathComponent : url.absoluteString
 
         interrupt.setDeadline(after: timeout)
         defer { interrupt.setDeadline(after: nil) }
         var result = avformat_open_input(&context, location, nil, &options)
         guard result >= 0, let opened = context else {
+            freeIO()   // avformat_open_input freed the context on failure, not custom I/O
             throw Self.openError(result, interrupted: interrupt.shouldInterrupt)
         }
         self.context = opened
@@ -75,6 +98,7 @@ final class Demuxer {
 
         let format = opened.pointee
         startTime = format.start_time == FFmpeg.noTimestamp ? 0 : Double(format.start_time) / Double(FFmpeg.timeBase)
+        bitRate = format.bit_rate > 0 ? format.bit_rate : nil
         duration = format.duration == FFmpeg.noTimestamp || format.duration <= 0 ? nil : Double(format.duration) / Double(FFmpeg.timeBase)
         streams = (0..<Int(format.nb_streams)).compactMap { index in
             guard let stream = format.streams[index], let parameters = stream.pointee.codecpar else { return nil }
@@ -146,6 +170,15 @@ final class Demuxer {
         if context != nil { avformat_close_input(&context) }
         context = nil
         streams = []
+        freeIO()
+    }
+
+    private func freeIO() {
+        guard io != nil else { return }
+        av_freep(&io!.pointee.buffer)
+        avio_context_free(&io)
+        io = nil
+        ioSource = nil
     }
 
     private static func metadata(_ dictionary: OpaquePointer?, _ key: String) -> String? {
@@ -163,5 +196,36 @@ final class Demuxer {
         default:
             return FFmpeg.isNetworkError(code) ? .network(FFmpeg.message(code)) : .cannotOpen(FFmpeg.message(code))
         }
+    }
+}
+
+/// FFmpeg's custom-I/O callbacks over a `ReadAheadCache`.
+final class CacheIOSource {
+    let cache: ReadAheadCache
+    let interrupt: InterruptFlag
+
+    init(cache: ReadAheadCache, interrupt: InterruptFlag) {
+        self.cache = cache
+        self.interrupt = interrupt
+    }
+
+    static let read: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutablePointer<UInt8>?, Int32) -> Int32 = { opaque, buffer, size in
+        guard let opaque, let buffer, size > 0 else { return FFmpeg.invalidData }
+        let source = Unmanaged<CacheIOSource>.fromOpaque(opaque).takeUnretainedValue()
+        do {
+            let count = try source.cache.read(into: buffer, count: Int(size), shouldStop: { source.interrupt.shouldInterrupt })
+            return count == 0 ? FFmpeg.endOfFile : Int32(count)
+        } catch ReadAheadCache.CacheError.stopped {
+            return FFmpeg.exit
+        } catch {
+            return -EIO
+        }
+    }
+
+    static let seek: @convention(c) (UnsafeMutableRawPointer?, Int64, Int32) -> Int64 = { opaque, offset, whence in
+        guard let opaque else { return -1 }
+        let source = Unmanaged<CacheIOSource>.fromOpaque(opaque).takeUnretainedValue()
+        if whence & AVSEEK_SIZE != 0 { return source.cache.size() ?? -1 }
+        return source.cache.seek(to: offset, whence: whence & ~AVSEEK_FORCE)
     }
 }
