@@ -402,7 +402,14 @@ private func p7(enhancementLayer: MediaFacts.EnhancementLayer? = nil) -> MediaFa
         var video = Make.video("hevc", range: .hdr10, transfer: "smpte2084")
         video.frameRate = nil
         let plan = PlaybackPlanner.plan(Make.facts("mkv", [video]), environment: tv)
-        #expect(plan.display == DisplayCriteria(frameRate: nil, signal: .hdr10))
+        #expect(plan.display == DisplayCriteria(frameRate: nil, signal: .hdr10, matchesFrameRate: true))
+    }
+
+    @Test func rateLeftAloneWhenNotMatched() throws {
+        let rangeOnly = with(tv) { $0.display.matchesFrameRate = false }
+        let plan = PlaybackPlanner.plan(try Make.canonical("detail-dv-p5-mkv"), environment: rangeOnly)
+        #expect(plan.display?.matchesFrameRate == false)
+        #expect(plan.display?.frameRate == nil)
     }
 }
 
@@ -455,17 +462,36 @@ private func p7(enhancementLayer: MediaFacts.EnhancementLayer? = nil) -> MediaFa
         #expect(art.compressedAudio == [.ac3, .eac3])
     }
 
-    @Test func profile7PlaysItsBaseLayerUntilConversionIsBuilt() {
+    @Test func profile7ConversionIsBuilt() {
+        #expect(NativeFeature.built.contains(.profile7Conversion))
         let plan = PlaybackPlanner.plan(p7(), environment: Self.built)
+        #expect(plan.engine == .native)
+        #expect(plan.video?.dolbyVision == .convertToProfile8)
+    }
+
+    @Test func withoutConversionProfile7PlaysItsBaseLayer() {
+        let plan = PlaybackPlanner.plan(p7(), environment: with(tv) { $0.device.nativeFeatures = [.passthrough] })
         #expect(plan.engine == .native)
         #expect(plan.video?.dolbyVision == .baseLayer)
         #expect(plan.notes.contains(.dolbyVisionNotShown(.profile7ConversionUnavailable, showing: .hdr10)))
     }
 
-    @Test func subtitlesWithoutBitmapsOrLibass() {
+    @Test func bitmapSubtitlesAreBuilt() {
+        #expect(NativeFeature.built.contains(.bitmapSubtitles))
+        let plan = PlaybackPlanner.plan(SubtitleTests.facts, environment: Self.built, choice: TrackSelection(subtitle: .stream("full")))
+        #expect(plan.subtitles.offered == ["forced", "full", "ass", "srt"])
+        #expect(plan.subtitles.renderer == .overlayBitmap)
+    }
+
+    @Test func withoutBitmapsPGSIsHidden() {
+        let plan = PlaybackPlanner.plan(SubtitleTests.facts, environment: with(tv) { $0.device.nativeFeatures = [] })
+        #expect(plan.engine == .native)
+        #expect(plan.subtitles.offered == ["ass", "srt"])
+    }
+
+    @Test func assWithoutLibassIsPlainText() {
         let plan = PlaybackPlanner.plan(SubtitleTests.facts, environment: Self.built, choice: TrackSelection(subtitle: .stream("ass")))
-        #expect(plan.subtitles.offered == ["ass", "srt"], "PGS hidden; ASS shown as plain text")
-        #expect(plan.subtitles.renderer == .overlayText)
+        #expect(plan.subtitles.renderer == .overlayText, "ASS shown as plain text")
         #expect(!SubtitlePolicy.isOffered(sidecarFormat: "ass", on: .native))
         #expect(SubtitlePolicy.isOffered(sidecarFormat: "ass", on: .native, features: [.styledASS]))
     }

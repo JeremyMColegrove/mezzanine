@@ -165,13 +165,16 @@ struct NativeEngineTests {
         try await waitUntil("plays the new track") { engine.currentTime >= 1.3 && engine.state == .playing }
     }
 
-    @Test func profile7ConversionIsNotBuiltYet() async throws {
+    /// A conversion plan for a file that turns out not to be profile 7 plays it as HEVC (the real
+    /// conversion is tested on Art's RPUs and live in AppCoreTests).
+    @Test func profile7ConversionNeedsAProfile7File() async throws {
         let plan = PlaybackPlan(engine: .native, video: VideoPlan(streamID: "v", dolbyVision: .convertToProfile8, output: .dolbyVision))
         let engine = NativeEngine(muted: true)
-        await #expect(throws: PlaybackError.self) {
-            try await engine.load(PlayerSource(url: Fixtures.media("hevc_hdr10.mkv"), plan: plan), startAt: 0)
-        }
-        if case .failed(.unsupported) = engine.state {} else { Issue.record("state is \(engine.state)") }
+        defer { engine.stop() }
+        try await engine.load(PlayerSource(url: Fixtures.media("hevc_hdr10.mkv"), plan: plan), startAt: 0)
+        #expect(engine.openInfo?.convertsProfile7 == false)
+        #expect(engine.openInfo?.isDolbyVision == false)
+        #expect(engine.state == .paused)
     }
 
     @Test func notAMediaFile() async throws {

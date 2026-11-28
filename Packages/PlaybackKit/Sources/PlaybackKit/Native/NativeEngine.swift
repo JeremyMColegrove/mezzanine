@@ -44,6 +44,9 @@ public final class NativeEngine: PlayerAdapter {
     public let supportsAudioDelay = true
     /// What the file turned out to be (for the stats overlay and the confirmed plan).
     public private(set) var openInfo: OpenInfo?
+    #if os(tvOS)
+    public private(set) var displayCriteria: AVDisplayCriteria?
+    #endif
     /// Codecs handed to the system compressed for this file (the plan's `compressedAudio`).
     private var compressedCodecs: Set<String> = []
     /// The selected audio goes to the system compressed (passthrough where the output takes it).
@@ -54,6 +57,10 @@ public final class NativeEngine: PlayerAdapter {
     public struct OpenInfo: Sendable, Equatable {
         public let videoCodec: String?
         public let isDolbyVision: Bool
+        /// Profile 7 shown as 8.1 (enhancement layer dropped, RPUs converted).
+        public let convertsProfile7: Bool
+        /// Why the plan's Dolby Vision plays as its HDR10 base layer instead; nil: it doesn't.
+        public var dolbyVisionLoss: String? = nil
     }
 
     private var pipeline: NativePipeline?
@@ -73,6 +80,23 @@ public final class NativeEngine: PlayerAdapter {
     /// selection is dropped.
     private var subtitleSelection = 0
 
+    /// Debug diagnostics: what playback did, second by second (`engineLog`).
+    private var trace = PlaybackTrace()
+    private var lastTick: ContinuousClock.Instant?
+    private var lastTraceLine: (at: ContinuousClock.Instant, counters: NativePipeline.TraceCounters)?
+    /// The clock at the previous tick while playing, to spot it stalling or jumping against the wall clock.
+    private var lastClockSample: (at: ContinuousClock.Instant, time: TimeInterval)?
+    /// Over the current trace second: the clock's worst lag and lead against the wall clock between ticks.
+    private var clockWorst: (behind: TimeInterval, ahead: TimeInterval) = (0, 0)
+    /// The renderer's own counters at the previous trace line (frames shown, dropped, delayed).
+    private var lastRendererMetrics: (total: Int, dropped: Int, corrupted: Int, optimized: Int, delay: TimeInterval)?
+    private var rendererObservers: [NSObjectProtocol] = []
+    /// `videoLayerDidMoveToWindow` was called: frames sent from now on are shown.
+    private var layerInWindow = false
+    /// Frames went to the renderer before the layer was in a window: showing the picture needs a re-seek.
+    private var framesSentOutsideWindow = false
+    public var engineLog: [String] { trace.lines }
+
     /// - Parameter muted: tests play without sound.
     public init(muted: Bool = false, session: URLSession = .shared) {
         (events, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
@@ -81,9 +105,11 @@ public final class NativeEngine: PlayerAdapter {
         synchronizer.addRenderer(displayLayer.sampleBufferRenderer)
         synchronizer.addRenderer(audioRenderer)
         displayLayer.videoGravity = .resizeAspect
+        observeRenderers()
     }
 
     isolated deinit {
+        rendererObservers.forEach(NotificationCenter.default.removeObserver)
         tickTask?.cancel()
         pipeline?.stop()
         continuation.finish()
@@ -97,8 +123,12 @@ public final class NativeEngine: PlayerAdapter {
         PlaybackAudioSession.activate()
         compressedCodecs = Set((source.plan?.compressedAudio ?? [.ac3, .eac3]).map(\.rawValue))
         let load = loadID
+        trace.removeAll()
+        lastTraceLine = nil
+        lastClockSample = nil
+        lastRendererMetrics = nil
         let pipeline = NativePipeline(videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer,
-                                      plan: source.plan) { [weak self] event in
+                                      plan: source.plan, clock: NativePipeline.Clock(synchronizer: synchronizer)) { [weak self] event in
             Task { @MainActor in
                 guard let self, self.loadID == load else { return }
                 self.handle(event)
@@ -127,11 +157,22 @@ public final class NativeEngine: PlayerAdapter {
 
         duration = info.duration
         if let duration { continuation.yield(.duration(duration)) }
-        openInfo = OpenInfo(videoCodec: info.videoCodec, isDolbyVision: info.isDolbyVision)
+        openInfo = OpenInfo(videoCodec: info.videoCodec, isDolbyVision: info.isDolbyVision, convertsProfile7: info.convertsProfile7,
+                            dolbyVisionLoss: info.dolbyVisionLoss)
+        #if os(tvOS)
+        displayCriteria = DisplayCriteriaRequest.make(source.plan?.display, format: info.videoFormat?.description, frameRate: info.frameRate)
+        #endif
         buildTracks(info, sidecars: source.sidecarSubtitles)
         continuation.yield(.tracksChanged)
+        traceOpened(info)
         startTicking()
         await reposition(to: startAt)
+        // The layer reached its window while the first frame was on its way: send it again.
+        if layerInWindow, framesSentOutsideWindow, self.pipeline === pipeline {
+            framesSentOutsideWindow = false
+            trace.log(at: currentTime, "video layer reached its window during loading: re-sending the picture")
+            await reposition(to: startAt)
+        }
         guard self.pipeline === pipeline else { throw PlaybackError.engine("replaced while loading") }
         if case .failed(let error) = state { throw error }
         state = .paused
@@ -157,7 +198,8 @@ public final class NativeEngine: PlayerAdapter {
                          isDefault: stream.isDefault)
         }
         selectedAudioTrack = audioStreams.first { $0.value == initial }?.key
-        var subtitles: [Track] = info.streams.filter { $0.kind == .subtitle && TextSubtitleDecoder.codecs.contains($0.codecID) }.map { stream in
+        let drawable = TextSubtitleDecoder.codecs.union(BitmapSubtitleDecoder.codecs)
+        var subtitles: [Track] = info.streams.filter { $0.kind == .subtitle && drawable.contains($0.codecID) }.map { stream in
             let id = TrackID(rawValue: "embedded-\(stream.index)")
             embeddedSubtitles[id] = stream.index
             return Track(id: id, kind: .subtitle, language: stream.language, title: stream.title, codec: stream.codecName,
@@ -210,6 +252,7 @@ public final class NativeEngine: PlayerAdapter {
         wantsPlay = true
         synchronizer.rate = 1
         state = .playing
+        trace.log(at: currentTime, "play")
     }
 
     public func pause() {
@@ -217,6 +260,7 @@ public final class NativeEngine: PlayerAdapter {
         wantsPlay = false
         synchronizer.rate = 0
         if state == .playing || state == .buffering { state = .paused }
+        trace.log(at: currentTime, "pause")
     }
 
     public func seek(to time: TimeInterval) async {
@@ -230,8 +274,10 @@ public final class NativeEngine: PlayerAdapter {
     /// renderer; playing resumes if it was playing.
     private func reposition(to time: TimeInterval) async {
         guard let pipeline else { return }
+        if !layerInWindow { framesSentOutsideWindow = true }
         let target = min(max(0, time), duration.map { max(0, $0 - 0.001) } ?? .greatestFiniteMagnitude)
         synchronizer.setRate(0, time: CMTime(seconds: target, preferredTimescale: 90_000))
+        trace.log(at: currentTime, String(format: "seek to %.3f", target))
         currentTime = target
         let generation = pipeline.requestSeek(to: target)
         try? await ResumeOnce<Void>.wait(timeout: Timeouts.seek, timeoutError: .engine("seek timed out")) { once in
@@ -241,7 +287,15 @@ public final class NativeEngine: PlayerAdapter {
         // A timed-out wait is still listed; its preroll will never matter now.
         prerollWaiters.removeAll { $0.generation == generation }
         if wantsPlay {
-            synchronizer.setRate(1, time: CMTime(seconds: target, preferredTimescale: 90_000))
+            // Playing resumes once enough is buffered (`tick`), not with only the first frame in:
+            // the clock would run ahead of a near-empty queue.
+            let status = pipeline.status()
+            if status.endOfFile || status.bufferedUntil - target >= Self.resumeAhead {
+                synchronizer.setRate(1, time: CMTime(seconds: target, preferredTimescale: 90_000))
+                if state == .buffering { state = .playing }
+            } else {
+                state = .buffering
+            }
         }
         updateSubtitle()
     }
@@ -250,7 +304,16 @@ public final class NativeEngine: PlayerAdapter {
     /// window (or another one): frames handed over while it was outside a window are never shown.
     public var videoLayer: CALayer? { displayLayer }
 
-    public func videoLayerDidMoveToWindow() async { await redisplay() }
+    /// Re-sends the picture only when frames went out before the layer was in a window. A re-seek
+    /// throws away the buffer (re-read over the network), so it's skipped when nothing was missed.
+    public func videoLayerDidMoveToWindow() async {
+        layerInWindow = true
+        guard framesSentOutsideWindow else { return }
+        guard state != .loading else { return }   // `load` re-shows the picture when it finishes.
+        framesSentOutsideWindow = false
+        trace.log(at: currentTime, "video layer moved to a window: re-sending the picture")
+        await redisplay()
+    }
 
     public func redisplay() async {
         guard pipeline != nil else { return }
@@ -259,6 +322,9 @@ public final class NativeEngine: PlayerAdapter {
 
     public func stop() {
         loadID += 1
+        #if os(tvOS)
+        displayCriteria = nil
+        #endif
         subtitleSelection += 1
         tickTask?.cancel()
         tickTask = nil
@@ -269,6 +335,7 @@ public final class NativeEngine: PlayerAdapter {
         prerollWaiters.forEach { $0.once.resume() }
         prerollWaiters = []
         wantsPlay = false
+        framesSentOutsideWindow = false
         synchronizer.setRate(0, time: .zero)
         sidecarLoader.removeAll()
         audioStreams = [:]
@@ -291,6 +358,126 @@ public final class NativeEngine: PlayerAdapter {
     /// For tests: the pipeline's buffering state.
     var pipelineStatus: NativePipeline.Status? { pipeline?.status() }
 
+    public var diagnostics: [(label: String, value: String)] {
+        guard let openInfo else { return [] }
+        var rows: [(label: String, value: String)] = []
+        if openInfo.convertsProfile7 {
+            rows.append(("Dolby Vision", "profile 7 → 8.1 (enhancement layer dropped)"))
+        } else if openInfo.isDolbyVision {
+            rows.append(("Dolby Vision", "system decoder"))
+        } else if let loss = openInfo.dolbyVisionLoss {
+            // The display criteria follow the real format description, so the TV gets the base layer's HDR10 too.
+            rows.append(("Actual Output", "HDR10 base layer, not Dolby Vision: \(loss)"))
+        }
+        if let status = pipeline?.status() {
+            if status.failedRPUs > 0 { rows.append(("RPUs dropped", "\(status.failedRPUs)")) }
+            let trace = status.trace
+            rows.append(("Late Frames", "\(trace.videoLate) of \(trace.videoEnqueued)"
+                         + (trace.videoLate > 0 ? String(format: " (worst %.0f ms)", trace.worstLateness * 1000) : "")))
+            rows.append(("Queued", String(format: "video %.1f s, audio %.1f s", trace.videoQueued, trace.audioQueued)))
+        }
+        return rows
+    }
+
+    // MARK: Trace
+
+    private func traceOpened(_ info: NativePipeline.OpenInfo) {
+        let size = info.videoFormat.map { box -> String in
+            let dimensions = CMVideoFormatDescriptionGetDimensions(box.description)
+            return "\(dimensions.width)×\(dimensions.height)"
+        } ?? "no video"
+        let rate = info.frameRate.map { String(format: "%.3f fps", $0) } ?? "frame rate unknown"
+        let audio = selectedAudioTrack.flatMap { id in availableAudioTracks.first { $0.id == id } }
+        trace.log(at: currentTime, "opened: \(info.videoCodec ?? "?") \(size) \(rate), Dolby Vision \(info.isDolbyVision)"
+                  + ", audio \(audio?.codec ?? "none")\(audioIsCompressed ? " (compressed)" : "")")
+    }
+
+    /// Once a second while playing: the buffer, frames handed over late, and the network.
+    private func traceSecond(_ counters: NativePipeline.TraceCounters, now: ContinuousClock.Instant) {
+        guard state == .playing || state == .buffering else {
+            lastTraceLine = nil
+            return
+        }
+        guard let last = lastTraceLine else {
+            lastTraceLine = (now, counters)
+            return
+        }
+        let elapsed = (now - last.at) / .seconds(1)
+        guard elapsed >= 1 else { return }
+        lastTraceLine = (now, counters)
+        let frames = counters.videoEnqueued - last.counters.videoEnqueued
+        let late = counters.videoLate - last.counters.videoLate
+        let failures = counters.videoDecodeFailures - last.counters.videoDecodeFailures
+        let megabits = Double(counters.bytesRead - last.counters.bytesRead) * 8 / elapsed / 1_000_000
+        let clock = String(format: "clock vs wall -%.0f/+%.0f ms", clockWorst.behind * 1000, clockWorst.ahead * 1000)
+        clockWorst = (0, 0)
+        trace.log(at: currentTime, String(format: "%@ | queued video %.1f s, audio %.1f s | %d frames to renderer in %.2f s, %d late%@ | %@ | read %.1f Mbps",
+                                          state == .playing ? "playing" : "buffering", counters.videoQueued, counters.audioQueued,
+                                          frames, elapsed, late,
+                                          (late > 0 ? String(format: " (worst so far %.0f ms)", counters.worstLateness * 1000) : "")
+                                              + (failures > 0 ? ", \(failures) DECODE FAILURES" : ""),
+                                          clock, megabits))
+        traceRendererMetrics()
+    }
+
+    /// What the video renderer itself did since the last line: frames it showed, dropped (decoded too
+    /// late to show) or found corrupt, and how late it showed them in total. Logged as its own line.
+    private func traceRendererMetrics() {
+        let load = loadID
+        displayLayer.sampleBufferRenderer.loadVideoPerformanceMetrics { [weak self] metrics in
+            guard let metrics else { return }
+            let now = (total: metrics.totalNumberOfFrames, dropped: metrics.numberOfDroppedFrames,
+                       corrupted: metrics.numberOfCorruptedFrames,
+                       optimized: metrics.numberOfFramesDisplayedUsingOptimizedCompositing, delay: metrics.totalAccumulatedFrameDelay)
+            Task { @MainActor in
+                guard let self, self.loadID == load else { return }
+                defer { self.lastRendererMetrics = now }
+                guard let last = self.lastRendererMetrics else { return }
+                let dropped = now.dropped - last.dropped
+                let corrupted = now.corrupted - last.corrupted
+                let flag = dropped > 0 || corrupted > 0 ? "RENDERER DROPPED" : "renderer"
+                self.trace.log(at: self.currentTime, String(format: "%@: %d frames, %d dropped, %d corrupt, %d direct to display, frame delay %.0f ms",
+                                                            flag, now.total - last.total, dropped, corrupted, now.optimized - last.optimized,
+                                                            (now.delay - last.delay) * 1000))
+            }
+        }
+    }
+
+    /// Each tick while playing: how far the clock moved against the wall clock. A stall or jump of
+    /// the clock (the audio output's clock drives it) shows as stutter with every frame on time.
+    private func sampleClock(_ time: TimeInterval, now: ContinuousClock.Instant) {
+        guard state == .playing, synchronizer.rate == 1, time.isFinite else {
+            lastClockSample = nil
+            return
+        }
+        defer { lastClockSample = (now, time) }
+        guard let last = lastClockSample else { return }
+        let wall = (now - last.at) / .seconds(1)
+        let deviation = (time - last.time) - wall
+        if deviation < 0 { clockWorst.behind = max(clockWorst.behind, -deviation) } else { clockWorst.ahead = max(clockWorst.ahead, deviation) }
+        if abs(deviation) > 0.03 {
+            trace.log(at: time, String(format: "CLOCK %@ %.0f ms in %.0f ms of wall time", deviation < 0 ? "STALLED" : "JUMPED",
+                                       abs(deviation) * 1000, wall * 1000))
+        }
+    }
+
+    private func observeRenderers() {
+        let center = NotificationCenter.default
+        func observe(_ name: Notification.Name, _ object: AnyObject, _ message: String) {
+            rendererObservers.append(center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.trace.log(at: self?.currentTime ?? 0, message) }
+            })
+        }
+        observe(.AVSampleBufferAudioRendererWasFlushedAutomatically, audioRenderer,
+                "AUDIO RENDERER FLUSHED by the system (output changed or interrupted)")
+        observe(.AVSampleBufferAudioRendererOutputConfigurationDidChange, audioRenderer, "audio output configuration changed")
+        observe(AVSampleBufferVideoRenderer.requiresFlushToResumeDecodingDidChangeNotification, displayLayer.sampleBufferRenderer,
+                "VIDEO RENDERER needs a flush to resume decoding")
+        observe(AVSampleBufferRenderSynchronizer.rateDidChangeNotification, synchronizer, "clock rate changed")
+    }
+
+    private static func milliseconds(_ duration: Duration) -> Int { Int(duration / .milliseconds(1)) }
+
     // MARK: Clock
 
     private func startTicking() {
@@ -306,7 +493,13 @@ public final class NativeEngine: PlayerAdapter {
 
     private func tick() {
         guard let pipeline else { return }
+        let now = ContinuousClock.now
+        if let lastTick, now - lastTick > .milliseconds(150) {
+            trace.log(at: currentTime, "main thread stalled: \(Self.milliseconds(now - lastTick)) ms between ticks (normally 50)")
+        }
+        lastTick = now
         let time = synchronizer.currentTime().seconds
+        sampleClock(time, now: now)
         if time.isFinite { currentTime = max(0, time) }
         if case .failed = state { return }
         let status = pipeline.status()
@@ -330,11 +523,14 @@ public final class NativeEngine: PlayerAdapter {
             } else if state == .playing, !status.endOfFile, status.bufferedUntil - currentTime < 0.1 {
                 synchronizer.setRate(0, time: CMTime(seconds: currentTime, preferredTimescale: 90_000))
                 state = .buffering
-            } else if state == .buffering, status.endOfFile || status.bufferedUntil - currentTime >= 1.5 {
+                trace.log(at: currentTime, String(format: "BUFFERING: ran dry (%.2f s demuxed ahead)", status.bufferedUntil - currentTime))
+            } else if state == .buffering, status.endOfFile || status.bufferedUntil - currentTime >= Self.resumeAhead {
                 synchronizer.setRate(1, time: CMTime(seconds: currentTime, preferredTimescale: 90_000))
                 state = .playing
+                trace.log(at: currentTime, "buffering over")
             }
         }
+        traceSecond(status.trace, now: now)
         if abs(currentTime - lastReportedTime) >= 0.09 {
             lastReportedTime = currentTime
             continuation.yield(.time(currentTime))
@@ -358,6 +554,8 @@ public final class NativeEngine: PlayerAdapter {
     }
 
     static let audioRestartLead: TimeInterval = 0.4
+    /// Seconds demuxed ahead before playing resumes after buffering or a seek.
+    static let resumeAhead: TimeInterval = 1.5
 
     public func selectSubtitleTrack(_ id: TrackID?) async throws {
         guard let pipeline else { return }

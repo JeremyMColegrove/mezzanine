@@ -14,8 +14,16 @@ struct VideoFormat {
     /// Bytes in each NAL length prefix (H.264/HEVC); nil for AV1.
     let nalLengthSize: Int?
     let isDolbyVision: Bool
-    /// Frame duration, for packets without one.
+    /// Profile 7 shown as 8.1: each packet's enhancement layer is dropped and its RPU converted
+    /// (`Profile7Conversion`).
+    let convertsProfile7: Bool
+    /// Frame duration, for packets without one (24 fps when the stream doesn't say).
     let frameDuration: CMTime
+    /// Frames per second, from the stream; nil: unknown (variable, or not in the header).
+    let frameRate: Double?
+    /// Why the plan's Dolby Vision isn't output (the stream plays as its base layer); nil: it is,
+    /// or the plan didn't ask for it.
+    let dolbyVisionLoss: String?
 
     /// Dolby Vision decoder configuration, from the container (`AV_PKT_DATA_DOVI_CONF`).
     struct DolbyVisionConfiguration: Equatable {
@@ -72,6 +80,9 @@ struct VideoFormat {
         var codecType: CMVideoCodecType
         var nalLengthSize: Int?
         var isDolbyVision = false
+        var convertsProfile7 = false
+        var dolbyVisionLoss: String?
+        var dolbyVisionConfiguration: DolbyVisionConfiguration?
 
         switch codec {
         case AV_CODEC_ID_H264:
@@ -94,10 +105,29 @@ struct VideoFormat {
             let configuration = dolbyVision(parameters)
             switch plan?.dolbyVision {
             case .native?:
-                guard configuration != nil else { break }   // The server said Dolby Vision, the file doesn't: plain HEVC.
+                guard configuration != nil else {   // The server said Dolby Vision, the file doesn't: plain HEVC.
+                    dolbyVisionLoss = "the file has no Dolby Vision configuration"
+                    break
+                }
                 isDolbyVision = true
             case .convertToProfile8?:
-                throw FormatError.unsupported("Dolby Vision profile 7 conversion isn't built yet")
+                // Only a profile 7 base layer with its RPUs in the same stream (single-track MKV) can
+                // be converted. Anything else plays as its HDR10 base layer.
+                guard let configuration, configuration.profile == 7, configuration.rpuPresent, configuration.baseLayerPresent,
+                      nalLengthSize != nil else {
+                    dolbyVisionLoss = switch configuration {
+                    case nil: "the file has no Dolby Vision configuration"
+                    case let configuration? where configuration.profile != 7: "profile \(configuration.profile), not 7"
+                    case let configuration? where !configuration.rpuPresent: "no RPUs in the video stream (dual-track profile 7)"
+                    default: "profile 7 without a base layer in this stream"
+                    }
+                    break
+                }
+                isDolbyVision = true
+                convertsProfile7 = true
+                dolbyVisionConfiguration = DolbyVisionConfiguration(
+                    versionMajor: 1, versionMinor: 0, profile: 8, level: configuration.level, rpuPresent: true,
+                    enhancementLayerPresent: false, baseLayerPresent: true, compatibility: 1)
             case .mpvToneMapped?:
                 throw FormatError.unsupported("the plan is for MPV")
             case .baseLayer?, DolbyVisionHandling.none?:
@@ -105,7 +135,7 @@ struct VideoFormat {
             case nil:
                 isDolbyVision = configuration.map { [5, 8].contains($0.profile) } ?? false
             }
-            if isDolbyVision, let configuration {
+            if isDolbyVision, let configuration = dolbyVisionConfiguration ?? configuration {
                 let box = configuration.box
                 atoms[box.name] = box.data
                 codecType = kCMVideoCodecType_DolbyVisionHEVC
@@ -130,15 +160,20 @@ struct VideoFormat {
         }
         extensions.merge(fromStream) { current, _ in current }
         extensions.merge(colorExtensions(parameters)) { current, _ in current }
+        extensions.merge(hdrMetadataExtensions(parameters)) { current, _ in current }
         var description: CMVideoFormatDescription?
         let status = CMVideoFormatDescriptionCreate(allocator: nil, codecType: codecType, width: width, height: height,
                                                     extensions: extensions as CFDictionary, formatDescriptionOut: &description)
         guard status == noErr, let description else {
             throw FormatError.unsupported("\(name): format description refused (\(status))")
         }
-        let rate = frameRate.num > 0 && frameRate.den > 0 ? frameRate : AVRational(num: 24, den: 1)
+        let known = frameRate.num > 0 && frameRate.den > 0
+        let rate = known ? frameRate : AVRational(num: 24, den: 1)
         return VideoFormat(description: description, codecName: name, nalLengthSize: nalLengthSize,
-                           isDolbyVision: isDolbyVision, frameDuration: CMTime(value: CMTimeValue(rate.den), timescale: CMTimeScale(rate.num)))
+                           isDolbyVision: isDolbyVision, convertsProfile7: convertsProfile7,
+                           frameDuration: CMTime(value: CMTimeValue(rate.den), timescale: CMTimeScale(rate.num)),
+                           frameRate: known ? Double(frameRate.num) / Double(frameRate.den) : nil,
+                           dolbyVisionLoss: dolbyVisionLoss)
     }
 
     /// The format-description keys that describe colour and geometry, as VideoToolbox derives them
@@ -258,13 +293,95 @@ struct VideoFormat {
         return extensions
     }
 
+    /// HDR10 static metadata the container states (Matroska's MasteringMetadata, MP4's `mdcv`/`clli`),
+    /// in the format description's big-endian SEI layout, so the system tone-maps with the
+    /// mastering display's real range rather than a guess.
+    static func hdrMetadataExtensions(_ parameters: UnsafePointer<AVCodecParameters>) -> [CFString: Any] {
+        var extensions: [CFString: Any] = [:]
+        let side = parameters.pointee.coded_side_data, count = parameters.pointee.nb_coded_side_data
+        if let entry = av_packet_side_data_get(side, count, AV_PKT_DATA_MASTERING_DISPLAY_METADATA),
+           entry.pointee.size >= MemoryLayout<AVMasteringDisplayMetadata>.size {
+            let metadata = UnsafeRawPointer(entry.pointee.data).load(as: AVMasteringDisplayMetadata.self)
+            if let data = masteringDisplayColorVolume(metadata) {
+                extensions[kCMFormatDescriptionExtension_MasteringDisplayColorVolume] = data
+            }
+        }
+        if let entry = av_packet_side_data_get(side, count, AV_PKT_DATA_CONTENT_LIGHT_LEVEL),
+           entry.pointee.size >= MemoryLayout<AVContentLightMetadata>.size {
+            let light = UnsafeRawPointer(entry.pointee.data).load(as: AVContentLightMetadata.self)
+            if light.MaxCLL > 0 || light.MaxFALL > 0 {
+                extensions[kCMFormatDescriptionExtension_ContentLightLevelInfo] = contentLightLevel(maxCLL: light.MaxCLL, maxFALL: light.MaxFALL)
+            }
+        }
+        return extensions
+    }
+
+    /// 24 bytes: display primaries G, B, R (x, y in 0.00002 units), white point, max and min
+    /// luminance (0.0001 cd/m²), as SMPTE ST 2086 / the HEVC SEI. Nil unless primaries and
+    /// luminance are both known.
+    static func masteringDisplayColorVolume(_ metadata: AVMasteringDisplayMetadata) -> Data? {
+        guard metadata.has_primaries != 0, metadata.has_luminance != 0 else { return nil }
+        func scaled(_ value: AVRational, _ factor: Double) -> UInt64? {
+            guard value.den != 0 else { return nil }
+            let result = (Double(value.num) / Double(value.den) * factor).rounded()
+            return result >= 0 ? UInt64(result) : nil
+        }
+        let primaries = withUnsafeBytes(of: metadata.display_primaries) { Array($0.bindMemory(to: AVRational.self)) }
+        let whitePoint = withUnsafeBytes(of: metadata.white_point) { Array($0.bindMemory(to: AVRational.self)) }
+        guard primaries.count == 6, whitePoint.count == 2 else { return nil }
+        var bytes: [UInt8] = []
+        func append(_ value: UInt64, size: Int) { bytes += (0..<size).reversed().map { UInt8(truncatingIfNeeded: value >> (8 * $0)) } }
+        // FFmpeg stores R, G, B; the SEI order is G, B, R.
+        for colour in [1, 2, 0] {
+            guard let x = scaled(primaries[colour * 2], 50_000), let y = scaled(primaries[colour * 2 + 1], 50_000),
+                  x <= 0xFFFF, y <= 0xFFFF else { return nil }
+            append(x, size: 2)
+            append(y, size: 2)
+        }
+        guard let whiteX = scaled(whitePoint[0], 50_000), let whiteY = scaled(whitePoint[1], 50_000),
+              let maximum = scaled(metadata.max_luminance, 10_000), let minimum = scaled(metadata.min_luminance, 10_000),
+              whiteX <= 0xFFFF, whiteY <= 0xFFFF, maximum <= UInt64(UInt32.max), minimum <= UInt64(UInt32.max) else { return nil }
+        append(whiteX, size: 2)
+        append(whiteY, size: 2)
+        append(maximum, size: 4)
+        append(minimum, size: 4)
+        return Data(bytes)
+    }
+
+    /// 4 bytes: MaxCLL and MaxFALL, big-endian.
+    static func contentLightLevel(maxCLL: UInt32, maxFALL: UInt32) -> Data {
+        let cll = UInt16(min(maxCLL, 0xFFFF)), fall = UInt16(min(maxFALL, 0xFFFF))
+        return Data([UInt8(cll >> 8), UInt8(cll & 0xFF), UInt8(fall >> 8), UInt8(fall & 0xFF)])
+    }
+
     /// The packet as a ready sample buffer, timed in playback time (the file's start time removed).
-    /// - Parameter displayFrom: frames before this time are decoded (later frames need them) but not shown.
+    /// - Parameters:
+    ///   - displayFrom: frames before this time are decoded (later frames need them) but not shown.
+    ///   - failedRPUs: increased by the profile 7 RPUs that couldn't be converted. A packet that
+    ///     can't be split into NAL units is dropped and counts as one: its enhancement layer and
+    ///     profile 7 RPU must not reach the profile 8 decoder.
     func sampleBuffer(_ packet: UnsafePointer<AVPacket>, timeBase: AVRational, startTime: TimeInterval,
-                      displayFrom: TimeInterval?) -> (buffer: CMSampleBuffer, end: TimeInterval)? {
-        let size = Int(packet.pointee.size)
-        guard size > 0, let data = packet.pointee.data else { return nil }
-        let bytes = UnsafeRawBufferPointer(start: data, count: size)
+                      displayFrom: TimeInterval?, failedRPUs: inout Int) -> (buffer: CMSampleBuffer, end: TimeInterval)? {
+        guard packet.pointee.size > 0, let data = packet.pointee.data else { return nil }
+        let original = UnsafeRawBufferPointer(start: data, count: Int(packet.pointee.size))
+        var converted: [UInt8]?
+        if convertsProfile7, let nalLengthSize {
+            guard let output = Profile7Conversion.convert(original, nalLengthSize: nalLengthSize) else {
+                failedRPUs += 1
+                return nil
+            }
+            converted = output.bytes
+            failedRPUs += output.failedRPUs
+        }
+        return converted.withBytes(or: original) { bytes in
+            sampleBuffer(bytes, packet: packet, timeBase: timeBase, startTime: startTime, displayFrom: displayFrom)
+        }
+    }
+
+    private func sampleBuffer(_ bytes: UnsafeRawBufferPointer, packet: UnsafePointer<AVPacket>, timeBase: AVRational, startTime: TimeInterval,
+                              displayFrom: TimeInterval?) -> (buffer: CMSampleBuffer, end: TimeInterval)? {
+        let size = bytes.count
+        guard size > 0 else { return nil }
 
         var blockBuffer: CMBlockBuffer?
         guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: size, blockAllocator: nil,
@@ -310,5 +427,15 @@ struct VideoFormat {
     static func time(_ value: Int64, _ base: AVRational) -> CMTime? {
         guard value != FFmpeg.noTimestamp, base.den > 0 else { return nil }
         return CMTime(value: value * Int64(base.num), timescale: base.den)
+    }
+}
+
+private extension Optional where Wrapped == [UInt8] {
+    /// Runs `body` on these bytes when there are some, otherwise on `fallback`.
+    func withBytes<T>(or fallback: UnsafeRawBufferPointer, _ body: (UnsafeRawBufferPointer) -> T) -> T {
+        switch self {
+        case let bytes?: bytes.withUnsafeBytes(body)
+        case nil: body(fallback)
+        }
     }
 }

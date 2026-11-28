@@ -23,7 +23,11 @@ final class SidecarLoader {
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw PlaybackError.cannotOpen("subtitle download failed (HTTP \(http.statusCode))")
             }
-            let timeline = SubtitleTimeline(try SubtitleParser.parse(data, format: sidecar.format))
+            // Off the main actor: a full film's SRT takes tens of milliseconds, frames would drop.
+            let format = sidecar.format
+            let timeline = try await Task.detached(priority: .userInitiated) {
+                SubtitleTimeline(try SubtitleParser.parse(data, format: format))
+            }.value
             timelines[sidecar.trackID] = timeline
             return timeline
         } catch let error as PlaybackError {

@@ -22,6 +22,9 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.AVPlayer")
 
     public private(set) var state: PlayerState = .idle { didSet { if state != oldValue { continuation.yield(.state(state)) } } }
+    #if os(tvOS)
+    public private(set) var displayCriteria: AVDisplayCriteria?
+    #endif
     public private(set) var currentTime: TimeInterval = 0
     public private(set) var duration: TimeInterval?
     public private(set) var availableAudioTracks: [Track] = []
@@ -109,9 +112,16 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         } catch {
             throw fail(.cannotOpen(error.localizedDescription))
         }
+        #if os(tvOS)
+        // The asset's own criteria (frame rate, HDR10/Dolby Vision signalling), when the plan asks for
+        // any. Loaded before the check below, so a stop() or newer load during the wait is noticed.
+        let criteria = source.plan?.display != nil ? try? await asset.load(.preferredDisplayCriteria) : nil
+        #endif
         guard self.item === item else { throw PlaybackError.engine("replaced while loading") }
         if let duration { continuation.yield(.duration(duration)) }
-
+        #if os(tvOS)
+        displayCriteria = criteria
+        #endif
         buildTracks(sidecars: source.sidecarSubtitles)
         if let legibleGroup { item.select(nil, in: legibleGroup) }
         if startAt > 0 { await seek(to: startAt) }
@@ -215,6 +225,9 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
 
     public func stop() {
         player.pause()
+        #if os(tvOS)
+        displayCriteria = nil
+        #endif
         cancelScheduledSubtitles()
         if let item, let legibleOutput { item.remove(legibleOutput) }
         player.replaceCurrentItem(with: nil)

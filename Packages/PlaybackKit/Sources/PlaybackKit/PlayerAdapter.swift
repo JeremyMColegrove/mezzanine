@@ -1,3 +1,6 @@
+#if os(tvOS)
+import AVFoundation
+#endif
 import Foundation
 import MediaCore
 import QuartzCore
@@ -161,6 +164,13 @@ public protocol PlayerAdapter: AnyObject {
     var networkSpeed: Double? { get }
     /// The engine's own recent log lines, newest last (Debug diagnostics).
     var engineLog: [String] { get }
+
+    #if os(tvOS)
+    /// Frame rate and dynamic range for the TV while this video plays (from the plan), for the app to
+    /// set as its window's `avDisplayManager.preferredDisplayCriteria`; nil: leave the display alone.
+    /// Available once loaded.
+    var displayCriteria: AVDisplayCriteria? { get }
+    #endif
 }
 
 public extension PlayerAdapter {
@@ -169,6 +179,9 @@ public extension PlayerAdapter {
     var diagnostics: [(label: String, value: String)] { [] }
     var networkSpeed: Double? { nil }
     var engineLog: [String] { [] }
+    #if os(tvOS)
+    var displayCriteria: AVDisplayCriteria? { nil }
+    #endif
 }
 
 /// Sizing for an engine's `videoLayer` inside the player view.

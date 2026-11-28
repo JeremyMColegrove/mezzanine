@@ -44,12 +44,19 @@ public final class PlaybackSession {
     // MARK: State
 
     public private(set) var player: (any PlayerAdapter)?
+    /// The engine opening the file, before it becomes `player`: the view shows its video layer
+    /// already, so the layer is in a window before the first frame arrives (a frame sent to a layer
+    /// outside a window is never shown, and showing it later costs a seek).
+    public private(set) var loadingPlayer: (any PlayerAdapter)?
     public private(set) var detail: MediaItemDetail?
     public private(set) var version: MediaVersion?
     public private(set) var part: MediaPart?
     public private(set) var engine: EngineChoice?
     /// How the current file plays: engine, Dolby Vision/HDR handling, audio mode, notes (stats overlay).
     public private(set) var plan: PlaybackPlan?
+    /// Engines that failed to open the current part before `engine` did, and why, in order
+    /// (stats overlay: a fallback must never be silent).
+    public private(set) var engineFailures: [(engine: EngineChoice, error: PlaybackError)] = []
     public private(set) var audioStreams: [MediaStream] = []
     /// Only the subtitles the current engine can show (`SubtitlePolicy`).
     public private(set) var subtitleStreams: [MediaStream] = []
@@ -147,6 +154,7 @@ public final class PlaybackSession {
 
         audioStreams = part.streams.filter { $0.kind == .audio }
         failedEngines = []
+        engineFailures = []
         let facts = MediaFacts(version: version, part: part)
         self.facts = facts
         plannerPreferences = PlaybackPreferences(audioLanguage: preferences.audioLanguage,
@@ -181,6 +189,7 @@ public final class PlaybackSession {
         // The plan for the next engine after `plan.engine` failed with `error`; throws when there is none.
         func fallback(after error: PlaybackError) throws -> PlaybackPlan {
             failedEngines.insert(plan.engine)
+            engineFailures.append((plan.engine, error))
             let remaining = plannerEnvironment
             let next = PlaybackPlanner.plan(facts, environment: remaining, preferences: plannerPreferences, choice: selection)
             guard error.allowsEngineFallback, !remaining.device.engines.isEmpty, !failedEngines.contains(next.engine) else {
@@ -200,14 +209,20 @@ public final class PlaybackSession {
                 plan = try fallback(after: error)
                 continue
             }
+            loadingPlayer = player
             do {
                 try await player.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan,
                                                    videoAspectRatio: videoAspectRatio), startAt: position)
             } catch let error as PlaybackError {
+                loadingPlayer = nil
                 player.stop()
                 plan = try fallback(after: error)
                 continue
+            } catch {
+                loadingPlayer = nil
+                throw error
             }
+            loadingPlayer = nil
             await adopt(player, plan: plan, part: part, subtitleOffset: subtitleOffset)
             return
         }

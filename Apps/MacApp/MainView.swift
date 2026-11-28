@@ -56,6 +56,9 @@ struct MainView: View {
         .toolbar(library.nowPlaying == nil ? .visible : .hidden, for: .windowToolbar)
         .errorAlert($library.alert)
         .environment(library)
+        #if DEBUG
+        .task { await DebugAutoplay.run(library) { path = [.item($0)] } }
+        #endif
     }
 
     @ViewBuilder

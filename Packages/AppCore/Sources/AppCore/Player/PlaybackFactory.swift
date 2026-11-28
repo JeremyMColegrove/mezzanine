@@ -19,8 +19,8 @@ public struct PlaybackFactory: Sendable {
         PlaybackSession(backend: backend, environment: environment(), makePlayer: makePlayer)
     }
 
-    /// AVPlayer and MPV, each drawing into its own layer. The native engine stays off in the app
-    /// until it has bitmap subtitles (owner, 2026-11-27): `.conservative` doesn't offer it.
+    /// The native engine first (on since it draws PGS/VobSub, native step 5), AVPlayer and MPV as
+    /// fallbacks, each drawing into its own layer; the device as `CapabilityProbe` measures it.
     /// Debug builds keep mpv's verbose log for the player's diagnostics key.
     #if DEBUG
     static let mpvLogLevel = "v"
@@ -29,7 +29,7 @@ public struct PlaybackFactory: Sendable {
     #endif
 
     public static let live = PlaybackFactory(
-        environment: { PlaybackEnvironment.conservative(platform: .current) },
+        environment: { CapabilityProbe.environment() },
         makePlayer: { engine in
             switch engine {
             case .avPlayer: AVPlayerEngine()

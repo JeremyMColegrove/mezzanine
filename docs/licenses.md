@@ -3,6 +3,7 @@
 | Component | Version | Licence | How we use it |
 | --- | --- | --- | --- |
 | [MPVKit](https://github.com/mpvkit/MPVKit) (`MPVKit` product) | 1.1.0-n9.0.2 | LGPL-2.1+ (libmpv LGPL build, FFmpeg LGPL build) plus bundled libraries: libass (ISC), FreeType (FTL), HarfBuzz (MIT), FriBidi (LGPL-2.1), libplacebo (LGPL-2.1), MoltenVK (Apache-2.0), dav1d (BSD-2), OpenSSL (Apache-2.0), GnuTLS/nettle (LGPL), gmp (LGPL-3), libbluray (LGPL-2.1), uchardet (MPL-1.1), lcms2 (MIT), libdovi (MIT), and others | Linked into PlaybackKit as prebuilt binary xcframeworks |
+| [dolby_vision / libdovi](https://github.com/quietvoid/dovi_tool) (ported, not linked by us) | 3.4.0 (port), 3.3.2 (MPVKit's copy, tests only) | MIT | `PlaybackKit/Native/DolbyVision` is a Swift port of its RPU parsing, writing and profile 8.1 conversion. MIT requires its notice in the app's acknowledgements: "Copyright (c) 2026 quietvoid" + the MIT permission notice |
 | [GRDB.swift](https://github.com/groue/GRDB.swift) | 7.12.0 | MIT | Local library cache (LibraryStore) |
 
 ## LGPL obligations (MPVKit / libmpv / FFmpeg)

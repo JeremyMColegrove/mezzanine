@@ -12,6 +12,9 @@ enum PlaybackStats {
         }
         let plan = session.plan
         add("Engine", session.engine.map(engineName))
+        for failure in session.engineFailures {
+            add("Fallback", "\(engineName(failure.engine)) couldn't open the file: \(failure.error)")
+        }
         add("Playback", "Direct Play")
         add("Connection", connection.map { kind -> String in
             switch kind {

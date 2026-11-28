@@ -113,14 +113,19 @@ public struct SubtitlePlan: Sendable, Equatable, Codable {
 }
 
 public struct DisplayCriteria: Sendable, Equatable, Codable {
-    /// Frames per second to match; nil: leave the refresh rate alone.
+    /// Frames per second to match, as the server reports it; nil: unknown, or not matched.
     public var frameRate: Double?
     /// Dynamic range to switch to; nil: leave it alone.
     public var signal: VideoSignal?
+    /// The user's Match Frame Rate is on. When the server doesn't know the rate (`frameRate` nil),
+    /// the engine may use the stream's own; when this is false the refresh rate is left alone.
+    public var matchesFrameRate: Bool
 
-    public init(frameRate: Double?, signal: VideoSignal?) {
+    /// - Parameter matchesFrameRate: nil: whenever a rate is given.
+    public init(frameRate: Double?, signal: VideoSignal?, matchesFrameRate: Bool? = nil) {
         self.frameRate = frameRate
         self.signal = signal
+        self.matchesFrameRate = matchesFrameRate ?? (frameRate != nil)
     }
 }
 

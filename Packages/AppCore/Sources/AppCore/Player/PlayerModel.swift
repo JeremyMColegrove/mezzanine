@@ -5,6 +5,9 @@ import Observation
 import os
 import PlaybackKit
 import QuartzCore
+#if os(macOS)
+import AppKit
+#endif
 
 /// The player screen's state: one `PlaybackSession` plus what the controls show (time, tracks,
 /// skip and next-up prompts, the stats overlay). The app's view hosts `videoLayer` and draws
@@ -80,15 +83,23 @@ public final class PlayerModel: Identifiable {
     }
 
     /// The layer to show: the current engine's (it changes when the session falls back to another engine).
-    public var videoLayer: CALayer? { session?.player?.videoLayer }
+    /// The engine still opening the file counts: its layer goes into the window before frames arrive.
+    public var videoLayer: CALayer? { (session?.player ?? session?.loadingPlayer)?.videoLayer }
 
     /// The picture's width ÷ height once the file is open: the Mac window locks to it.
     public var videoAspectRatio: Double? { phase == .ready ? session?.videoAspectRatio : nil }
 
     /// Text to draw over the video, for engines that leave subtitles to the app.
     public var subtitleText: AttributedString? {
-        guard let player = session?.player, !player.drawsSubtitles else { return nil }
-        return session?.subtitle?.attributed
+        guard let player = session?.player, !player.drawsSubtitles,
+              let text = session?.subtitle?.attributed, !text.characters.isEmpty else { return nil }
+        return text
+    }
+
+    /// Picture subtitles (PGS, VobSub) to draw over the video at their own places.
+    public var subtitlePictures: [SubtitlePicture] {
+        guard let player = session?.player, !player.drawsSubtitles else { return [] }
+        return session?.subtitle?.images ?? []
     }
 
     public var audioOptions: [TrackOption] {
@@ -275,7 +286,7 @@ public final class PlayerModel: Identifiable {
 
     /// The video layer is in a window now (the native engine re-shows its frame).
     public func videoLayerAttached() {
-        guard let player = session?.player else { return }
+        guard let player = session?.player ?? session?.loadingPlayer else { return }
         Task { await player.videoLayerDidMoveToWindow() }
     }
 
@@ -299,14 +310,83 @@ public final class PlayerModel: Identifiable {
         if let layer = videoLayer {
             report += "\n\nVideo layer: frame \(layer.frame) superlayer \(layer.superlayer != nil) hidden \(layer.isHidden) opacity \(layer.opacity)"
             if let metal = layer as? CAMetalLayer {
-                report += " drawable \(metal.drawableSize) format \(metal.pixelFormat.rawValue) edr \(metal.wantsExtendedDynamicRangeContent)"
+                report += " drawable \(metal.drawableSize) format \(metal.pixelFormat.rawValue)"
+                #if os(macOS)
+                report += " edr \(metal.wantsExtendedDynamicRangeContent)"
+                #endif
                 report += " colorspace \(metal.colorspace.flatMap { $0.name as String? } ?? "nil")"
             }
+            report += " contentsScale \(layer.contentsScale)"
+            // What sits around the video: layers above it or effects on its ancestors keep the
+            // system from showing it directly (it is composited instead, where frames can drop).
+            report += "\nLayer tree (video first, then each ancestor; siblings drawn above it):"
+            var current: CALayer = layer
+            var depth = 0
+            while depth < 30 {
+                report += "\n  " + Self.describe(current)
+                if let parent = current.superlayer {
+                    let siblings = parent.sublayers ?? []
+                    if let index = siblings.firstIndex(where: { $0 === current }), index + 1 < siblings.count {
+                        for above in siblings[(index + 1)...] { report += "\n      above: " + Self.describe(above) }
+                    }
+                    current = parent
+                    depth += 1
+                } else {
+                    break
+                }
+            }
         }
+        #if os(macOS)
+        // The refresh rate decides how evenly film frames land (23.976 fps on 60 Hz is uneven by nature).
+        report += "\n\nDisplays:"
+        for screen in NSScreen.screens {
+            let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+            let mode = id.flatMap { CGDisplayCopyDisplayMode($0) }
+            report += "\n  \(screen.localizedName): \(mode.map { String(format: "%.3f Hz", $0.refreshRate) } ?? "? Hz") now"
+                + ", up to \(screen.maximumFramesPerSecond) fps, EDR headroom \(screen.maximumPotentialExtendedDynamicRangeColorComponentValue)"
+                + (screen.minimumRefreshInterval != screen.maximumRefreshInterval ? " (variable refresh / ProMotion)" : "")
+                + (screen == NSScreen.main ? " [key window]" : "")
+        }
+        #endif
+        #if os(macOS)
+        // Anything else on screen (floating windows, banners, overlays) makes the system composite
+        // the screen, taking the video off its direct path; frames can drop then.
+        report += "\n\nOn-screen windows (front to back):"
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        for window in windows {
+            let owner = window[kCGWindowOwnerName as String] as? String ?? "?"
+            let layer = window[kCGWindowLayer as String] as? Int ?? 0
+            let alpha = window[kCGWindowAlpha as String] as? Double ?? 1
+            let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
+            let name = window[kCGWindowName as String] as? String
+            report += "\n  \(owner)\(name.map { " \"\($0)\"" } ?? ""), layer \(layer), alpha \(alpha), \(bounds)"
+        }
+        #endif
         try Data(report.utf8).write(to: folder.appendingPathComponent("report.txt"))
         try Data((session?.player?.engineLog ?? []).joined(separator: "\n").utf8).write(to: folder.appendingPathComponent("engine-log.txt"))
         for (name, data) in extraFiles { try data.write(to: folder.appendingPathComponent(name)) }
         return folder
+    }
+
+    /// One layer for the diagnostics layer tree: type, frame, and whatever affects compositing.
+    private static func describe(_ layer: CALayer) -> String {
+        var parts = ["\(type(of: layer))", "frame \(layer.frame)"]
+        if layer.isHidden { parts.append("HIDDEN") }
+        if layer.opacity < 1 { parts.append("opacity \(layer.opacity)") }
+        if !layer.isOpaque, layer.backgroundColor != nil { parts.append("background \(layer.backgroundColor.map { "\($0.components ?? [])" } ?? "")") }
+        if layer.masksToBounds { parts.append("masksToBounds") }
+        if layer.cornerRadius > 0 { parts.append("cornerRadius \(layer.cornerRadius)") }
+        if layer.mask != nil { parts.append("MASK") }
+        if layer.shadowOpacity > 0 { parts.append("shadow") }
+        if !CATransform3DIsIdentity(layer.transform) { parts.append("transform") }
+        if layer.compositingFilter != nil { parts.append("compositingFilter \(String(describing: layer.compositingFilter!))") }
+        #if os(macOS)
+        if let filters = layer.filters, !filters.isEmpty { parts.append("filters \(filters.count)") }
+        if let filters = layer.backgroundFilters, !filters.isEmpty { parts.append("backgroundFilters \(filters.count)") }
+        #endif
+        if layer.contents != nil { parts.append("has contents") }
+        if let count = layer.sublayers?.count, count > 0 { parts.append("\(count) sublayers") }
+        return parts.joined(separator: ", ")
     }
 
     // MARK: Closing
@@ -376,3 +456,7 @@ extension LibraryModel {
         }
     }
 }
+
+/// One picture of a picture-based subtitle (PGS, VobSub, DVB), with its forced flag, for the apps
+/// (which don't import PlaybackKit).
+public typealias SubtitlePicture = SubtitleImage

@@ -1,3 +1,6 @@
+#if os(tvOS)
+import AVFoundation
+#endif
 import Foundation
 import Libmpv
 import MediaCore
@@ -18,6 +21,9 @@ public final class MPVEngine: PlayerAdapter {
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.MPV")
 
     public private(set) var state: PlayerState = .idle { didSet { if state != oldValue { continuation.yield(.state(state)) } } }
+    #if os(tvOS)
+    public private(set) var displayCriteria: AVDisplayCriteria?
+    #endif
     public private(set) var currentTime: TimeInterval = 0
     public private(set) var duration: TimeInterval?
     public private(set) var availableAudioTracks: [Track] = []
@@ -153,6 +159,10 @@ public final class MPVEngine: PlayerAdapter {
     public func load(_ source: PlayerSource, startAt: TimeInterval) async throws {
         stop()
         state = .loading
+        #if os(tvOS)
+        // mpv outputs the plan's signal (never Dolby Vision): a stand-in format carries it.
+        displayCriteria = DisplayCriteriaRequest.make(source.plan?.display, format: nil, frameRate: nil)
+        #endif
         if let aspect = source.videoAspectRatio { shapeLayer(to: aspect) }
         reachedEnd = false
         let headers = source.source.headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",")
@@ -282,6 +292,9 @@ public final class MPVEngine: PlayerAdapter {
 
     public func stop() {
         mpv.command(["stop"])
+        #if os(tvOS)
+        displayCriteria = nil
+        #endif
         loading?.resume(throwing: PlaybackError.engine("stopped"))
         loading = nil
         mpvIDs = [:]

@@ -204,6 +204,8 @@ enum Episode {
         #expect(session.engine == .mpv)
         #expect(session.plan?.engine == .mpv)
         #expect(session.plan?.fallbacks == [])
+        #expect(session.engineFailures.map(\.engine) == [.avPlayer], "the fallback is recorded for the stats overlay")
+        #expect(session.engineFailures.first?.error == .cannotOpen("refused"))
         #expect(session.subtitleStreams.count == 5, "MPV's subtitles, not AVPlayer's")
     }
 

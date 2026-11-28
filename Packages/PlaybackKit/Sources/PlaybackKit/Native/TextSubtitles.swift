@@ -140,12 +140,34 @@ final class SubtitleCueStore: @unchecked Sendable {
     private var versions: [Int32: Int] = [:]
 
     func insert(_ cue: SubtitleCue, stream: Int32) {
-        let key = "\(Int((cue.start * 1000).rounded()))|\(cue.text.plain)"
+        let key = Self.key(cue)
         lock.withLock {
             guard keys[stream, default: []].insert(key).inserted else { return }
             cues[stream, default: []].append(cue)
             versions[stream, default: 0] += 1
         }
+    }
+
+    /// Ends the stream's cues that are still showing at `time` and started before it (picture
+    /// subtitles end where the next event starts).
+    func close(stream: Int32, at time: TimeInterval) {
+        lock.withLock {
+            guard var list = cues[stream] else { return }
+            var changed = false
+            for index in list.indices where list[index].start < time - 0.0005 && list[index].end > time {
+                list[index] = SubtitleCue(start: list[index].start, end: time, text: list[index].text)
+                changed = true
+            }
+            if changed {
+                cues[stream] = list
+                versions[stream, default: 0] += 1
+            }
+        }
+    }
+
+    private static func key(_ cue: SubtitleCue) -> String {
+        let images = cue.text.images.map { "\($0.image.width)x\($0.image.height)@\($0.frame.minX),\($0.frame.minY)#\($0.contentHash)" }
+        return "\(Int((cue.start * 1000).rounded()))|\(cue.text.plain)|\(images.joined(separator: ";"))"
     }
 
     func version(of stream: Int32) -> Int {

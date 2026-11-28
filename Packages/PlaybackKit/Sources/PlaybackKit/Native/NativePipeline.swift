@@ -9,8 +9,9 @@ import os
 
 /// The native engine below the main actor: a demux thread that owns FFmpeg (open, read, seek,
 /// decode audio and text subtitles, close), bounded queues of ready sample buffers, and two serial
-/// queues that feed Apple's video and audio renderers from them. A blocking network read never
-/// starves the renderers while data is queued.
+/// queues that feed Apple's video and audio renderers from them. The video feed decodes with
+/// VideoToolbox (`VideoDecoder`) and hands the renderer finished frames, a little ahead of the
+/// clock. A blocking network read never starves the renderers while data is queued.
 ///
 /// Seeks are numbered (`generation`): a seek clears the queues and flushes the renderers, and
 /// anything produced for an older generation is dropped. The engine (main actor) drives the clock
@@ -22,6 +23,17 @@ final class NativePipeline: @unchecked Sendable {
         let videoIndex: Int32?
         let videoCodec: String?
         let isDolbyVision: Bool
+        let convertsProfile7: Bool
+        /// Why the plan's Dolby Vision is played as its base layer instead (`VideoFormat.dolbyVisionLoss`).
+        let dolbyVisionLoss: String?
+        /// What the video renderer is given (for tvOS display criteria).
+        let videoFormat: FormatDescriptionBox?
+        /// Frames per second, from the stream.
+        let frameRate: Double?
+    }
+
+    struct FormatDescriptionBox: @unchecked Sendable {   // Format descriptions are immutable.
+        let description: CMVideoFormatDescription
     }
 
     struct Status {
@@ -31,6 +43,32 @@ final class NativePipeline: @unchecked Sendable {
         /// The end of the last sample of the active streams, once the end of the file is reached.
         let endTime: TimeInterval
         let failure: PlaybackError?
+        /// Profile 7 RPUs that couldn't be converted (and were dropped) so far.
+        let failedRPUs: Int
+        /// Counters since opening, for the playback trace (`NativeEngine.engineLog`).
+        let trace: TraceCounters
+    }
+
+    struct TraceCounters: Equatable {
+        /// Shown frames handed to the video renderer.
+        var videoEnqueued = 0
+        /// Of those, frames handed over after their presentation time had passed on the clock.
+        var videoLate = 0
+        /// Frames the video decoder refused (corrupt data).
+        var videoDecodeFailures = 0
+        /// The worst lateness so far (seconds).
+        var worstLateness: TimeInterval = 0
+        /// Bytes of packets read from the file.
+        var bytesRead = 0
+        /// Seconds of video and audio waiting in the queues now.
+        var videoQueued: TimeInterval = 0
+        var audioQueued: TimeInterval = 0
+    }
+
+    /// The clock the renderers follow, for spotting late frames (thread-safe).
+    struct Clock: @unchecked Sendable {
+        let synchronizer: AVSampleBufferRenderSynchronizer
+        var now: (time: TimeInterval, rate: Float) { (synchronizer.currentTime().seconds, synchronizer.rate) }
     }
 
     enum Event: Sendable {
@@ -72,6 +110,8 @@ final class NativePipeline: @unchecked Sendable {
     /// How much each queue holds before the demux thread waits, and a memory cap over both.
     static let queueTarget: TimeInterval = 6
     static let maxQueuedBytes = 96 * 1024 * 1024
+    /// How far ahead of the clock decoded frames go to the renderer (decoded 4K is ~25 MB a frame).
+    static let decodedLead: TimeInterval = 0.5
 
     let videoRenderer: AVSampleBufferVideoRenderer
     let audioRenderer: AVSampleBufferAudioRenderer
@@ -82,6 +122,14 @@ final class NativePipeline: @unchecked Sendable {
     private let onEvent: @Sendable (Event) -> Void
     private let interrupt = InterruptFlag()
     private let videoFeed = DispatchQueue(label: "app.streamarr.native.video-feed", qos: .userInteractive)
+    // Video feed queue only.
+    private let decoder = VideoDecoder()
+    /// Decoded frames in presentation order, not yet with the renderer.
+    private var decodedFrames: [(frame: VideoDecoder.Frame, generation: Int)] = []
+    /// The decoder's held frames were drained at the end of the file, for this generation.
+    private var drainedGeneration: Int?
+    private var leadRetryScheduled = false
+    private var reportedDecodeFailures = 0
     private let audioFeed = DispatchQueue(label: "app.streamarr.native.audio-feed", qos: .userInteractive)
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Native")
 
@@ -118,11 +166,16 @@ final class NativePipeline: @unchecked Sendable {
     private var videoKickPending = false
     private var audioKickPending = false
     private var hasVideo = false
+    private var failedRPUs = 0
+    private var loggedRPUFailure = false
+    private var trace = TraceCounters()
+    private let clock: Clock?
     /// Audio streams that can't be played (no decoder): they never produce samples.
     private var unplayableAudio: Set<Int32> = []
 
     init(videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer, plan: PlaybackPlan?,
-         onEvent: @escaping @Sendable (Event) -> Void) {
+         clock: Clock? = nil, onEvent: @escaping @Sendable (Event) -> Void) {
+        self.clock = clock
         self.videoRenderer = videoRenderer
         self.audioRenderer = audioRenderer
         self.plan = plan
@@ -161,7 +214,12 @@ final class NativePipeline: @unchecked Sendable {
         condition.broadcast()
         condition.unlock()
         // On the feed queues, so a sample being enqueued right now is flushed too.
-        videoFeed.sync { videoRenderer.flush() }
+        videoFeed.sync {
+            videoRenderer.flush()
+            decoder.flush()
+            decodedFrames.removeAll()
+            drainedGeneration = nil
+        }
         audioFeed.sync { audioRenderer.flush() }
         return current
     }
@@ -195,7 +253,8 @@ final class NativePipeline: @unchecked Sendable {
             let audioCounts = audioIsExpected && !audioResyncing
             let active: [TimeInterval] = (hasVideo ? [videoDemuxedUntil] : []) + (audioCounts ? [audioDemuxedUntil] : [])
             return Status(bufferedUntil: active.min() ?? videoDemuxedUntil, endOfFile: endOfFile,
-                          endTime: active.max() ?? 0, failure: failure)
+                          endTime: active.max() ?? 0, failure: failure, failedRPUs: failedRPUs,
+                          trace: { var trace = trace; trace.videoQueued = videoQueued; trace.audioQueued = audioQueued; return trace }())
         }
     }
 
@@ -211,6 +270,8 @@ final class NativePipeline: @unchecked Sendable {
         videoFeed.sync {
             videoRenderer.stopRequestingMediaData()
             videoRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+            decoder.invalidate()
+            decodedFrames.removeAll()
         }
         audioFeed.sync {
             audioRenderer.stopRequestingMediaData()
@@ -228,25 +289,73 @@ final class NativePipeline: @unchecked Sendable {
 
     // MARK: Feeding (feed queues)
 
+    /// Decodes queued samples and hands the renderer finished frames, up to `decodedLead` ahead of
+    /// the clock.
     private func feedVideo() {
         while videoRenderer.isReadyForMoreMediaData {
+            if let next = decodedFrames.first {
+                let current = condition.withLock { generation }
+                guard next.generation == current else {
+                    decodedFrames.removeFirst()
+                    continue
+                }
+                if let clock, next.frame.start > clock.now.time + Self.decodedLead {
+                    retryAfterLead()
+                    return
+                }
+                decodedFrames.removeFirst()
+                let prerolled = condition.withLock {
+                    guard prerollGeneration == current else { return false }
+                    prerollGeneration = nil
+                    return true
+                }
+                videoRenderer.enqueue(next.frame.buffer)
+                noteEnqueued(start: next.frame.start)
+                if prerolled { onEvent(.prerolled(generation: current)) }
+                continue
+            }
+
             condition.lock()
             guard !videoQueue.isEmpty else {
-                videoKickPending = false
+                let current = generation
+                let ended = endOfFile && drainedGeneration != current
+                if !ended { videoKickPending = false }
                 condition.unlock()
-                return
+                guard ended else { return }
+                // End of the file: the frames the decoder still holds for reordering.
+                drainedGeneration = current
+                decodedFrames += decoder.drain().map { ($0, current) }
+                continue
             }
             let item = videoQueue.removeFirst()
             queuedBytes -= item.bytes
             videoQueued -= item.end - item.start
             let current = generation
-            let prerolled = item.generation == current && !item.hidden && prerollGeneration == current
-            if prerolled { prerollGeneration = nil }
             condition.signal()
             condition.unlock()
             guard item.generation == current else { continue }
-            videoRenderer.enqueue(item.buffer)
-            if prerolled { onEvent(.prerolled(generation: current)) }
+            do {
+                decodedFrames += try decoder.decode(item.buffer, show: !item.hidden).map { ($0, current) }
+            } catch {
+                report(.engine(String(describing: error)))
+                return
+            }
+            if decoder.failedFrames != reportedDecodeFailures {
+                reportedDecodeFailures = decoder.failedFrames
+                condition.withLock { trace.videoDecodeFailures = reportedDecodeFailures }
+            }
+        }
+    }
+
+    /// The next frame is further ahead than `decodedLead`: try again shortly (the renderer may not
+    /// ask again while it is still ready for more).
+    private func retryAfterLead() {
+        guard !leadRetryScheduled else { return }
+        leadRetryScheduled = true
+        videoFeed.asyncAfter(deadline: .now() + 0.04) { [weak self] in
+            guard let self else { return }
+            leadRetryScheduled = false
+            feedVideo()
         }
     }
 
@@ -271,6 +380,21 @@ final class NativePipeline: @unchecked Sendable {
             guard valid else { continue }
             audioRenderer.enqueue(item.buffer)
             if prerolled { onEvent(.prerolled(generation: current)) }
+        }
+    }
+
+    /// Counts a shown frame for the trace, and whether it reached the renderer too late to be shown on time.
+    private func noteEnqueued(start: TimeInterval) {
+        let lateness = clock.map { clock -> TimeInterval in
+            let now = clock.now
+            return now.rate > 0 ? now.time - start : 0
+        } ?? 0
+        condition.withLock {
+            trace.videoEnqueued += 1
+            if lateness > 0 {
+                trace.videoLate += 1
+                trace.worstLateness = max(trace.worstLateness, lateness)
+            }
         }
     }
 
@@ -322,7 +446,11 @@ final class NativePipeline: @unchecked Sendable {
             return
         }
         let info = OpenInfo(duration: demuxer.duration, streams: demuxer.streams, videoIndex: videoStream?.index,
-                            videoCodec: videoFormat?.codecName, isDolbyVision: videoFormat?.isDolbyVision ?? false)
+                            videoCodec: videoFormat?.codecName, isDolbyVision: videoFormat?.isDolbyVision ?? false,
+                            convertsProfile7: videoFormat?.convertsProfile7 ?? false,
+                            dolbyVisionLoss: videoFormat?.dolbyVisionLoss,
+                            videoFormat: videoFormat.map { FormatDescriptionBox(description: $0.description) },
+                            frameRate: videoFormat?.frameRate)
         let initialAudio = chooseAudio(info)
         condition.withLock {
             hasVideo = videoFormat != nil
@@ -333,10 +461,18 @@ final class NativePipeline: @unchecked Sendable {
         var audioOutputs: [Int32: AudioOutput] = [:]
         var failedAudio: Set<Int32> = []
         var subtitleDecoders: [Int32: TextSubtitleDecoder] = [:]
+        var bitmapDecoders: [Int32: BitmapSubtitleDecoder] = [:]
+        let videoSize = videoFormat.map { format -> CGSize in
+            let dimensions = CMVideoFormatDescriptionGetDimensions(format.description)
+            return CGSize(width: Int(dimensions.width), height: Int(dimensions.height))
+        }
         for stream in demuxer.streams where stream.kind == .subtitle {
-            if let parameters = demuxer.parameters(of: stream.index),
-               let decoder = TextSubtitleDecoder(parameters: parameters, timeBase: stream.timeBase, startTime: demuxer.startTime) {
+            guard let parameters = demuxer.parameters(of: stream.index) else { continue }
+            if let decoder = TextSubtitleDecoder(parameters: parameters, timeBase: stream.timeBase, startTime: demuxer.startTime) {
                 subtitleDecoders[stream.index] = decoder
+            } else if let decoder = BitmapSubtitleDecoder(parameters: parameters, timeBase: stream.timeBase,
+                                                          startTime: demuxer.startTime, videoSize: videoSize) {
+                bitmapDecoders[stream.index] = decoder
             }
         }
         var packet = av_packet_alloc()
@@ -368,6 +504,7 @@ final class NativePipeline: @unchecked Sendable {
                 }
                 audioOutputs.values.forEach { $0.flush() }
                 subtitleDecoders.values.forEach { $0.flush() }
+                bitmapDecoders.values.forEach { $0.flush() }
                 condition.withLock {
                     seeking = false
                     if generation == seekGeneration {
@@ -391,6 +528,7 @@ final class NativePipeline: @unchecked Sendable {
                     return
                 }
                 audioOutputs.values.forEach { $0.flush() }
+                bitmapDecoders.values.forEach { $0.flush() }   // A display set cut by the jump must not merge with the next.
                 condition.withLock { if generation == resyncGeneration { audioFrom = resync } }
                 continue
             }
@@ -434,6 +572,8 @@ final class NativePipeline: @unchecked Sendable {
                 continue
             }
             defer { av_packet_unref(packet) }
+            let size = Int(packet.pointee.size)
+            condition.withLock { trace.bytesRead += size }
             let index = packet.pointee.stream_index
             guard let stream = demuxer.streams.first(where: { $0.index == index }) else { continue }
 
@@ -442,8 +582,18 @@ final class NativePipeline: @unchecked Sendable {
                 // time, which only increases, so reordered frames aren't lost).
                 if let skipVideoThrough, let decodeTime = Self.decodeTime(packet, stream: stream, startTime: demuxer.startTime),
                    decodeTime <= skipVideoThrough + 0.0001 { continue }
-                guard let sample = videoFormat.sampleBuffer(packet, timeBase: stream.timeBase, startTime: demuxer.startTime,
-                                                            displayFrom: from) else { continue }
+                var packetFailedRPUs = 0
+                let sample = videoFormat.sampleBuffer(packet, timeBase: stream.timeBase, startTime: demuxer.startTime,
+                                                      displayFrom: from, failedRPUs: &packetFailedRPUs)
+                if packetFailedRPUs > 0 {
+                    let first = condition.withLock {
+                        failedRPUs += packetFailedRPUs
+                        defer { loggedRPUFailure = true }
+                        return !loggedRPUFailure
+                    }
+                    if first { Self.logger.error("Dolby Vision profile 7 RPU couldn't be converted; dropped") }
+                }
+                guard let sample else { continue }
                 let start = CMSampleBufferGetPresentationTimeStamp(sample.buffer).seconds
                 let decodeTime = Self.decodeTime(packet, stream: stream, startTime: demuxer.startTime) ?? start
                 let hidden = from.map { start < $0 - 0.001 } ?? false
@@ -488,6 +638,14 @@ final class NativePipeline: @unchecked Sendable {
                 }
             } else if let decoder = subtitleDecoders[index], let cue = decoder.decode(packet) {
                 cues.insert(cue, stream: index)
+            } else if let decoder = bitmapDecoders[index], let event = decoder.decode(packet) {
+                switch event {
+                case let .show(cue):
+                    cues.close(stream: index, at: cue.start)
+                    cues.insert(cue, stream: index)
+                case let .clear(time):
+                    cues.close(stream: index, at: time)
+                }
             }
         }
     }

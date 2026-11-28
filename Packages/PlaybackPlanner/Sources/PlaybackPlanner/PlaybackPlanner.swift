@@ -316,7 +316,7 @@ public enum PlaybackPlanner {
         guard display.matchesDynamicRange || display.matchesFrameRate else { return nil }
         let frameRate = display.matchesFrameRate ? stream?.frameRate.flatMap { $0 > 0 ? $0 : nil } : nil
         let signal = display.matchesDynamicRange ? video.output : nil
-        guard frameRate != nil || signal != nil else { return nil }
-        return DisplayCriteria(frameRate: frameRate, signal: signal)
+        guard display.matchesFrameRate || signal != nil else { return nil }
+        return DisplayCriteria(frameRate: frameRate, signal: signal, matchesFrameRate: display.matchesFrameRate)
     }
 }

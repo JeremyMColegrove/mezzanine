@@ -1,18 +1,54 @@
+import CoreGraphics
 import Foundation
 
 /// Subtitle text to draw, with italic and bold runs kept (`inlinePresentationIntent`).
 public struct SubtitleText: Sendable, Equatable {
     public var attributed: AttributedString
+    /// Picture subtitles (PGS, VobSub, DVB) to draw at their own places; empty for text.
+    public var images: [SubtitleImage]
 
     public init(_ attributed: AttributedString) {
         self.attributed = attributed
+        images = []
     }
 
     public init(plain: String) {
         self.attributed = AttributedString(plain)
+        images = []
+    }
+
+    public init(images: [SubtitleImage]) {
+        attributed = AttributedString()
+        self.images = images
     }
 
     public var plain: String { String(attributed.characters) }
+}
+
+/// One picture of a picture-based subtitle.
+public struct SubtitleImage: @unchecked Sendable, Equatable {   // CGImage is immutable.
+    public let image: CGImage
+    /// Where it goes, as fractions of the subtitle canvas, which covers the video picture
+    /// (origin top left).
+    public let frame: CGRect
+    /// The disc marks it forced (shown even with subtitles off, in forced-only mode).
+    public let isForced: Bool
+    /// A hash of the pixels: the same picture decoded again (after a seek) is equal, a different
+    /// one at the same place isn't.
+    public let contentHash: UInt64
+
+    /// - Parameter contentHash: nil: the image's identity stands in.
+    public init(image: CGImage, frame: CGRect, isForced: Bool = false, contentHash: UInt64? = nil) {
+        self.image = image
+        self.frame = frame
+        self.isForced = isForced
+        self.contentHash = contentHash ?? UInt64(UInt(bitPattern: ObjectIdentifier(image).hashValue))
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.contentHash == rhs.contentHash && lhs.frame == rhs.frame && lhs.isForced == rhs.isForced
+            && lhs.image.width == rhs.image.width && lhs.image.height == rhs.image.height
+    }
 }
 
 /// One timed subtitle.
@@ -57,11 +93,16 @@ public struct SubtitleTimeline: Sendable, Equatable {
         }
         guard !active.isEmpty else { return nil }
         var joined = AttributedString()
-        for (offset, cue) in active.reversed().enumerated() {
-            if offset > 0 { joined.append(AttributedString("\n")) }
+        var images: [SubtitleImage] = []
+        for cue in active.reversed() {
+            images += cue.text.images
+            guard !cue.text.attributed.characters.isEmpty else { continue }
+            if !joined.characters.isEmpty { joined.append(AttributedString("\n")) }
             joined.append(cue.text.attributed)
         }
-        return SubtitleText(joined)
+        var text = SubtitleText(joined)
+        text.images = images
+        return text
     }
 }
 

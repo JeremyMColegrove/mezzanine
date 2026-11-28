@@ -24,7 +24,7 @@ public enum Platform: String, Sendable, Equatable, Codable {
 public enum NativeFeature: String, Sendable, Equatable, CaseIterable {
     /// AC3/EAC3 bitstreamed to the receiver (step 3).
     case passthrough
-    /// Dolby Vision profile 7 → 8.1 with libdovi (step 4).
+    /// Dolby Vision profile 7 → 8.1, libdovi's conversion ported to Swift (step 4).
     case profile7Conversion
     /// PGS/VobSub/DVB decoded to bitmaps for the overlay (step 5).
     case bitmapSubtitles
@@ -34,7 +34,7 @@ public enum NativeFeature: String, Sendable, Equatable, CaseIterable {
     case transportStreams
 
     /// In this build.
-    public static let built: Set<NativeFeature> = [.passthrough]
+    public static let built: Set<NativeFeature> = [.passthrough, .profile7Conversion, .bitmapSubtitles]
 }
 
 /// What this device can decode, and which engines this build has.

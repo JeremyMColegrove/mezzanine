@@ -28,10 +28,12 @@ import VideoToolbox
         var packet = av_packet_alloc()
         defer { av_packet_free(&packet) }
         var decoded: CVPixelBuffer?
+        var failedRPUs = 0
         while decoded == nil, try demuxer.read(into: packet!) {
             defer { av_packet_unref(packet) }
             guard packet!.pointee.stream_index == stream.index,
-                  let sample = format.sampleBuffer(packet!, timeBase: stream.timeBase, startTime: demuxer.startTime, displayFrom: nil)
+                  let sample = format.sampleBuffer(packet!, timeBase: stream.timeBase, startTime: demuxer.startTime, displayFrom: nil,
+                                                   failedRPUs: &failedRPUs)
             else { continue }
             var result: CVPixelBuffer?
             var status: OSStatus = noErr
@@ -87,11 +89,33 @@ import VideoToolbox
                 == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String)
     }
 
-    @Test func profile7AndMPVPlansAreRefused() throws {
-        for handling in [DolbyVisionHandling.convertToProfile8, .mpvToneMapped] {
-            #expect(throws: VideoFormat.FormatError.self) {
-                try Self.decodeFirstFrame("hevc_hdr10.mkv", plan: VideoPlan(streamID: "v", dolbyVision: handling, output: .hdr10))
-            }
+    /// An unknown average frame rate is reported as unknown (for display criteria), while packets
+    /// without a duration still get 24 fps.
+    @Test func unknownFrameRateStaysUnknown() throws {
+        let demuxer = Demuxer(interrupt: InterruptFlag())
+        try demuxer.open(url: Fixtures.media("hevc_hdr10.mkv"), headers: [:], timeout: 10)
+        let stream = try #require(demuxer.streams.first { $0.kind == .video })
+        let parameters = try #require(demuxer.parameters(of: stream.index))
+        let unknown = try VideoFormat.make(parameters: parameters, frameRate: AVRational(num: 0, den: 0), plan: nil)
+        #expect(unknown.frameRate == nil)
+        #expect(unknown.frameDuration == CMTime(value: 1, timescale: 24))
+        let known = try VideoFormat.make(parameters: parameters, frameRate: AVRational(num: 60000, den: 1001), plan: nil)
+        #expect(abs((known.frameRate ?? 0) - 59.94) < 0.01)
+    }
+
+    @Test func mpvPlansAreRefused() throws {
+        #expect(throws: VideoFormat.FormatError.self) {
+            try Self.decodeFirstFrame("hevc_hdr10.mkv", plan: VideoPlan(streamID: "v", dolbyVision: .mpvToneMapped, output: .hdr10))
         }
+    }
+
+    /// A conversion plan for a file without a profile 7 configuration plays it as plain HEVC.
+    /// (Real profile 7 conversion: `DolbyVisionRPUTests` and the live `NativePlaybackIntegrationTests`.)
+    @Test func conversionNeedsAProfile7Configuration() throws {
+        let (format, frame) = try Self.decodeFirstFrame("hevc_hdr10.mkv", plan: VideoPlan(streamID: "v", dolbyVision: .convertToProfile8, output: .dolbyVision))
+        #expect(!format.isDolbyVision && !format.convertsProfile7)
+        #expect(format.dolbyVisionLoss != nil)
+        #expect(CVBufferCopyAttachment(frame, kCVImageBufferTransferFunctionKey, nil) as? String
+                == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String)
     }
 }

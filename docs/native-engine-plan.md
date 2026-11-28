@@ -42,9 +42,12 @@ decoding and presenting the picture.
                  ▼                                      ▼
    CMSampleBuffer with an HEVC/DV format       CMSampleBuffer
    description (hvcC + dvcC/dvvC atoms)                │
+                 ▼                                      │
+   VTDecompressionSession (VideoToolbox hardware        │
+   decode; frames in presentation order, ≤0.5 s ahead)  │
                  ▼                                      ▼
    AVSampleBufferDisplayLayer  ◀── AVSampleBufferRenderSynchronizer (one clock) ──▶ AVSampleBufferAudioRenderer
-   (VideoToolbox hardware decode, system HDR/DV presentation)
+   (decoded frames; system HDR/DV presentation)
                  │
    tvOS: AVDisplayManager.preferredDisplayCriteria (frame rate + DV/HDR mode switch on the TV)
 ```
@@ -189,6 +192,59 @@ kept), `TextSubtitles` (embedded SRT/ASS/WebVTT/mov_text → cues), `HEVCParamet
   multichannel content, preferred output channels = the route's maximum (up to 8), so decoded
   5.1/7.1 reaches a receiver as multichannel PCM. Build-verified only: check 5.1 PCM on the Apple TV.
 
+## Step 4 (Dolby Vision and HDR details) as built, 2026-11-28
+
+- **Profile 7 → 8.1 is a Swift port of libdovi's conversion** (`Native/DolbyVision/DolbyVisionRPU.swift`,
+  `Profile7Conversion.swift`), not a call into libdovi. MPVKit does bundle libdovi 3.3.2 (all platforms), but
+  its parser has `unimplemented!()` paths (polynomial interpolation) that panic, and a Rust panic across
+  the C API aborts the app. The port throws instead, and that frame's RPU is dropped and counted
+  ("RPUs dropped" in the stats). Extension metadata blocks (L1–L11, L254/255) are copied as raw bits.
+- **What the conversion does** (libdovi mode 2): per access unit, `UNSPEC63` (enhancement layer) units are
+  removed and each `UNSPEC62` RPU gets `disable_residual_flag = 1`, no NLQ, profile 8.1 matrices; for a
+  **FEL** the reshaping curves become identity (without the EL, FEL curves would distort the base layer),
+  a MEL keeps them. The format description gets `dvvC` profile 8, compatibility 1, no EL. Only
+  single-track profile 7 (RPUs in the base layer's stream, as in MakeMKV/dovi_tool remuxes) is converted;
+  anything else plays its HDR10 base layer.
+- **Verified:** all 241 RPUs of Art's first 4 s (FEL; fixture `Fixtures/dolbyvision/art-p7-rpus.bin`)
+  round-trip bit-exactly and convert **byte-identically to libdovi** (`LibdoviReferenceTests`, using the
+  bundled libdovi as the oracle; the MEL branch too, via libdovi's mode 1). Live: Art streams from the
+  server through the system Dolby Vision decoder, frames carry `DolbyVisionRPUData`, no RPU dropped, and
+  the picture matches the base layer's (checked by eye from saved frames:
+  `NATIVE_SNAPSHOT_DIR=<folder>` on `NativePlaybackIntegrationTests`).
+- **HDR10 static metadata** (mastering display, MaxCLL/MaxFALL) from the container goes into the format
+  description, so the system tone-maps with the real mastering range. HDR10+ needs nothing: VideoToolbox
+  reads its SEI and attaches `HDR10PlusData` to frames (spike).
+- **tvOS display criteria:** `PlayerAdapter.displayCriteria` (tvOS only) is the plan's frame rate and
+  dynamic range as `AVDisplayCriteria`: the native engine uses its real format description (so Dolby
+  Vision switches the TV to DV), AVPlayer the asset's own criteria, MPV a stand-in with the plan's signal.
+  tvOS applies only what the user's Match Content settings allow. **The tvOS app sets it on its window in
+  M6** (`avDisplayManager.preferredDisplayCriteria`, cleared when playback ends); build-checked only.
+- `NativeFeature.built = [.passthrough, .profile7Conversion]`; planner goldens re-recorded (only the P7 rows changed).
+- **Owner check, on the Apple TV with the DV TV (M6):** Art (and any P7 FEL/MEL remux) puts the TV in
+  Dolby Vision mode and looks right.
+
+## Step 5 (subtitles) as built, 2026-11-28
+
+- **PGS, VobSub and DVB are decoded by FFmpeg to images** (`Native/BitmapSubtitles.swift`): each palette
+  rectangle becomes a premultiplied BGRA `CGImage` with its place as fractions of the subtitle canvas (the
+  decoder's: PGS presentation size, VobSub `size:`, DVB display definition; else the video size). They
+  travel as `SubtitleText.images` through the same cue store and timeline as text, and the app draws them
+  over the aspect-fit video rect (`SubtitleImagesOverlay` on the Mac; `PlayerModel.subtitlePictures`).
+- **PGS has no end times:** a display set stays up until the next one (often an empty "clear" set), so every
+  event ends the stream's previous cue (`SubtitleCueStore.close`); a cue nothing ends stops after 30 s.
+  VobSub's own end times are used. Decoders are flushed on seeks and audio restarts so a display set cut
+  by a jump doesn't merge with the next one. The rectangle's `forced` flag is kept for M5's forced-only mode.
+- Tested on `subs_pgs.mkv` (decoder: image size, placement, palette alpha; engine: offered, shown, cleared,
+  turned off) and the cue store's closing/dedup logic.
+- `NativeFeature.built` now includes `.bitmapSubtitles`; planner goldens re-recorded.
+- **The native engine is on in the app** (`PlaybackFactory.live`): native first, AVPlayer and MPV as the
+  session's fallbacks. `CapabilityProbe` (AppCore, first version) gives the planner the real device: all
+  three engines, hardware AV1 from VideoToolbox, and HDR10/HLG/Dolby Vision (plus HDR10+ on the Mac) when
+  `AVPlayer.eligibleForHDRPlayback`; stereo PCM. tvOS details (DV TV, Match Content, HDMI channels and
+  passthrough) come with M6.
+- **Not built yet:** libass (`styledASS`): embedded ASS shows as plain text on the native engine, and ASS
+  sidecars aren't offered there (MPV showed both styled before).
+
 ## Testing
 
 - **Contract suite:** the existing one, unchanged, plus extra cases: DV signalling, passthrough
@@ -207,3 +263,32 @@ kept), `TextSubtitles` (embedded SRT/ASS/WebVTT/mov_text → cues), `HEVCParamet
   docs/licenses.md becomes more important to settle before release.
 - **Unknowns the spike answers:** whether `AVSampleBufferDisplayLayer` accepts DV signalling built
   from MKV metadata on macOS and tvOS, and how passthrough behaves on the Mac.
+
+## Decoding before the renderer (2026-11-28)
+
+The engine first handed `AVSampleBufferDisplayLayer` compressed samples and let it decode. On the
+owner's MacBook Pro (ProMotion, macOS 27.2) that dropped about one frame every 200 ms whenever nothing
+else on screen redrew: every frame reached the renderer on time, the renderer's own metrics counted
+them dropped (frame delay 0, not shown directly). Any other app redrawing (even the terminal) hid it.
+QuickTime, Safari and Infuse were smooth on the same Mac. Bisected with idle background runs:
+
+| Fed to the layer (Mac idle) | Dropped per second |
+|---|---|
+| Our engine, compressed, audio clock | 2–8 |
+| Our engine, compressed, no audio | 2–8 |
+| `AVAssetReader` compressed samples, host-clock timebase, 24/25/30 fps | 2–8 |
+| `AVAssetReader` **decoded** frames (NV12 IOSurfaces) | 0 |
+| Our engine with `VideoDecoder` (Dan in Real Life 25 fps H.264; GOAT 4K DV P8.1) | 0 |
+
+Not the cause: Low Power Mode, the audio clock, the display refresh rate (display links asking
+100/120 Hz changed nothing), the layer tree, other windows. So `VideoDecoder` (VTDecompressionSession,
+decoder-native output format in IOSurfaces) now decodes on the video feed queue and the renderer
+gets finished frames, at most `decodedLead` (0.5 s) ahead of the clock (decoded 4K is ~25 MB a
+frame; peak app memory measured 269 MB on GOAT). Frames are released in presentation order once a
+later decode timestamp has been fed. Frames before a seek target are decoded as references only
+(`DoNotOutputFrame`). A lost session (`kVTInvalidSessionErr`) restarts at the next keyframe. Dolby
+Vision metadata survives (`DolbyVisionRPUData` on the frames, live integration tests P5/P8.1/P7→8.1).
+
+**Testing trap:** a foreground tool run keeps the terminal redrawing, which hides the drops. Measure
+smoothness in an idle Mac (background run after a delay, nothing else animating) with the renderer's
+counts in the `d` trace (`renderer: … dropped, … direct to display`).

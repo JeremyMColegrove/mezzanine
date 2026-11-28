@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import CoreImage
 import CoreVideo
 import Foundation
 import MediaCore
@@ -37,13 +38,17 @@ struct NativePlaybackIntegrationTests {
         let usesDolbyVisionDecoder: Bool
         /// EAC3 (Atmos) handed to the system compressed; TrueHD decoded.
         let compressedAudio: Bool
+        var preferences = PlaybackPreferences()
         var testDescription: String { name }
     }
 
     nonisolated static let cases = [
         Case(key: "3343", name: "Blocks: DV P5 MKV (parameter sets only in-band)", dolbyVision: .native(profile: 5), usesDolbyVisionDecoder: true, compressedAudio: true),
         Case(key: "3064", name: "GOAT: DV P8.1 MP4 (hev1)", dolbyVision: .native(profile: 8), usesDolbyVisionDecoder: true, compressedAudio: true),
-        Case(key: "3342", name: "Art: DV P7 MKV (base layer until conversion)", dolbyVision: .baseLayer, usesDolbyVisionDecoder: false, compressedAudio: false),
+        Case(key: "3342", name: "Art: DV P7 FEL MKV, converted to 8.1", dolbyVision: .convertToProfile8, usesDolbyVisionDecoder: true, compressedAudio: false),
+        Case(key: "3344", name: "Chameleon: DV P7 MKV (TrueHD 7.1), converted to 8.1", dolbyVision: .convertToProfile8, usesDolbyVisionDecoder: true, compressedAudio: false),
+        Case(key: "3342", name: "Art: DV P7 MKV, base layer (the hidden setting)", dolbyVision: .baseLayer, usesDolbyVisionDecoder: false, compressedAudio: false,
+             preferences: PlaybackPreferences(profile7: .baseLayer)),
     ]
 
     @Test(arguments: cases)
@@ -52,7 +57,7 @@ struct NativePlaybackIntegrationTests {
         let detail = try await backend.item(ItemID(serverID: backend.serverID, key: testCase.key))
         let version = try #require(detail.item.media.first)
         let part = try #require(version.parts.first)
-        let plan = PlaybackPlanner.plan(MediaFacts(version: version, part: part), environment: Self.environment)
+        let plan = PlaybackPlanner.plan(MediaFacts(version: version, part: part), environment: Self.environment, preferences: testCase.preferences)
         #expect(plan.engine == .native)
         #expect(plan.video?.dolbyVision == testCase.dolbyVision)
 
@@ -74,6 +79,7 @@ struct NativePlaybackIntegrationTests {
             try await engine.load(PlayerSource(source: source, plan: plan), startAt: 10)
         }
         #expect(engine.openInfo?.isDolbyVision == testCase.usesDolbyVisionDecoder)
+        #expect(engine.openInfo?.convertsProfile7 == (testCase.dolbyVision == .convertToProfile8))
         #expect(engine.audioIsCompressed == testCase.compressedAudio)
         #expect(abs(engine.currentTime - 10) < 0.15)
         engine.play()
@@ -86,7 +92,22 @@ struct NativePlaybackIntegrationTests {
         if testCase.usesDolbyVisionDecoder {
             #expect(attachments["DolbyVisionRPUData"] != nil, "frames carry Dolby Vision metadata")
         }
+        #expect(!engine.diagnostics.contains { $0.label == "RPUs dropped" }, "every RPU converted")
+        if let folder = ProcessInfo.processInfo.environment["NATIVE_SNAPSHOT_DIR"] {
+            Self.savePNG(frame, to: URL(fileURLWithPath: folder).appendingPathComponent("\(testCase.key)-\(testCase.dolbyVision).png"))
+        }
         print("\(testCase.name): opened and prerolled at 10 s in \(opening); frame \(CVPixelBufferGetWidth(frame))×\(CVPixelBufferGetHeight(frame)), DV metadata: \(attachments["DolbyVisionRPUData"] != nil), audio compressed: \(engine.audioIsCompressed)")
+    }
+}
+
+extension NativePlaybackIntegrationTests {
+    /// The displayed frame (already mapped for the screen) as a PNG, for looking at the picture:
+    /// `NATIVE_SNAPSHOT_DIR=<folder>`.
+    static func savePNG(_ frame: CVPixelBuffer, to url: URL) {
+        let image = CIImage(cvPixelBuffer: frame)
+        let context = CIContext()
+        let scaled = image.transformed(by: CGAffineTransform(scaleX: 0.25, y: 0.25))
+        try? context.writePNGRepresentation(of: scaled, to: url, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
     }
 }
 
@@ -102,3 +123,4 @@ func waitUntil(_ what: String, timeout: TimeInterval, _ condition: () -> Bool) a
     }
 }
 #endif
+

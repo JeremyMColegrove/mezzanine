@@ -25,6 +25,12 @@ struct PlayerScreen: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
 
+            if !model.subtitlePictures.isEmpty {
+                SubtitleImagesOverlay(images: model.subtitlePictures, aspectRatio: model.videoAspectRatio)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+
             if let text = model.subtitleText {
                 VStack {
                     Spacer()
@@ -305,6 +311,7 @@ private struct VideoSurface: NSViewRepresentable {
             if window != nil, videoLayer != nil { attached() }
         }
 
+
         override func viewDidChangeBackingProperties() {
             super.viewDidChangeBackingProperties()
             relayout()
@@ -329,6 +336,38 @@ private struct SubtitleOverlay: View {
             .shadow(color: .black.opacity(0.8), radius: 5)
             .padding(.horizontal, 60)
             .accessibilityLabel(String(text.characters))
+    }
+}
+
+/// PGS/VobSub pictures, placed on the subtitle canvas, which covers the video picture (aspect-fit
+/// in the view, as the video layer is).
+private struct SubtitleImagesOverlay: View {
+    let images: [SubtitlePicture]
+    let aspectRatio: Double?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let video = Self.videoRect(in: geometry.size, aspectRatio: aspectRatio)
+            ForEach(images.indices, id: \.self) { index in
+                let image = images[index]
+                Image(decorative: image.image, scale: 1)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: image.frame.width * video.width, height: image.frame.height * video.height)
+                    .position(x: video.minX + image.frame.midX * video.width, y: video.minY + image.frame.midY * video.height)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    static func videoRect(in size: CGSize, aspectRatio: Double?) -> CGRect {
+        guard let aspectRatio, aspectRatio > 0, size.width > 0, size.height > 0 else { return CGRect(origin: .zero, size: size) }
+        if size.width / size.height > aspectRatio {
+            let width = size.height * aspectRatio
+            return CGRect(x: (size.width - width) / 2, y: 0, width: width, height: size.height)
+        }
+        let height = size.width / aspectRatio
+        return CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height)
     }
 }
 
