@@ -1,0 +1,252 @@
+import DesignSystem
+import Foundation
+@_exported import LibraryStore
+import MediaCore
+import Observation
+import os
+
+/// The signed-in account's servers and the library cache, for the UI.
+///
+/// Every server the account can use is connected at once (multi-server decision, M1); browsing reads
+/// the merged cache, which shows immediately (even offline) while servers connect and sync in the
+/// background (`SyncCoordinator`). Screens re-read the cache when `revision` changes.
+@MainActor
+@Observable
+public final class LibraryModel {
+    public struct Server: Identifiable, Equatable, Sendable {
+        public let id: String
+        public var name: String
+        public var owned: Bool
+        public var status: Status
+    }
+
+    public enum Status: Equatable, Sendable {
+        case connecting
+        case online(ServerConnection.Kind?)
+        /// Couldn't connect; the message says why. Its cached libraries still browse.
+        case unavailable(String)
+    }
+
+    public private(set) var servers: [Server] = []
+    /// Every cached library, in server order.
+    public private(set) var libraries: [Library] = []
+    /// Bumped whenever the cache changes (a sync, a watch-state change): screens re-read on it.
+    public private(set) var revision = 0
+    /// The title being played, if any; the app shows the player over everything while it is set.
+    public private(set) var nowPlaying: PlayerModel?
+    /// An error for the UI to show as an alert.
+    public var alert: AlertContent?
+
+    public let sync: SyncCoordinator
+    public let store: LibraryStore
+    public let settings: AppSettings
+
+    let session: AccountSession
+    private let provider: any AccountProvider
+    let playback: PlaybackFactory
+    private var mediaServers: [String: MediaServer] = [:]
+    private var backends: [String: any MediaServerBackend] = [:]
+    private var connecting: [String: Task<any MediaServerBackend, Error>] = [:]
+    /// Called when the account's sign-in is rejected (the app signs out).
+    var onUnauthorized: @MainActor () -> Void = {}
+    private var started = false
+    static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Library")
+
+    init(session: AccountSession, provider: any AccountProvider, store: LibraryStore, settings: AppSettings,
+         playback: PlaybackFactory, syncPolicy: SyncCoordinator.Policy = .init()) {
+        self.session = session
+        self.provider = provider
+        self.store = store
+        self.settings = settings
+        self.playback = playback
+        sync = SyncCoordinator(store: store, policy: syncPolicy)
+        sync.didChange = { [weak self] _ in self?.cacheChanged() }
+    }
+
+    /// Shows the cache, then fetches the server list and connects to every server (each syncs as it
+    /// connects). Safe to call more than once.
+    public func start() async {
+        guard !started else { return }
+        started = true
+        servers = settings.knownServers.map { Server(id: $0.id, name: $0.name, owned: $0.owned, status: .connecting) }
+        await reloadLibraries()
+        await refreshServers()
+        sync.startPeriodic { [weak self] in self?.connectedBackends ?? [] }
+    }
+
+    /// Stops background work (sign-out).
+    func shutDown() {
+        sync.cancelAll()
+        connecting.values.forEach { $0.cancel() }
+        connecting = [:]
+        backends = [:]
+        nowPlaying?.closeWithoutReporting()
+        nowPlaying = nil
+    }
+
+    /// Fetches the account's servers again and connects to any not yet connected.
+    public func refreshServers() async {
+        let list: [MediaServer]
+        do {
+            list = try await provider.servers(for: session)
+        } catch MediaError.unauthorized {
+            onUnauthorized()
+            return
+        } catch {
+            Self.logger.error("Couldn't list servers: \(String(describing: error), privacy: .public)")
+            let message = UserMessage.for(error, service: provider.displayName)
+            for index in servers.indices where backends[servers[index].id] == nil {
+                servers[index].status = .unavailable(message)
+            }
+            return
+        }
+
+        // Servers no longer shared with the account leave the cache.
+        let ids = Set(list.map(\.id))
+        let cached = Set(libraries.map(\.serverID)).union(servers.map(\.id))
+        for gone in cached.subtracting(ids) {
+            sync.forget(gone)
+            backends[gone] = nil
+            try? await store.removeServer(gone)
+        }
+
+        mediaServers = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        settings.knownServers = list.map { KnownServer(id: $0.id, name: $0.name, owned: $0.owned) }
+        servers = list.map { server in
+            let status: Status = backends[server.id].map { .online($0.connectionKind) } ?? .connecting
+            return Server(id: server.id, name: server.name, owned: server.owned, status: status)
+        }
+        await reloadLibraries()
+        for server in list where backends[server.id] == nil && connecting[server.id] == nil {
+            _ = connect(server)
+        }
+    }
+
+    /// The client for a server, connecting first if needed. Throws `MediaError` when it can't.
+    public func backend(for serverID: String) async throws -> any MediaServerBackend {
+        if let backend = backends[serverID] { return backend }
+        if let task = connecting[serverID] { return try await task.value }
+        guard let server = mediaServers[serverID] else { throw MediaError.serverUnreachable }
+        return try await connect(server).value
+    }
+
+    /// Already-connected servers only (for images, which must not wait).
+    public func connectedBackend(for serverID: String) -> (any MediaServerBackend)? { backends[serverID] }
+
+    var connectedBackends: [any MediaServerBackend] { Array(backends.values) }
+
+    public func serverName(_ serverID: String) -> String? {
+        servers.first { $0.id == serverID }?.name
+    }
+
+    /// A resized image from the item's server; nil until that server is connected.
+    public func imageURL(_ image: ImageRef?, serverID: String, width: Int, height: Int) -> URL? {
+        guard let image, let backend = backends[serverID] else { return nil }
+        return backend.imageURL(for: image, width: width, height: height)
+    }
+
+    /// "Sync Now": re-lists every connected server, and retries the ones that are unavailable.
+    public func syncNow() {
+        for backend in backends.values { sync.sync(backend, force: true) }
+        for server in mediaServers.values where backends[server.id] == nil && connecting[server.id] == nil {
+            _ = connect(server)
+        }
+        if mediaServers.isEmpty { Task { await refreshServers() } }
+    }
+
+    /// The app came back to the foreground.
+    public func appBecameActive() {
+        sync.syncStale(connectedBackends)
+    }
+
+    /// Deletes the cache and syncs everything again.
+    public func rebuildCache() async {
+        do {
+            try await store.erase()
+        } catch {
+            alert = AlertContent(title: "Couldn't Clear the Cache", message: "Please try again.")
+            return
+        }
+        cacheChanged()
+        for backend in backends.values { sync.sync(backend, force: true) }
+    }
+
+    // MARK: Playback
+
+    /// Opens the player for `request`; `nowPlaying` is set until the player closes.
+    public func play(_ request: PlayRequest) {
+        nowPlaying?.closeWithoutReporting()
+        let player = PlayerModel(request: request, library: self)
+        nowPlaying = player
+        Task { await player.start() }
+    }
+
+    func playerDidClose(_ player: PlayerModel) {
+        if nowPlaying === player { nowPlaying = nil }
+    }
+
+    // MARK: Cache
+
+    func cacheChanged() {
+        revision += 1
+        Task { await reloadLibraries() }
+    }
+
+    private func reloadLibraries() async {
+        do {
+            let all = try await store.libraries()
+            // Server order follows the account's list; unknown servers last.
+            let order = Dictionary(servers.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+            libraries = all.enumerated().sorted { lhs, rhs in
+                (order[lhs.element.serverID] ?? .max, lhs.offset) < (order[rhs.element.serverID] ?? .max, rhs.offset)
+            }.map(\.element)
+        } catch {
+            Self.logger.error("Couldn't read libraries: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func connect(_ server: MediaServer) -> Task<any MediaServerBackend, Error> {
+        if let task = connecting[server.id] { return task }
+        setStatus(.connecting, for: server.id)
+        let provider = provider, session = session
+        let task = Task { try await provider.connect(to: server, session: session) }
+        connecting[server.id] = task
+        Task {
+            do {
+                let backend = try await task.value
+                guard connecting[server.id] == task else { return }
+                connecting[server.id] = nil
+                backends[server.id] = backend
+                setStatus(.online(backend.connectionKind), for: server.id)
+                sync.sync(backend)
+            } catch {
+                guard connecting[server.id] == task else { return }
+                connecting[server.id] = nil
+                if error is CancellationError { return }
+                Self.logger.info("Couldn't connect to a server: \(String(describing: error), privacy: .public)")
+                setStatus(.unavailable(UserMessage.alert(for: error, serverName: server.name).message), for: server.id)
+            }
+        }
+        return task
+    }
+
+    private func setStatus(_ status: Status, for serverID: String) {
+        guard let index = servers.firstIndex(where: { $0.id == serverID }) else { return }
+        servers[index].status = status
+    }
+}
+
+/// What to play: an item, optionally a version of it and a start position.
+public struct PlayRequest: Sendable, Equatable {
+    public var item: ItemID
+    /// `MediaVersion.id`; nil: the first version.
+    public var versionID: String?
+    /// nil: resume from the saved position (`PlaybackSession.resumePosition`).
+    public var startAt: TimeInterval?
+
+    public init(item: ItemID, versionID: String? = nil, startAt: TimeInterval? = nil) {
+        self.item = item
+        self.versionID = versionID
+        self.startAt = startAt
+    }
+}

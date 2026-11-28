@@ -13,13 +13,11 @@ struct RootView: View {
                 ProgressView()
             case .signedOut:
                 SignInScreen()
-            case let .signedIn(user):
-                ContentUnavailableView {
-                    Label("Signed in as \(user.displayName)", systemImage: "person.crop.circle.badge.checkmark")
-                } description: {
-                    Text("Your servers and libraries will appear here next.")
-                } actions: {
-                    Button("Sign Out") { model.signOut() }
+            case .signedIn:
+                if let library = model.library {
+                    MainView(library: library)
+                } else {
+                    ProgressView()
                 }
             }
         }

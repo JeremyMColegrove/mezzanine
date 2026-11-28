@@ -1,0 +1,174 @@
+import Foundation
+import MediaCore
+import PlaybackKit
+import Synchronization
+@testable import AppCore
+
+/// A server with a fixed set of libraries and items. Counts its listings, can fail on demand,
+/// and records watched changes.
+final class FakeLibraryServer: MediaServerBackend, @unchecked Sendable {
+    let serverID: String
+    let state: Mutex<State>
+
+    struct State {
+        var libraries: [Library] = []
+        var items: [String: [MediaItem]] = [:]   // by library ID
+        var children: [ItemID: [MediaItem]] = [:]
+        var details: [ItemID: MediaItemDetail] = [:]
+        var fail: MediaError?
+        var listings = 0
+        var watched: [(ItemID, Bool)] = []
+        var progress: [PlaybackProgress] = []
+        /// Listings wait for `release()` while set.
+        var hold = false
+    }
+
+    private let gate = AsyncStream<Void>.makeStream()
+
+    init(id: String = "s1", movies: [String] = []) {
+        serverID = id
+        let library = Library(id: "1", serverID: id, title: "Movies", type: .movie, updatedAt: nil)
+        state = Mutex(State(libraries: [library], items: ["1": movies.enumerated().map { Self.movie($1, key: "\($0 + 1)", server: id) }]))
+    }
+
+    static func movie(_ title: String, key: String, server: String = "s1", imdb: String? = nil) -> MediaItem {
+        var item = MediaItem(id: ItemID(serverID: server, key: key), type: .movie, title: title)
+        item.duration = 6000
+        item.updatedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        if let imdb { item.externalIDs = [ExternalID(provider: .imdb, value: imdb)] }
+        var version = MediaVersion(id: "m\(key)")
+        var part = MediaPart(id: "p\(key)", key: "/parts/\(key)")
+        part.container = "mp4"
+        part.streams = [
+            { var s = MediaStream(id: "v\(key)", kind: .video); s.codec = "h264"; return s }(),
+            { var s = MediaStream(id: "a\(key)", kind: .audio); s.codec = "aac"; s.languageTag = "en"; return s }(),
+            { var s = MediaStream(id: "s\(key)a", kind: .subtitle); s.codec = "mov_text"; s.languageTag = "en"; return s }(),
+            { var s = MediaStream(id: "s\(key)b", kind: .subtitle); s.codec = "mov_text"; s.languageTag = "fr"; return s }(),
+        ]
+        version.container = "mp4"
+        version.parts = [part]
+        item.media = [version]
+        return item
+    }
+
+    func release() { gate.continuation.yield() }
+
+    func libraries() async throws -> [Library] {
+        try state.withLock { state in
+            if let fail = state.fail { throw fail }
+            return state.libraries
+        }
+    }
+
+    func items(in library: Library, type: ItemType?, updatedSince: Date?) -> AsyncThrowingStream<[MediaItem], Error> {
+        let (items, hold, fail) = state.withLock { state in
+            state.listings += 1
+            return (state.items[library.id] ?? [], state.hold, state.fail)
+        }
+        let gate = gate.stream
+        return AsyncThrowingStream { continuation in
+            Task {
+                if hold { for await _ in gate { break } }
+                if let fail { continuation.finish(throwing: fail); return }
+                let page = items.filter { item in
+                    guard let since = updatedSince else { return true }
+                    return (item.updatedAt ?? .distantPast) >= since
+                }
+                if !page.isEmpty { continuation.yield(page) }
+                continuation.finish()
+            }
+        }
+    }
+
+    func itemCount(in library: Library, type: ItemType?) async throws -> Int {
+        state.withLock { $0.items[library.id]?.count ?? 0 }
+    }
+
+    func item(_ id: ItemID) async throws -> MediaItemDetail {
+        try state.withLock { state in
+            if let fail = state.fail { throw fail }
+            if let detail = state.details[id] { return detail }
+            if let item = state.items.values.joined().first(where: { $0.id == id }) { return MediaItemDetail(item: item) }
+            throw MediaError.notFound
+        }
+    }
+
+    func children(of id: ItemID) async throws -> [MediaItem] { state.withLock { $0.children[id] ?? [] } }
+    func imageURL(for image: ImageRef, width: Int, height: Int) -> URL? {
+        URL(string: "https://\(serverID).test/image/\(image.rawValue)?w=\(width)")
+    }
+    func playbackSource(for part: MediaPart) async throws -> PlaybackSource {
+        PlaybackSource(url: URL(string: "https://\(serverID).test\(part.key)")!)
+    }
+    func subtitleURL(for stream: MediaStream) -> URL? { nil }
+    func reportProgress(_ progress: PlaybackProgress) async throws { state.withLock { $0.progress.append(progress) } }
+    func markWatched(_ id: ItemID, watched: Bool) async throws { state.withLock { $0.watched.append((id, watched)) } }
+}
+
+extension MediaServer {
+    static func fake(_ id: String, name: String? = nil) -> MediaServer {
+        MediaServer(id: id, backend: .fake, name: name ?? "Server \(id)", owned: true, accessToken: nil,
+                    connections: [.init(uri: URL(string: "https://\(id).test")!, local: true, relay: false)])
+    }
+}
+
+/// A player that "plays" by having its state set from the test.
+@MainActor
+final class FakePlayer: PlayerAdapter {
+    let engine: EngineChoice
+    let events: AsyncStream<PlayerEvent>
+    let continuation: AsyncStream<PlayerEvent>.Continuation
+    var state: PlayerState = .idle
+    var currentTime: TimeInterval = 0
+    var duration: TimeInterval? = 6000
+    var availableAudioTracks: [Track] = [Track(id: TrackID(rawValue: "a1"), kind: .audio)]
+    var availableSubtitleTracks: [Track] = [Track(id: TrackID(rawValue: "t1"), kind: .subtitle), Track(id: TrackID(rawValue: "t2"), kind: .subtitle)]
+    var selectedAudioTrack: TrackID?
+    var selectedSubtitleTrack: TrackID?
+    var subtitleOffset: Double = 0
+    var supportsAudioDelay = true
+    var drawsSubtitles = false
+    var currentSubtitle: SubtitleText?
+    var stopped = false
+
+    init(engine: EngineChoice) {
+        self.engine = engine
+        (events, continuation) = AsyncStream.makeStream()
+    }
+
+    func load(_ source: PlayerSource, startAt: TimeInterval) async throws {
+        currentTime = startAt
+        state = .paused
+    }
+    func play() { state = .playing; continuation.yield(.state(.playing)) }
+    func pause() { state = .paused; continuation.yield(.state(.paused)) }
+    func seek(to time: TimeInterval) async { currentTime = time; continuation.yield(.seeked(time)) }
+    func stop() { stopped = true; state = .idle }
+    func selectAudioTrack(_ id: TrackID?) { selectedAudioTrack = id }
+    func selectSubtitleTrack(_ id: TrackID?) async throws { selectedSubtitleTrack = id }
+    func setSubtitleOffset(_ seconds: Double) { subtitleOffset = seconds }
+    func setAudioDelay(_ seconds: Double) {}
+
+    /// Moves the clock and tells the session.
+    func advance(to time: TimeInterval) {
+        currentTime = time
+        continuation.yield(.time(time))
+    }
+}
+
+extension PlaybackFactory {
+    /// Every engine is a `FakePlayer`; `players` collects them.
+    @MainActor
+    static func fake(_ players: PlayerBox) -> PlaybackFactory {
+        PlaybackFactory(environment: { .conservative(platform: .macOS) }, makePlayer: { engine in
+            let player = FakePlayer(engine: engine)
+            players.all.append(player)
+            return player
+        })
+    }
+}
+
+@MainActor
+final class PlayerBox: @unchecked Sendable {
+    var all: [FakePlayer] = []
+}

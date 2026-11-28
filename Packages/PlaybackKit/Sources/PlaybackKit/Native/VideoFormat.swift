@@ -94,7 +94,7 @@ struct VideoFormat {
             let configuration = dolbyVision(parameters)
             switch plan?.dolbyVision {
             case .native?:
-                guard let configuration else { break }   // The server said Dolby Vision, the file doesn't: plain HEVC.
+                guard configuration != nil else { break }   // The server said Dolby Vision, the file doesn't: plain HEVC.
                 isDolbyVision = true
             case .convertToProfile8?:
                 throw FormatError.unsupported("Dolby Vision profile 7 conversion isn't built yet")

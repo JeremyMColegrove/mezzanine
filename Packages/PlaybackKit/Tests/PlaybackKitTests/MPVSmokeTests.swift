@@ -54,3 +54,34 @@ struct MPVSmokeTests {
         #expect(result.outcome != .finished)
     }
 }
+
+@Suite struct MPVLogRedactionTests {
+    @Test func dropsQueryStringsFromLoggedURLs() {
+        let line = "Failed to open https://example.test:443/library/streams/1?Token=secret&x=1. Retrying"
+        #expect(MPVEngine.redactingQueries(line) == "Failed to open https://example.test:443/library/streams/1?… Retrying")
+        #expect(MPVEngine.redactingQueries("no urls here") == "no urls here")
+    }
+}
+
+/// Engines freed while mpv is busy sending events (closing the player, the next title). Teardown
+/// must be clean. (It did not reproduce the owner's EXC_BAD_ACCESS in `drainEvents`, even under
+/// Address Sanitizer, before the wakeup-bridge fix.)
+@MainActor
+@Suite struct MPVEngineLifetimeTests {
+    @Test func freeingEnginesWithWakeupsQueuedIsSafe() async throws {
+        for _ in 0..<25 {
+            weak var freed: MPVEngine?
+            do {
+                // Verbose logging: a steady stream of events, so wakeups are always in flight.
+                let engine = try MPVEngine(muted: true, logLevel: "v")
+                freed = engine
+                try await engine.load(PlayerSource(url: Fixtures.media("multi_track.mkv")), startAt: 0)
+                engine.play()
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            #expect(freed == nil, "the engine was freed")
+            // Let the wakeups queued for the freed engine run.
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+}

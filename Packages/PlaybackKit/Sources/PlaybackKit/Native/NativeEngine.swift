@@ -248,6 +248,10 @@ public final class NativeEngine: PlayerAdapter {
 
     /// Re-sends the picture from the current position. Call it when `displayLayer` moves into a
     /// window (or another one): frames handed over while it was outside a window are never shown.
+    public var videoLayer: CALayer? { displayLayer }
+
+    public func videoLayerDidMoveToWindow() async { await redisplay() }
+
     public func redisplay() async {
         guard pipeline != nil else { return }
         await reposition(to: currentTime)

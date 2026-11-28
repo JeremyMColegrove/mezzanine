@@ -31,8 +31,35 @@ public final class MPVEngine: PlayerAdapter {
 
     private let mpv: MPVClient
     private let wakeup: MPVWakeup
-    /// Kept alive while mpv draws into it.
-    private let videoLayer: CAMetalLayer?
+    /// Where mpv draws; kept alive while it does.
+    private let metalLayer: CAMetalLayer?
+    public var videoLayer: CALayer? { metalLayer }
+
+    /// A layer for `init(videoLayer:)`, set up the way mpv's Vulkan output (MoltenVK) expects.
+    ///
+    /// Its size is fixed at the display's pixels (`outputPixelSize`, at contents scale 1): mpv's
+    /// MoltenVK output reads the size only when a video starts and never follows later changes (a
+    /// layer that got its size after loading rendered into 1×1; full screen kept the old shape),
+    /// while MoltenVK sizes its images from the layer's bounds. So the bounds never change: the
+    /// view fits the layer with a transform (`VideoLayout`), and mpv always renders at full
+    /// display resolution.
+    public static func makeVideoLayer(pixelSize: CGSize = outputPixelSize) -> CAMetalLayer {
+        let layer = MPVMetalLayer()
+        layer.setFixedSize(pixelSize)
+        layer.framebufferOnly = true
+        layer.backgroundColor = CGColor(gray: 0, alpha: 1)
+        return layer
+    }
+    /// The main display's native pixel size (macOS); 4K elsewhere (Apple TV's output).
+    public static var outputPixelSize: CGSize {
+        #if os(macOS)
+        if let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()), mode.pixelWidth > 1, mode.pixelHeight > 1 {
+            return CGSize(width: mode.pixelWidth, height: mode.pixelHeight)
+        }
+        #endif
+        return CGSize(width: 3840, height: 2160)
+    }
+
     /// mpv track IDs ("aid"/"sid" values) for our TrackIDs.
     private var mpvIDs: [TrackID: String] = [:]
     private var loading: ResumeOnce<Void>?
@@ -42,17 +69,22 @@ public final class MPVEngine: PlayerAdapter {
     private var paused = true
     private var pausedForCache = false
     private var reachedEnd = false
+    /// mpv's own warnings and errors, newest last (also sent to the unified log).
+    public private(set) var recentLog: [String] = []
+    public var engineLog: [String] { recentLog }
 
     /// - Parameters:
     ///   - videoLayer: where mpv draws (gpu-next through MoltenVK). Nil decodes without showing
     ///     video (tests). On-screen output is verified in M4, with the player view.
     ///   - muted: no audio output (tests).
-    public init(videoLayer: CAMetalLayer? = nil, muted: Bool = false) throws {
+    ///   - volume: 0–100; 0 opens the real audio output silently (live tests).
+    ///   - logLevel: mpv messages to log and keep in `recentLog` ("warn"; "v" or "debug" to diagnose).
+    public init(videoLayer: CAMetalLayer? = nil, muted: Bool = false, volume: Int = 100, logLevel: String = "warn") throws {
         // libmpv refuses to run unless numbers are formatted the C way.
         setlocale(LC_NUMERIC, "C")
         guard let handle = mpv_create() else { throw PlaybackError.engine("mpv_create failed") }
         mpv = MPVClient(handle: handle)
-        self.videoLayer = videoLayer
+        self.metalLayer = videoLayer
         (events, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
         wakeup = MPVWakeup()
 
@@ -62,18 +94,32 @@ public final class MPVEngine: PlayerAdapter {
             ("keep-open", "yes"),
             // Exact seeks, and only the tracks we choose: no sidecars found by file name, no auto subtitles.
             ("hr-seek", "yes"), ("sub-auto", "no"), ("audio-file-auto", "no"), ("sid", "no"),
-            ("hwdec", "auto-safe"),
-            ("ao", muted ? "null" : "auto"),
+            // VideoToolbox directly: "auto-safe" tries Vulkan video decoding first, which MoltenVK lacks.
+            ("hwdec", "videotoolbox"),
+            ("volume", String(volume)),
+        ] {
+            mpv.setOption(name, value)
+        }
+        // Left unset, mpv picks the platform's output (Core Audio, AudioUnit). There is no output
+        // named "auto": setting it opened no audio device at all (found in the M4 manual test).
+        if muted { mpv.setOption("ao", "null") }
+        // Network streams: read well ahead (up to 300 MiB / 10 min), and when the cache runs dry wait
+        // until several seconds are buffered before resuming, rather than stuttering second by second.
+        for (name, value) in [
+            ("cache", "yes"), ("demuxer-max-bytes", "300MiB"), ("demuxer-max-back-bytes", "100MiB"),
+            ("demuxer-readahead-secs", "600"), ("cache-pause-wait", "5"), ("cache-pause-initial", "no"),
         ] {
             mpv.setOption(name, value)
         }
         if let videoLayer {
             mpv.setOption("vo", "gpu-next")
             mpv.setOption("gpu-api", "vulkan")
+            mpv.setOption("gpu-context", "moltenvk")
             mpv.setOption("wid", int: Int64(Int(bitPattern: Unmanaged.passUnretained(videoLayer).toOpaque())))
         } else {
             mpv.setOption("vo", "null")
         }
+        mpv_request_log_messages(handle, logLevel)
         let status = mpv_initialize(handle)
         guard status >= 0 else {
             mpv_terminate_destroy(handle)
@@ -107,6 +153,7 @@ public final class MPVEngine: PlayerAdapter {
     public func load(_ source: PlayerSource, startAt: TimeInterval) async throws {
         stop()
         state = .loading
+        if let aspect = source.videoAspectRatio { shapeLayer(to: aspect) }
         reachedEnd = false
         let headers = source.source.headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",")
         mpv.setProperty("http-header-fields", headers)
@@ -147,6 +194,17 @@ public final class MPVEngine: PlayerAdapter {
         readTracks(sidecars: sidecarIDs)
         currentTime = mpv.double("time-pos") ?? startAt
         state = .paused
+    }
+
+    /// Before mpv starts its output (it reads the size only then): the largest rect of the
+    /// picture's shape within the display's pixels, so mpv draws no bars of its own.
+    private func shapeLayer(to aspect: Double) {
+        guard let layer = metalLayer as? MPVMetalLayer, aspect > 0 else { return }
+        let display = Self.outputPixelSize
+        let size = aspect >= display.width / display.height
+            ? CGSize(width: display.width, height: (display.width / aspect).rounded())
+            : CGSize(width: (display.height * aspect).rounded(), height: display.height)
+        layer.setFixedSize(size)
     }
 
     private func readTracks(sidecars: [String: TrackID]) {
@@ -267,6 +325,46 @@ public final class MPVEngine: PlayerAdapter {
         mpv.setProperty("audio-delay", double: seconds)
     }
 
+    /// mpv's messages quote URLs, and backends put credentials in query strings: drop every query
+    /// before a line is logged (the unified log keeps these lines as public).
+    nonisolated static func redactingQueries(_ text: String) -> String {
+        text.replacing(/(\w+:\/\/[^\s?]+)\?\S*/) { "\($0.output.1)?…" }
+    }
+
+    // MARK: Diagnostics
+
+    /// What mpv is doing right now, for the stats overlay and tests: decoder, video and audio
+    /// output, network speed and how much is buffered.
+    public var diagnostics: [(label: String, value: String)] {
+        var lines: [(String, String)] = []
+        func add(_ label: String, _ value: String?) {
+            if let value, !value.isEmpty { lines.append((label, value)) }
+        }
+        let hwdec = mpv.string("hwdec-current")
+        add("Decoder", [mpv.string("video-codec"), hwdec.map { $0 == "no" ? "software" : "hardware (\($0))" }]
+            .compactMap(\.self).joined(separator: " · "))
+        add("Video Output", [mpv.string("current-vo"), mpv.string("video-params/pixelformat"),
+                             mpv.string("video-params/gamma"), mpv.flag("vo-configured") == true ? nil : "not configured"]
+            .compactMap(\.self).joined(separator: " · "))
+        add("Dropped Frames", [mpv.string("frame-drop-count").map { "\($0) decoder" },
+                               mpv.string("vo-drop-frame-count").map { "\($0) output" }].compactMap(\.self).joined(separator: ", "))
+        add("Audio Output", [mpv.string("current-ao"), mpv.string("audio-codec-name"),
+                             mpv.string("audio-out-params/channel-count").map { "\($0) ch out" },
+                             mpv.string("audio-out-params/format"), mpv.flag("mute") == true ? "muted" : nil]
+            .compactMap(\.self).joined(separator: " · "))
+        if let networkSpeed {
+            add("Network", String(format: "%.1f Mbps", networkSpeed / 1_000_000))
+        }
+        if let buffered = mpv.double("demuxer-cache-duration") {
+            add("Buffered", String(format: "%.0f s ahead", buffered))
+        }
+        return lines
+    }
+
+    public var networkSpeed: Double? {
+        mpv.double("cache-speed").map { $0 * 8 }
+    }
+
     // MARK: Events
 
     fileprivate func drainEvents() {
@@ -301,6 +399,17 @@ public final class MPVEngine: PlayerAdapter {
             let waiting = seeks
             seeks = []
             waiting.forEach { $0.resume() }
+        case MPV_EVENT_LOG_MESSAGE:
+            guard let message = event.data?.assumingMemoryBound(to: mpv_event_log_message.self).pointee else { return }
+            let text = Self.redactingQueries(String(cString: message.text).trimmingCharacters(in: .whitespacesAndNewlines))
+            let line = "[\(String(cString: message.prefix))] \(text)"
+            switch message.log_level.rawValue {
+            case ...MPV_LOG_LEVEL_ERROR.rawValue: Self.logger.error("\(line, privacy: .public)")
+            case MPV_LOG_LEVEL_WARN.rawValue: Self.logger.warning("\(line, privacy: .public)")
+            default: Self.logger.debug("\(line, privacy: .public)")
+            }
+            recentLog.append(line)
+            if recentLog.count > 6000 { recentLog.removeFirst(recentLog.count - 6000) }
         case MPV_EVENT_COMMAND_REPLY:
             replies.removeValue(forKey: event.reply_userdata)?.resume(returning: event.error)
         default:
@@ -355,12 +464,55 @@ public final class MPVEngine: PlayerAdapter {
 
 /// Called by mpv on its own thread whenever events are waiting. Must not be main-actor isolated
 /// (a closure written inside the engine would be, and traps): it only hops to the main queue.
+///
+/// The queued block owns a reference to the bridge, taken here: before, an engine freed while a
+/// wakeup was still queued (closing the player, the next title) left the block with a dangling
+/// pointer. (Suspected, not confirmed, cause of an EXC_BAD_ACCESS in `drainEvents`, 2026-11-28.)
+/// Retaining here is safe: mpv holds its wakeup lock while calling us, and the engine's deinit
+/// clears the callback (taking that lock) before it releases the bridge.
 private func mpvWakeup(_ context: UnsafeMutableRawPointer?) {
     guard let context else { return }
-    nonisolated(unsafe) let pointer = context
+    let bridge = Unmanaged<MPVWakeup>.fromOpaque(context).retain()
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
-            Unmanaged<MPVWakeup>.fromOpaque(pointer).takeUnretainedValue().engine?.drainEvents()
+            bridge.takeRetainedValue().engine?.drainEvents()
         }
+    }
+}
+
+/// Keeps the size `makeVideoLayer` gave it (bounds, contents scale, drawable): mpv only reads the
+/// size when a video starts, and MoltenVK shrinks the drawable to 1×1 when it retires a swapchain.
+/// Placement in the view is by `position` and `transform` only.
+private final class MPVMetalLayer: CAMetalLayer {
+    private var locksGeometry = false
+
+    /// Sets the size (pixels, at contents scale 1) and locks it.
+    func setFixedSize(_ size: CGSize) {
+        locksGeometry = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        contentsScale = 1
+        bounds = CGRect(origin: .zero, size: size)
+        drawableSize = size
+        CATransaction.commit()
+        locksGeometry = true
+    }
+
+    override var drawableSize: CGSize {
+        get { super.drawableSize }
+        set {
+            guard !locksGeometry, newValue.width > 1, newValue.height > 1 else { return }
+            super.drawableSize = newValue
+        }
+    }
+
+    override var bounds: CGRect {
+        get { super.bounds }
+        set { if !locksGeometry { super.bounds = newValue } }
+    }
+
+    override var contentsScale: CGFloat {
+        get { super.contentsScale }
+        set { if !locksGeometry { super.contentsScale = newValue } }
     }
 }

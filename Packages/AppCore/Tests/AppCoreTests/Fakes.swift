@@ -12,6 +12,10 @@ final class FakeAccountProvider: AccountProvider, @unchecked Sendable {
     let stream: AsyncThrowingStream<SignInEvent, Error>
     let continuation: AsyncThrowingStream<SignInEvent, Error>.Continuation
     let refreshResult: Mutex<Result<Account, MediaError>>
+    /// The account's servers and how connecting to each goes (missing: unreachable).
+    let serverList = Mutex<Result<[MediaServer], MediaError>>(.success([]))
+    let backends = Mutex<[String: any MediaServerBackend]>([:])
+    let connectCount = Mutex(0)
     private let gate: AsyncStream<Void>?
     private let gateContinuation: AsyncStream<Void>.Continuation?
 
@@ -37,10 +41,14 @@ final class FakeAccountProvider: AccountProvider, @unchecked Sendable {
         return try refreshResult.withLock { $0 }.get()
     }
 
-    func servers(for session: AccountSession) async throws -> [MediaServer] { [] }
+    func servers(for session: AccountSession) async throws -> [MediaServer] {
+        try serverList.withLock { $0 }.get()
+    }
 
     func connect(to server: MediaServer, session: AccountSession) async throws -> any MediaServerBackend {
-        throw MediaError.serverUnreachable
+        connectCount.withLock { $0 += 1 }
+        guard let backend = backends.withLock({ $0[server.id] }) else { throw MediaError.serverUnreachable }
+        return backend
     }
 }
 

@@ -1,5 +1,6 @@
 import DesignSystem
 import Foundation
+import LibraryStore
 import MediaCore
 import Observation
 import os
@@ -20,6 +21,10 @@ public final class AppModel {
     /// An error to show as an alert; set to nil to dismiss.
     public var alert: AlertContent?
 
+    /// The signed-in account's servers and library; nil while signed out.
+    public private(set) var library: LibraryModel?
+    public let settings: AppSettings
+
     /// The signed-in session. Work that awaits (e.g. re-checking the token on launch) compares
     /// against it afterwards, so a sign-out in the meantime is never undone.
     private var session: AccountSession?
@@ -28,13 +33,52 @@ public final class AppModel {
     private let accounts: AccountStore
     /// Where to share the session with integration tests (Debug macOS builds only); nil disables it.
     private let developerSessionDirectory: URL?
+    private let makeStore: () -> LibraryStore?
+    private let playback: PlaybackFactory
+    private var store: LibraryStore?
 
     static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore")
 
-    public init(provider: any AccountProvider, accounts: AccountStore, developerSessionDirectory: URL? = nil) {
+    /// - Parameters:
+    ///   - makeStore: opens the library cache (on first sign-in); nil or a failure uses one in memory.
+    public init(provider: any AccountProvider, accounts: AccountStore, developerSessionDirectory: URL? = nil,
+                settings: AppSettings? = nil, makeStore: @escaping () -> LibraryStore? = { nil },
+                playback: PlaybackFactory = .live) {
         self.provider = provider
         self.accounts = accounts
         self.developerSessionDirectory = developerSessionDirectory
+        self.settings = settings ?? AppSettings(store: InMemorySettingsStore())
+        self.makeStore = makeStore
+        self.playback = playback
+    }
+
+    /// Creates the library for `session` (replacing any other) and starts it in the background.
+    private func openLibrary(_ session: AccountSession) {
+        if let library, library.session == session { return }
+        library?.shutDown()
+        let store: LibraryStore
+        if let existing = self.store {
+            store = existing
+        } else if let opened = makeStore() ?? (try? LibraryStore.inMemory()) {
+            store = opened
+            self.store = opened
+        } else {
+            Self.logger.error("No library cache available")
+            return
+        }
+        let library = LibraryModel(session: session, provider: provider, store: store, settings: settings, playback: playback)
+        library.onUnauthorized = { [weak self] in self?.signOut() }
+        self.library = library
+        Task { await library.start() }
+    }
+
+    private func closeLibrary() {
+        guard let library else { return }
+        library.shutDown()
+        self.library = nil
+        settings.clearAccountData()
+        // The next account must not see this one's titles.
+        if let store { Task { try? await store.erase() } }
     }
 
     /// Restores the saved account, then re-checks it with the service in the background.
@@ -53,6 +97,7 @@ public final class AppModel {
         }
         session = saved
         phase = .signedIn(saved.account)
+        openLibrary(saved)
         do {
             let account = try await provider.refresh(saved)
             // The user may have signed out, or in as someone else, while we waited.
@@ -82,6 +127,7 @@ public final class AppModel {
 
     public func signOut() {
         session = nil
+        closeLibrary()
         signIn?.cancel()
         signIn = nil
         if let developerSessionDirectory { DeveloperSession.remove(from: developerSessionDirectory) }
@@ -105,6 +151,7 @@ public final class AppModel {
         exportDeveloperSession(session)
         signIn = nil
         phase = .signedIn(session.account)
+        openLibrary(session)
     }
 
     private func exportDeveloperSession(_ session: AccountSession) {

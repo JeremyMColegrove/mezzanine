@@ -1,5 +1,6 @@
 import Foundation
 import MediaCore
+import QuartzCore
 
 /// Identifies a track within one loaded source. Only meaningful to the engine that issued it.
 public struct TrackID: RawRepresentable, Hashable, Sendable, CustomStringConvertible {
@@ -62,11 +63,16 @@ public struct PlayerSource: Sendable, Equatable {
     /// How to play it (Dolby Vision handling, HEVC level…). Engines that need it (the native engine)
     /// use sensible defaults without one.
     public var plan: PlaybackPlan?
+    /// The picture's width ÷ height, from the backend. MPV shapes its video layer to it, so a
+    /// window of the same shape shows the picture edge to edge.
+    public var videoAspectRatio: Double?
 
-    public init(source: PlaybackSource, sidecarSubtitles: [SidecarSubtitle] = [], plan: PlaybackPlan? = nil) {
+    public init(source: PlaybackSource, sidecarSubtitles: [SidecarSubtitle] = [], plan: PlaybackPlan? = nil,
+                videoAspectRatio: Double? = nil) {
         self.source = source
         self.sidecarSubtitles = sidecarSubtitles
         self.plan = plan
+        self.videoAspectRatio = videoAspectRatio
     }
 
     public init(url: URL, sidecarSubtitles: [SidecarSubtitle] = [], plan: PlaybackPlan? = nil) {
@@ -141,4 +147,57 @@ public protocol PlayerAdapter: AnyObject {
     /// The subtitle text to show now, for engines that don't draw subtitles. For MPV, the text of
     /// the current text subtitle (for tests and accessibility); nil for bitmap subtitles.
     var currentSubtitle: SubtitleText? { get }
+
+    /// The layer the engine draws the picture into. The player view adds it as a sublayer and keeps
+    /// it sized to the view (`VideoLayout.apply`). nil when the engine has no video output (tests).
+    var videoLayer: CALayer? { get }
+    /// Call when `videoLayer` has been added to a window. Engines that can't draw outside a window
+    /// (the native engine) re-show the current frame.
+    func videoLayerDidMoveToWindow() async
+
+    /// Engine facts for the stats overlay (decoder, outputs, buffer), read when shown.
+    var diagnostics: [(label: String, value: String)] { get }
+    /// Bits per second the engine is reading from the network now; nil when it can't tell.
+    var networkSpeed: Double? { get }
+    /// The engine's own recent log lines, newest last (Debug diagnostics).
+    var engineLog: [String] { get }
+}
+
+public extension PlayerAdapter {
+    var videoLayer: CALayer? { nil }
+    func videoLayerDidMoveToWindow() async {}
+    var diagnostics: [(label: String, value: String)] { [] }
+    var networkSpeed: Double? { nil }
+    var engineLog: [String] { [] }
+}
+
+/// Sizing for an engine's `videoLayer` inside the player view.
+public enum VideoLayout {
+    /// Fills `bounds` (the engines letterbox themselves) at the screen's `scale`. MPV's Metal
+    /// layer keeps its fixed size (mpv never follows size changes): it's scaled with a transform
+    /// to the largest rect of its shape that fits, centred; the view's black shows around it.
+    @MainActor
+    public static func apply(_ layer: CALayer, bounds: CGRect, scale: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if layer is CAMetalLayer, layer.bounds.width > 0, layer.bounds.height > 0 {
+            let fitted = aspectFit(layer.bounds.size, in: bounds)
+            let factor = fitted.width / layer.bounds.width
+            layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            layer.position = CGPoint(x: fitted.midX, y: fitted.midY)
+            layer.setAffineTransform(CGAffineTransform(scaleX: factor, y: factor))
+        } else {
+            layer.contentsScale = scale
+            layer.frame = bounds
+        }
+        CATransaction.commit()
+    }
+
+    static func aspectFit(_ size: CGSize, in bounds: CGRect) -> CGRect {
+        guard bounds.width > 0, bounds.height > 0 else { return bounds }
+        let factor = min(bounds.width / size.width, bounds.height / size.height)
+        let fitted = CGSize(width: size.width * factor, height: size.height * factor)
+        return CGRect(x: bounds.midX - fitted.width / 2, y: bounds.midY - fitted.height / 2,
+                      width: fitted.width, height: fitted.height)
+    }
 }

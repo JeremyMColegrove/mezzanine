@@ -12,16 +12,29 @@ struct StreamarrMacApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .frame(minWidth: 720, minHeight: 480)
+                // Small enough for a movie-shaped window (2.4:1 is short), which it keeps after
+                // the player closes.
+                .frame(minWidth: 480, minHeight: 200)
                 .tint(Theme.accent)
                 .environment(model)
                 .task { await model.start() }
         }
         .commands {
+            CommandGroup(after: .newItem) {
+                Button("Sync Now") { model.library?.syncNow() }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(model.library == nil)
+            }
             CommandMenu("Account") {
                 Button("Sign Out") { model.signOut() }
                     .disabled({ if case .signedIn = model.phase { false } else { true } }())
             }
+        }
+
+        Settings {
+            SettingsView()
+                .environment(model)
+                .tint(Theme.accent)
         }
     }
 }

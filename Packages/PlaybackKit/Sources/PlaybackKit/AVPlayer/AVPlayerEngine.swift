@@ -33,6 +33,13 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     }
     public let drawsSubtitles = false
     public let supportsAudioDelay = false
+    /// An `AVPlayerLayer` on `player`, made on first use (letterboxed: `.resizeAspect`).
+    public private(set) lazy var videoLayer: CALayer? = {
+        let layer = AVPlayerLayer(player: player)
+        layer.videoGravity = .resizeAspect
+        layer.backgroundColor = CGColor(gray: 0, alpha: 1)
+        return layer
+    }()
 
     private var item: AVPlayerItem?
     private var audibleGroup: AVMediaSelectionGroup?

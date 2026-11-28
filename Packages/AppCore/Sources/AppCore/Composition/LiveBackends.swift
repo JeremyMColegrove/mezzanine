@@ -1,4 +1,5 @@
 import Foundation
+import LibraryStore
 import MediaCore
 import os
 import PlexKit
@@ -20,10 +21,22 @@ public extension AppModel {
             identifier = UUID().uuidString
         }
         let client = ClientIdentity.make(clientIdentifier: identifier, deviceName: deviceName, version: version)
+        let settings = AppSettings(store: UserDefaultsSettingsStore())
         return AppModel(
-            provider: PlexAccountProvider(client: client),
+            provider: PlexAccountProvider(client: client, allowInsecureConnections: settings.allowInsecureConnections),
             accounts: accounts,
-            developerSessionDirectory: DeveloperSession.liveDirectory
+            developerSessionDirectory: DeveloperSession.liveDirectory,
+            settings: settings,
+            makeStore: {
+                // Caches: disposable (tvOS may purge it); a lost cache costs one full sync.
+                guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+                do {
+                    return try LibraryStore.open(at: caches.appendingPathComponent("LibraryCache/library.sqlite"))
+                } catch {
+                    logger.error("Couldn't open the library cache: \(String(describing: error), privacy: .public)")
+                    return nil
+                }
+            }
         )
     }
 }

@@ -22,6 +22,8 @@ public protocol AccountProvider: Sendable {
 /// seconds (`TimeInterval`), `Date`, and opaque keys the backend issued.
 public protocol MediaServerBackend: Sendable {
     var serverID: String { get }
+    /// Local, remote or relay, for the stats overlay; nil when the backend doesn't say.
+    var connectionKind: ServerConnection.Kind? { get }
     func libraries() async throws -> [Library]
     /// Pages through a library. `type` nil means the library's own type (movies, shows, artists).
     /// `updatedSince` limits to items whose metadata or watch state changed at or after that time
@@ -45,6 +47,8 @@ public protocol MediaServerBackend: Sendable {
 }
 
 public extension MediaServerBackend {
+    var connectionKind: ServerConnection.Kind? { nil }
+
     func items(in library: Library) -> AsyncThrowingStream<[MediaItem], Error> {
         items(in: library, type: nil, updatedSince: nil)
     }

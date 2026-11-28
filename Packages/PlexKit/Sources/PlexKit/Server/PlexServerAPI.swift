@@ -10,6 +10,7 @@ struct PlexServerAPI: MediaServerBackend {
     let pageSize: Int
 
     var serverID: String { connection.server.id }
+    var connectionKind: ServerConnection.Kind? { connection.kind }
 
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlexKit.Server")
 

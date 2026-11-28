@@ -59,6 +59,12 @@ public final class PlaybackSession {
     public private(set) var skipMarker: Marker?
     /// Offer the next episode while set (from the final credits, or the last 30 s without markers).
     public private(set) var nextUp: MediaItem?
+    /// The player's state, position and length, kept current from its events (for the UI).
+    public private(set) var state: PlayerState = .idle
+    public private(set) var currentTime: TimeInterval = 0
+    public private(set) var duration: TimeInterval?
+    /// The subtitle text the app should draw now (engines with `drawsSubtitles == false`).
+    public private(set) var subtitle: SubtitleText?
     /// Called whenever the user changes tracks or the subtitle offset.
     public var onTrackChoice: (@MainActor (TrackChoice) -> Void)?
 
@@ -96,6 +102,17 @@ public final class PlaybackSession {
         self.timelineInterval = timelineInterval
         self.now = now
         self.makePlayer = makePlayer
+    }
+
+    /// The current file's picture width ÷ height: the video stream's size, else the version's, else
+    /// the backend's (rounded) aspect ratio. nil for audio-only files or when nothing is known.
+    public var videoAspectRatio: Double? {
+        guard let version else { return nil }
+        let video = part?.streams.first { $0.kind == .video }
+        if let width = video?.width ?? version.width, let height = video?.height ?? version.height, width > 0, height > 0 {
+            return Double(width) / Double(height)
+        }
+        return version.aspectRatio.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// Where to start: the saved position, unless it is in the first 5 s or the last 5 %
@@ -184,7 +201,8 @@ public final class PlaybackSession {
                 continue
             }
             do {
-                try await player.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan), startAt: position)
+                try await player.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan,
+                                                   videoAspectRatio: videoAspectRatio), startAt: position)
             } catch let error as PlaybackError {
                 player.stop()
                 plan = try fallback(after: error)
@@ -207,6 +225,10 @@ public final class PlaybackSession {
         self.player = player
         self.plan = plan
         engine = plan.engine
+        state = player.state
+        currentTime = player.currentTime
+        duration = player.duration
+        subtitle = nil
         let offered = Set(plan.subtitles.offered)
         subtitleStreams = part.streams.filter { $0.kind == .subtitle && offered.contains($0.id) }
         let audio = plan.audio.flatMap { audio in audioStreams.first { $0.id == audio.streamID } }
@@ -247,6 +269,8 @@ public final class PlaybackSession {
         await report(.stopped, position: player.currentTime)
         player.stop()
         self.player = nil
+        state = .idle
+        subtitle = nil
     }
 
     // MARK: Tracks
@@ -282,6 +306,11 @@ public final class PlaybackSession {
     public func setSubtitleOffset(_ seconds: Double) {
         player?.setSubtitleOffset(seconds)
         rememberChoice()
+    }
+
+    /// Positive values play audio later. Ignored by engines without support (`supportsAudioDelay`).
+    public func setAudioDelay(_ seconds: Double) {
+        player?.setAudioDelay(seconds)
     }
 
     private func selectAudioTrack(_ stream: MediaStream, on player: any PlayerAdapter) {
@@ -346,6 +375,14 @@ public final class PlaybackSession {
     /// Reacts to one engine event. Internal so tests can drive it step by step.
     func handle(_ event: PlayerEvent) async {
         guard let player else { return }
+        switch event {
+        case let .state(newState): state = newState
+        case let .time(time): currentTime = time
+        case let .seeked(time): currentTime = time
+        case let .duration(value): duration = value
+        case let .subtitle(text): subtitle = text
+        case .tracksChanged: break
+        }
         switch event {
         case .state(.playing):
             await report(.playing, position: player.currentTime)
