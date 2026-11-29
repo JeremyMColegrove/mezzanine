@@ -516,8 +516,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -657,8 +657,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -1312,8 +1312,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -1453,8 +1453,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -2140,7 +2140,7 @@
           "58"
         ],
         "renderer" : "engine",
-        "streamID" : "26"
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -2290,7 +2290,7 @@
           "21"
         ],
         "renderer" : "engine",
-        "streamID" : "13"
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -2986,8 +2986,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -3139,8 +3139,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -3816,8 +3816,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -3948,8 +3948,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -4694,8 +4694,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -4856,8 +4856,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -5510,8 +5510,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -5648,8 +5648,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -6336,8 +6336,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -6483,8 +6483,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {
@@ -7122,8 +7122,8 @@
           "57",
           "58"
         ],
-        "renderer" : "overlayText",
-        "streamID" : "26"
+        "renderer" : "overlayBitmap",
+        "streamID" : "28"
       },
       "video" : {
         "dolbyVision" : {
@@ -7260,8 +7260,8 @@
           "20",
           "21"
         ],
-        "renderer" : "overlayBitmap",
-        "streamID" : "13"
+        "renderer" : "overlayText",
+        "streamID" : "21"
       },
       "video" : {
         "dolbyVision" : {

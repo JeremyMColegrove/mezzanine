@@ -17,10 +17,11 @@ enum CapabilityProbe {
                                    audio: AudioRoute(maxPCMChannels: 2))
     }
 
-    /// Bitmap subtitles need the app to draw `PlayerModel.subtitlePictures`; only the Mac app does
-    /// so far (the tvOS player comes with M6), so elsewhere PGS/VobSub stay with MPV.
+    /// Bitmap subtitles and styled ASS (libass draws pictures too) need the app to draw
+    /// `PlayerModel.subtitlePictures`; only the Mac app does so far (the tvOS player comes with M6),
+    /// so elsewhere PGS/VobSub/ASS stay with MPV.
     static func nativeFeatures(_ platform: Platform) -> Set<NativeFeature> {
-        platform == .macOS ? NativeFeature.built : NativeFeature.built.subtracting([.bitmapSubtitles])
+        platform == .macOS ? NativeFeature.built : NativeFeature.built.subtracting([.bitmapSubtitles, .styledASS])
     }
 
     @MainActor

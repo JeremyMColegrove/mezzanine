@@ -116,6 +116,8 @@ final class NativePipeline: @unchecked Sendable {
     let videoRenderer: AVSampleBufferVideoRenderer
     let audioRenderer: AVSampleBufferAudioRenderer
     let cues = SubtitleCueStore()
+    /// Styled ASS/SSA: the file's ASS streams and fonts, and sidecar .ass files (`ASSSubtitles`).
+    let ass = ASSSubtitles()
     private let plan: PlaybackPlan?
     /// Codecs handed to the system compressed (the plan's `compressedAudio`; both without a plan).
     private let compressedCodecs: Set<AVCodecID>
@@ -179,8 +181,13 @@ final class NativePipeline: @unchecked Sendable {
     /// Guarded by `condition`: the file's average bitrate, for turning cached bytes into seconds.
     private var fileBitRate: Int64?
 
+    /// ASS/SSA streams are rendered by libass (pictures); off, they decode as plain text.
+    let styledASS: Bool
+
     init(videoRenderer: AVSampleBufferVideoRenderer, audioRenderer: AVSampleBufferAudioRenderer, plan: PlaybackPlan?,
-         clock: Clock? = nil, cacheURL: URL? = nil, headers: [String: String] = [:], onEvent: @escaping @Sendable (Event) -> Void) {
+         clock: Clock? = nil, cacheURL: URL? = nil, headers: [String: String] = [:], styledASS: Bool = true,
+         onEvent: @escaping @Sendable (Event) -> Void) {
+        self.styledASS = styledASS
         if let cacheURL, !cacheURL.isFileURL, NativePipeline.usesReadAhead {
             cache = try? ReadAheadCache(url: cacheURL, headers: headers, configuration: Self.cacheConfiguration())
         } else {
@@ -495,9 +502,19 @@ final class NativePipeline: @unchecked Sendable {
             let dimensions = CMVideoFormatDescriptionGetDimensions(format.description)
             return CGSize(width: Int(dimensions.width), height: Int(dimensions.height))
         }
+        var assStreams: [Int32: Demuxer.Stream] = [:]
+        // ASS goes to libass only where the app draws its pictures; elsewhere it's plain text.
+        let styledStreams = styledASS
+            ? demuxer.streams.filter { $0.kind == .subtitle && [AV_CODEC_ID_ASS, AV_CODEC_ID_SSA].contains($0.codecID) }
+            : []
+        // Attached fonts are copied into libass: only for files that have styled subtitles.
+        ass.prepare(fonts: styledStreams.isEmpty ? [] : demuxer.fontAttachments(), videoSize: videoSize)
         for stream in demuxer.streams where stream.kind == .subtitle {
             guard let parameters = demuxer.parameters(of: stream.index) else { continue }
-            if let decoder = TextSubtitleDecoder(parameters: parameters, timeBase: stream.timeBase, startTime: demuxer.startTime) {
+            if styledStreams.contains(where: { $0.index == stream.index }) {
+                ass.addEmbedded(stream.index, header: demuxer.extradata(of: stream.index))
+                assStreams[stream.index] = stream
+            } else if let decoder = TextSubtitleDecoder(parameters: parameters, timeBase: stream.timeBase, startTime: demuxer.startTime) {
                 subtitleDecoders[stream.index] = decoder
             } else if let decoder = BitmapSubtitleDecoder(parameters: parameters, timeBase: stream.timeBase,
                                                           startTime: demuxer.startTime, videoSize: videoSize) {
@@ -664,6 +681,11 @@ final class NativePipeline: @unchecked Sendable {
                     append(audio: items)
                     audioResyncing = false
                     kickFeeders(video: false, audio: true)
+                }
+            } else if let stream = assStreams[index] {
+                if let data = packet.pointee.data, let start = FFmpeg.seconds(packet.pointee.pts, stream.timeBase) {
+                    let duration = FFmpeg.seconds(packet.pointee.duration, stream.timeBase) ?? 0
+                    ass.process(index, data: data, size: Int(packet.pointee.size), start: start - demuxer.startTime, duration: duration)
                 }
             } else if let decoder = subtitleDecoders[index], let cue = decoder.decode(packet) {
                 cues.insert(cue, stream: index)

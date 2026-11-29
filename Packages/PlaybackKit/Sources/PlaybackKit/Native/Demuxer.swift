@@ -119,6 +119,33 @@ final class Demuxer {
         }
     }
 
+    /// Fonts attached to the file (Matroska attachments), for styled ASS subtitles.
+    func fontAttachments() -> [(name: String, data: Data)] {
+        guard let context else { return [] }
+        let extensions: Set<String> = ["ttf", "otf", "ttc", "otc", "woff", "woff2"]
+        var fonts: [(name: String, data: Data)] = []
+        for index in 0..<Int(context.pointee.nb_streams) {
+            guard let stream = context.pointee.streams[index], let parameters = stream.pointee.codecpar,
+                  parameters.pointee.codec_type == AVMEDIA_TYPE_ATTACHMENT,
+                  let bytes = parameters.pointee.extradata, parameters.pointee.extradata_size > 0 else { continue }
+            let name = Self.metadata(stream.pointee.metadata, "filename") ?? "font\(index)"
+            let mime = Self.metadata(stream.pointee.metadata, "mimetype")?.lowercased() ?? ""
+            let isFont = mime.contains("font") || mime.contains("truetype") || mime.contains("opentype")
+                || extensions.contains((name as NSString).pathExtension.lowercased())
+                || [AV_CODEC_ID_TTF, AV_CODEC_ID_OTF].contains(parameters.pointee.codec_id)
+            guard isFont else { continue }
+            fonts.append((name, Data(bytes: bytes, count: Int(parameters.pointee.extradata_size))))
+        }
+        return fonts
+    }
+
+    /// A stream's codec private data (an ASS stream's script header).
+    func extradata(of index: Int32) -> Data? {
+        guard let parameters = parameters(of: index), let bytes = parameters.pointee.extradata,
+              parameters.pointee.extradata_size > 0 else { return nil }
+        return Data(bytes: bytes, count: Int(parameters.pointee.extradata_size))
+    }
+
     func parameters(of index: Int32) -> UnsafeMutablePointer<AVCodecParameters>? {
         guard let context, index >= 0, index < Int32(context.pointee.nb_streams) else { return nil }
         return context.pointee.streams[Int(index)]?.pointee.codecpar

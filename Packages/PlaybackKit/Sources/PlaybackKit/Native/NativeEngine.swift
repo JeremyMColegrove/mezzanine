@@ -71,6 +71,18 @@ public final class NativeEngine: PlayerAdapter {
     private var sidecars: [TrackID: SidecarSubtitle] = [:]
     private var activeEmbedded: (stream: Int32, version: Int, timeline: SubtitleTimeline)?
     private var activeSidecar: SubtitleTimeline?
+    /// The selected subtitle is styled ASS, drawn by libass (`pipeline.ass`).
+    private var activeASS: ASSSubtitles.Key?
+    /// The picture's size on screen in pixels (`setSubtitleCanvasSize`); else the video's own size.
+    private var subtitleCanvas: CGSize?
+    private var videoSize: CGSize?
+    /// libass renders here, never on the main actor (a busy typeset sign takes milliseconds).
+    private let assQueue = DispatchQueue(label: "Streamarr.native.ass", qos: .userInteractive)
+    private var assRendering = false
+    /// A render was asked for while one ran: one more follows, at the latest time.
+    private var assPending = false
+    /// The next render draws even if libass sees no change (a new selection shows at once).
+    private var assForce = false
     private var openWaiter: ResumeOnce<NativePipeline.OpenInfo>?
     private var prerollWaiters: [(generation: Int, once: ResumeOnce<Void>)] = []
     private var lastReportedTime: TimeInterval = -1
@@ -97,8 +109,15 @@ public final class NativeEngine: PlayerAdapter {
     private var framesSentOutsideWindow = false
     public var engineLog: [String] { trace.lines }
 
-    /// - Parameter muted: tests play without sound.
-    public init(muted: Bool = false, session: URLSession = .shared) {
+    /// ASS/SSA is styled by libass (pictures in `SubtitleText.images`); off where the app draws
+    /// only text, and ASS then shows as plain text.
+    private let styledASS: Bool
+
+    /// - Parameters:
+    ///   - muted: tests play without sound.
+    ///   - styledASS: render ASS/SSA with libass (the app must draw subtitle pictures).
+    public init(muted: Bool = false, session: URLSession = .shared, styledASS: Bool = true) {
+        self.styledASS = styledASS
         (events, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
         sidecarLoader = SidecarLoader(session: session)
         audioRenderer.isMuted = muted
@@ -129,7 +148,8 @@ public final class NativeEngine: PlayerAdapter {
         lastRendererMetrics = nil
         let pipeline = NativePipeline(videoRenderer: displayLayer.sampleBufferRenderer, audioRenderer: audioRenderer,
                                       plan: source.plan, clock: NativePipeline.Clock(synchronizer: synchronizer),
-                                      cacheURL: source.source.url, headers: source.source.headers) { [weak self] event in
+                                      cacheURL: source.source.url, headers: source.source.headers,
+                                      styledASS: styledASS) { [weak self] event in
             Task { @MainActor in
                 guard let self, self.loadID == load else { return }
                 self.handle(event)
@@ -163,6 +183,10 @@ public final class NativeEngine: PlayerAdapter {
         #if os(tvOS)
         displayCriteria = DisplayCriteriaRequest.make(source.plan?.display, format: info.videoFormat?.description, frameRate: info.frameRate)
         #endif
+        videoSize = info.videoFormat.map { format in
+            let dimensions = CMVideoFormatDescriptionGetDimensions(format.description)
+            return CGSize(width: Int(dimensions.width), height: Int(dimensions.height))
+        }
         buildTracks(info, sidecars: source.sidecarSubtitles)
         continuation.yield(.tracksChanged)
         traceOpened(info)
@@ -347,6 +371,8 @@ public final class NativeEngine: PlayerAdapter {
         sidecars = [:]
         activeEmbedded = nil
         activeSidecar = nil
+        activeASS = nil
+        videoSize = nil
         availableAudioTracks = []
         availableSubtitleTracks = []
         selectedAudioTrack = nil
@@ -589,11 +615,23 @@ public final class NativeEngine: PlayerAdapter {
         let selection = subtitleSelection
         activeEmbedded = nil
         activeSidecar = nil
+        activeASS = nil
         selectedSubtitleTrack = nil
         currentSubtitle = nil
         guard let id else { return }
-        if let stream = embeddedSubtitles[id] {
+        if let stream = embeddedSubtitles[id], pipeline.ass.hasEmbedded(stream) {
+            activeASS = .embedded(stream)
+        } else if let stream = embeddedSubtitles[id] {
             activeEmbedded = (stream, pipeline.cues.version(of: stream), pipeline.cues.timeline(for: stream))
+        } else if let sidecar = sidecars[id], styledASS, ["ass", "ssa"].contains(sidecar.format.lowercased()) {
+            let ass = pipeline.ass
+            if !ass.hasSidecar(sidecar.trackID.rawValue) {
+                let data = try await sidecarLoader.data(for: sidecar)
+                // Off the main actor: a long typeset script takes a while to parse.
+                try await Task.detached(priority: .userInitiated) { try ass.addSidecar(sidecar.trackID.rawValue, data: data) }.value
+            }
+            guard selection == subtitleSelection, self.pipeline === pipeline else { return }
+            activeASS = .sidecar(sidecar.trackID.rawValue)
         } else if let sidecar = sidecars[id] {
             let timeline = try await sidecarLoader.timeline(for: sidecar)
             // Another selection (or another file) came while it downloaded: that one stands.
@@ -603,11 +641,18 @@ public final class NativeEngine: PlayerAdapter {
             return
         }
         selectedSubtitleTrack = id
+        assForce = true
         updateSubtitle()
     }
 
     public func setSubtitleOffset(_ seconds: Double) {
         subtitleOffset = seconds
+        updateSubtitle()
+    }
+
+    public func setSubtitleCanvasSize(_ pixels: CGSize) {
+        guard pixels.width >= 1, pixels.height >= 1, pixels != subtitleCanvas else { return }
+        subtitleCanvas = pixels
         updateSubtitle()
     }
 
@@ -619,7 +664,9 @@ public final class NativeEngine: PlayerAdapter {
     }
 
     private func updateSubtitle() {
-        if let pipeline, let active = activeEmbedded {
+        if let pipeline, let key = activeASS {
+            renderASS(key, in: pipeline)
+        } else if let pipeline, let active = activeEmbedded {
             let version = pipeline.cues.version(of: active.stream)
             if version != active.version {
                 activeEmbedded = (active.stream, version, pipeline.cues.timeline(for: active.stream))
@@ -629,6 +676,39 @@ public final class NativeEngine: PlayerAdapter {
             currentSubtitle = activeSidecar.text(at: currentTime, offset: subtitleOffset)
         } else {
             currentSubtitle = nil
+        }
+    }
+
+    /// Renders the libass subtitle at the current time on `assQueue`; the picture replaces the
+    /// current one when libass reports a change. One render at a time; asks meanwhile are folded
+    /// into one more, at the time it starts.
+    private func renderASS(_ key: ASSSubtitles.Key, in pipeline: NativePipeline) {
+        guard !assRendering else {
+            assPending = true
+            return
+        }
+        guard let canvas = subtitleCanvas ?? videoSize else { return }
+        assRendering = true
+        let force = assForce
+        assForce = false
+        let time = currentTime - subtitleOffset
+        let selection = subtitleSelection
+        let ass = pipeline.ass
+        assQueue.async { [weak self] in
+            let images = ass.render(key, at: time, canvas: canvas, force: force)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                assRendering = false
+                if selection == subtitleSelection, activeASS == key, let images {
+                    currentSubtitle = images.isEmpty ? nil : SubtitleText(images: images)
+                }
+                if assPending, let pipeline = self.pipeline, let key = activeASS {
+                    assPending = false
+                    renderASS(key, in: pipeline)
+                } else {
+                    assPending = false
+                }
+            }
         }
     }
 }

@@ -131,6 +131,16 @@ private struct PlaybackSettingsView: View {
             }
 
             Section {
+                Toggle("Match the output sample rate", isOn: $settings.matchSampleRate)
+            } header: {
+                Text("Audio")
+            } footer: {
+                Text("Sets your audio output to each track's sample rate (44.1, 48, 96 kHz…) while it plays, so the sound isn't resampled. The previous rate comes back afterwards. Doesn't apply to Dolby Digital passed to a receiver.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Skip intros automatically", isOn: $settings.autoSkipIntro)
                 Toggle("Skip credits automatically", isOn: $settings.autoSkipCredits)
                 Toggle("Play the next episode automatically", isOn: $settings.autoplayNext)

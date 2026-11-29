@@ -30,10 +30,18 @@ public final class PlaybackSession {
         public var autoQuality: Bool
         /// The stream to start on (Auto picks it from the measured connection; `AutoQuality.startQuality`).
         public var startQuality: StreamQuality
+        /// The audio track remembered for this item or series: wins over `audioLanguage` when the
+        /// file has a track in its language.
+        public var audioTrack: TrackHint?
+        /// The subtitle remembered for this item or series (subtitles on): wins over the automatic choice.
+        public var subtitleTrack: TrackHint?
 
         public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, subtitleMode: SubtitleMode = .always,
                     subtitleOffset: Double = 0, autoSkip: Set<Marker.Kind> = [], autoplayNext: Bool = false,
-                    autoQuality: Bool = false, startQuality: StreamQuality = .original) {
+                    autoQuality: Bool = false, startQuality: StreamQuality = .original,
+                    audioTrack: TrackHint? = nil, subtitleTrack: TrackHint? = nil) {
+            self.audioTrack = audioTrack
+            self.subtitleTrack = subtitleTrack
             self.autoQuality = autoQuality
             self.startQuality = startQuality
             self.audioLanguage = audioLanguage
@@ -56,9 +64,14 @@ public final class PlaybackSession {
         /// The chosen subtitle is a forced track.
         public var subtitleForced: Bool
         public var subtitleOffset: Double
+        /// The chosen tracks themselves (nil: none, or subtitles off).
+        public var audio: TrackHint?
+        public var subtitle: TrackHint?
 
         public init(audioLanguage: String?, subtitleLanguage: String?, subtitlesOn: Bool, subtitleForced: Bool = false,
-                    subtitleOffset: Double) {
+                    subtitleOffset: Double, audio: TrackHint? = nil, subtitle: TrackHint? = nil) {
+            self.audio = audio
+            self.subtitle = subtitle
             self.audioLanguage = audioLanguage
             self.subtitleLanguage = subtitleLanguage
             self.subtitlesOn = subtitlesOn
@@ -116,6 +129,11 @@ public final class PlaybackSession {
     public var subtitleStyle: SubtitleStyle = .standard {
         didSet { if subtitleStyle != oldValue { player?.setSubtitleStyle(subtitleStyle) } }
     }
+    /// The picture's size on screen in pixels, for engines that draw subtitles as pictures (libass);
+    /// given to the engine now and to every engine opened later.
+    public var subtitleCanvasSize: CGSize? {
+        didSet { if let subtitleCanvasSize, subtitleCanvasSize != oldValue { player?.setSubtitleCanvasSize(subtitleCanvasSize) } }
+    }
     /// Original (direct play) or the server's conversion the user or a step-down chose.
     public var quality: StreamQuality { switcher.quality }
     /// Offered after repeated stalls: switch to this lower quality (not in Auto, which switches itself).
@@ -127,6 +145,8 @@ public final class PlaybackSession {
     public var standbyPlayer: (any PlayerAdapter)? { switcher.standbyPlayer }
     /// Picks the stream: by hand, after stalls, or by itself in Auto (`QualitySwitcher`).
     let switcher: QualitySwitcher
+    /// Sets the output to the decoded track's sample rate (nil: leave the output alone).
+    public var outputRate: (any OutputSampleRateControl)?
     /// Called whenever the user changes tracks or the subtitle offset.
     public var onTrackChoice: (@MainActor (TrackChoice) -> Void)?
     /// Called once when the next-up countdown ends (or the file ends) with autoplay on: the app
@@ -250,7 +270,13 @@ public final class PlaybackSession {
         plannerPreferences = PlaybackPreferences(audioLanguage: preferences.audioLanguage,
                                                  subtitleLanguage: preferences.subtitleLanguage,
                                                  subtitleMode: preferences.subtitleMode)
-        let plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences)
+        var selection = Self.remembered(preferences, audio: audioStreams, subtitles: part.streams.filter { $0.kind == .subtitle })
+        var plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences, choice: selection)
+        if case .stream = selection.subtitle, plan.subtitles.streamID == nil {
+            // The remembered subtitle can't show on this engine: the automatic choice instead.
+            selection.subtitle = .automatic
+            plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences, choice: selection)
+        }
         let position = startAt ?? Self.resumePosition(for: detail.item)
         // Shown while the file opens (not 0), and where a seek meanwhile goes (`playFromStart`).
         currentTime = position
@@ -275,9 +301,16 @@ public final class PlaybackSession {
                 Self.logger.error("Couldn't start on \(preferences.startQuality.id, privacy: .public) kbps; playing the original: \(String(describing: error), privacy: .public)")
             }
         }
-        try await open(plan, at: position, selection: TrackSelection(), subtitleOffset: preferences.subtitleOffset)
+        try await open(plan, at: position, selection: selection, subtitleOffset: preferences.subtitleOffset)
         await playFromStart(opened: position)
         switcher.startTicking()
+    }
+
+    /// The remembered tracks found in this file; what isn't found is left to the preferences.
+    static func remembered(_ preferences: Preferences, audio: [MediaStream], subtitles: [MediaStream]) -> TrackSelection {
+        let audio = preferences.audioTrack?.match(in: audio)
+        let subtitle = preferences.subtitleMode == .off ? nil : preferences.subtitleTrack?.match(in: subtitles)
+        return TrackSelection(audio: audio?.id, subtitle: subtitle.map { .stream($0.id) } ?? .automatic)
     }
 
     /// Plays the file just opened at `position`, from where a seek during the opening went instead.
@@ -299,6 +332,22 @@ public final class PlaybackSession {
     ///   switch), so a failure leaves it playing; otherwise it stops first.
     private func open(_ plan: PlaybackPlan, at position: TimeInterval, selection: TrackSelection,
                       subtitleOffset: Double, keepCurrent: Bool = false) async throws {
+        do {
+            try await openEngine(plan, at: position, selection: selection, subtitleOffset: subtitleOffset, keepCurrent: keepCurrent)
+        } catch {
+            // Nothing new opened: the output rate goes back to what the playing stream needs, or
+            // to the system's own when nothing plays on.
+            if keepCurrent, player != nil, let current = self.plan {
+                matchOutputRate(current)
+            } else {
+                outputRate?.restore()
+            }
+            throw error
+        }
+    }
+
+    private func openEngine(_ plan: PlaybackPlan, at position: TimeInterval, selection: TrackSelection,
+                            subtitleOffset: Double, keepCurrent: Bool) async throws {
         guard let part, let facts else { throw SessionError.noPlayableVersion }
         if !keepCurrent { player?.stop() }
         let source: PlaybackSource
@@ -335,6 +384,9 @@ public final class PlaybackSession {
                 continue
             }
             loadingPlayer = player
+            // Before the engine opens its audio output, so it starts at the right rate; again for
+            // each fallback, whose plan may decode another way.
+            matchOutputRate(plan)
             do {
                 try await player.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan,
                                                    videoAspectRatio: videoAspectRatio), startAt: position)
@@ -386,6 +438,7 @@ public final class PlaybackSession {
         selectedAudio = audio
         player.setSubtitleOffset(subtitleOffset)
         player.setSubtitleStyle(subtitleStyle)
+        if let subtitleCanvasSize { player.setSubtitleCanvasSize(subtitleCanvasSize) }
         let subtitle = plan.subtitles.streamID.flatMap { id in subtitleStreams.first { $0.id == id } }
         try? await selectSubtitleTrack(subtitle, on: player)
         observe(player)
@@ -447,6 +500,8 @@ public final class PlaybackSession {
 
     /// Reports the final position and releases the player.
     public func stop() async {
+        // First: a session whose file never opened has no player, but may have set the rate.
+        outputRate?.restore()
         guard let player else { return }
         stopObserving()
         await report(.stopped, position: player.currentTime)
@@ -456,6 +511,20 @@ public final class PlaybackSession {
         self.player = nil
         state = .idle
         subtitle = nil
+    }
+
+    /// Decoded audio only: a bitstream (passthrough) goes to the receiver as it is, at its own rate,
+    /// so the output gets its original rate back at once (it may still be at an earlier decoded
+    /// track's rate).
+    private func matchOutputRate(_ plan: PlaybackPlan) {
+        guard let outputRate, let audio = plan.audio else { return }
+        guard case .decode = audio.mode else {
+            outputRate.restoreNow()
+            return
+        }
+        // An unknown rate: the engine resamples to whatever the output is at.
+        guard let rate = audioStreams.first(where: { $0.id == audio.streamID })?.samplingRate, rate > 0 else { return }
+        outputRate.match(Double(rate))
     }
 
     // MARK: Quality
@@ -577,6 +646,7 @@ public final class PlaybackSession {
         selectedAudio = audio ?? selectedAudio
         selectedSubtitle = subtitle
         candidate.setSubtitleStyle(subtitleStyle)
+        if let subtitleCanvasSize { candidate.setSubtitleCanvasSize(subtitleCanvasSize) }
         observe(candidate)
         if let previousTranscode { await backend.stopTranscode(previousTranscode) }
     }
@@ -613,12 +683,15 @@ public final class PlaybackSession {
         }
         let selection = TrackSelection(audio: stream.id, subtitle: selectedSubtitle.map { .stream($0.id) } ?? .off)
         if PlaybackPlanner.engine(engine, plays: stream.id, in: facts) {
-            selectAudioTrack(stream, on: player)
-            selectedAudio = stream
             // The same engine, so the plan for it alone: its audio part now describes this track.
             var current = environment
             current.device.engines = [engine]
-            plan = PlaybackPlanner.plan(facts, environment: current, preferences: plannerPreferences, choice: selection)
+            let newPlan = PlaybackPlanner.plan(facts, environment: current, preferences: plannerPreferences, choice: selection)
+            // Before the audio restarts, so the new track starts at its own rate.
+            matchOutputRate(newPlan)
+            plan = newPlan
+            selectAudioTrack(stream, on: player)
+            selectedAudio = stream
         } else {
             Self.logger.info("Audio \(stream.codec ?? "?", privacy: .public) can't play in \(engine.rawValue, privacy: .public); reopening")
             let plan = PlaybackPlanner.plan(facts, environment: plannerEnvironment, preferences: plannerPreferences, choice: selection)
@@ -717,7 +790,8 @@ public final class PlaybackSession {
         onTrackChoice?(TrackChoice(audioLanguage: selectedAudio.flatMap { $0.languageTag ?? $0.languageCode },
                                    subtitleLanguage: selectedSubtitle.flatMap { $0.languageTag ?? $0.languageCode },
                                    subtitlesOn: selectedSubtitle != nil, subtitleForced: selectedSubtitle?.forced ?? false,
-                                   subtitleOffset: player?.subtitleOffset ?? 0))
+                                   subtitleOffset: player?.subtitleOffset ?? 0,
+                                   audio: selectedAudio.map(TrackHint.init), subtitle: selectedSubtitle.map(TrackHint.init)))
     }
 
     // MARK: Events
@@ -929,6 +1003,7 @@ extension PlaybackSession: QualitySwitchHost {
                 try? await next.selectSubtitleTrack(subtitle.flatMap { Self.trackID(for: $0, offered: offered, on: next) })
             }
             next.setSubtitleStyle(subtitleStyle)
+            if let subtitleCanvasSize { next.setSubtitleCanvasSize(subtitleCanvasSize) }
             return StandbyStream(quality: quality, player: next, plan: plan, transcode: transcode,
                                  playSessionID: source.playSessionID)
         } catch {

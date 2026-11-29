@@ -23,6 +23,7 @@ import Testing
         #expect(settings.audioLanguage == nil)
         #expect(settings.autoplayNext)
         #expect(settings.autoQuality)
+        #expect(settings.matchSampleRate, "matching the sample rate is on by default")
         #expect(settings.playbackPreferences(for: Self.movie).autoQuality)
         #expect(!settings.autoSkipIntro && !settings.autoSkipCredits)
         #expect(settings.subtitleStyle == .standard)
@@ -70,11 +71,55 @@ import Testing
         #expect(settings.playbackPreferences(for: Self.episode("12")).subtitleMode == .off)
     }
 
+    @Test func neverWinsOverARememberedSubtitle() {
+        let settings = AppSettings(store: store)
+        settings.remember(PlaybackSession.TrackChoice(audioLanguage: "en", subtitleLanguage: "en", subtitlesOn: true,
+                                                      subtitleOffset: 0, subtitle: TrackHint(streamID: "s3")), for: Self.movie)
+        settings.subtitleMode = .off
+        let preferences = settings.playbackPreferences(for: Self.movie)
+        #expect(preferences.subtitleMode == .off)
+        #expect(preferences.subtitleTrack == nil)
+    }
+
     @Test func aForcedTrackChoiceIsRememberedAsForcedOnly() {
         let settings = AppSettings(store: store)
         settings.remember(PlaybackSession.TrackChoice(audioLanguage: "en", subtitleLanguage: "en", subtitlesOn: true,
                                                       subtitleForced: true, subtitleOffset: 0), for: Self.episode("11"))
         #expect(settings.playbackPreferences(for: Self.episode("12")).subtitleMode == .forcedOnly)
+    }
+
+    @Test func aMovieRemembersItsTracks() {
+        let settings = AppSettings(store: store)
+        let audio = TrackHint(streamID: "a2", language: "en", title: "Commentary")
+        let subtitle = TrackHint(streamID: "s3", language: "en", title: "SDH")
+        settings.remember(PlaybackSession.TrackChoice(audioLanguage: "en", subtitleLanguage: "en", subtitlesOn: true,
+                                                      subtitleOffset: 0, audio: audio, subtitle: subtitle), for: Self.movie)
+        let again = AppSettings(store: store).playbackPreferences(for: Self.movie)
+        #expect(again.audioTrack == audio)
+        #expect(again.subtitleTrack == subtitle)
+        #expect(again.subtitleMode == .always)
+    }
+
+    @Test func theEpisodesOwnChoiceWinsOverTheSeries() {
+        let settings = AppSettings(store: store)
+        settings.remember(PlaybackSession.TrackChoice(audioLanguage: "ja", subtitleLanguage: "en", subtitlesOn: true,
+                                                      subtitleOffset: 0, audio: TrackHint(streamID: "ja")), for: Self.episode("11"))
+        settings.remember(PlaybackSession.TrackChoice(audioLanguage: "en", subtitleLanguage: nil, subtitlesOn: false,
+                                                      subtitleOffset: 0, audio: TrackHint(streamID: "en")), for: Self.episode("12"))
+        let eleven = settings.playbackPreferences(for: Self.episode("11"))
+        #expect(eleven.audioTrack?.streamID == "ja")
+        #expect(eleven.subtitleMode == .always)
+        let thirteen = settings.playbackPreferences(for: Self.episode("13"))
+        #expect(thirteen.audioTrack?.streamID == "en", "the series has the latest choice")
+        #expect(thirteen.subtitleTrack == nil)
+    }
+
+    @Test func choicesSavedBeforeTrackHintsStillLoad() throws {
+        let old = #"{"audioLanguage":"ja","subtitlesOn":false,"subtitleForced":false}"#
+        store.set(Data(old.utf8), forKey: AppSettings.Keys.series(Self.show))
+        let preferences = AppSettings(store: store).playbackPreferences(for: Self.episode("12"))
+        #expect(preferences.audioLanguage == "ja")
+        #expect(preferences.audioTrack == nil)
     }
 
     @Test func subtitleOffsetIsPerItem() {

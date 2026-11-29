@@ -34,7 +34,7 @@ public enum NativeFeature: String, Sendable, Equatable, CaseIterable {
     case transportStreams
 
     /// In this build.
-    public static let built: Set<NativeFeature> = [.passthrough, .profile7Conversion, .bitmapSubtitles]
+    public static let built: Set<NativeFeature> = [.passthrough, .profile7Conversion, .bitmapSubtitles, .styledASS]
 }
 
 /// What this device can decode, and which engines this build has.

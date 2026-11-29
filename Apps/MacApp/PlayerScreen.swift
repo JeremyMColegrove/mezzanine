@@ -28,11 +28,12 @@ struct PlayerScreen: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
 
-            if !model.subtitlePictures.isEmpty {
-                SubtitleImagesOverlay(images: model.subtitlePictures, aspectRatio: model.videoAspectRatio)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
+            // Always there, even with nothing showing: it reports the canvas size, so the first
+            // ASS line and the one after a resize are drawn at the right size.
+            SubtitleImagesOverlay(images: model.subtitlePictures, aspectRatio: model.videoAspectRatio,
+                                  onCanvas: model.setSubtitleCanvas)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
 
             if let text = model.subtitleText {
                 SubtitleOverlay(text: text, style: model.subtitleStyle, aspectRatio: model.videoAspectRatio,
@@ -449,10 +450,16 @@ private struct SubtitleEdge: ViewModifier {
 private struct SubtitleImagesOverlay: View {
     let images: [SubtitlePicture]
     let aspectRatio: Double?
+    /// The picture's size in pixels, for subtitles drawn at screen resolution (ASS).
+    let onCanvas: (CGSize) -> Void
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { geometry in
             let video = Self.videoRect(in: geometry.size, aspectRatio: aspectRatio)
+            let pixels = CGSize(width: (video.width * displayScale).rounded(), height: (video.height * displayScale).rounded())
+            Color.clear
+                .onChange(of: pixels, initial: true) { _, size in onCanvas(size) }
             ForEach(images.indices, id: \.self) { index in
                 let image = images[index]
                 Image(decorative: image.image, scale: 1)

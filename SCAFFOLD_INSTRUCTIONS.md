@@ -171,12 +171,36 @@ public struct EngineSelector {                                  // PURE FUNCTION
 - Plex Home: list home users and switch between them (PIN-protected users prompt for their PIN, which the user types into the app).
 - **Done when:** each feature has tests, and the owner signs off in a manual pass.
 
+### M5.5 — Shared UI redesign (tvOS, macOS, iPhone)
+Starts once M5 is signed off. It comes before M6 so the tvOS screens are built once, in the new design. It is numbered 5.5 so existing references to M6–M10 stay valid.
+- **Direction (owner, 2026-11-28): a Netflix-style experience. Similar, not identical: no Netflix branding, logo, colours copied one-for-one, or assets.** It covers three areas:
+  - **Home and browsing:** a full-bleed hero with a backdrop and title logo, horizontally scrolling rows, and a rich detail page.
+  - **Player:** minimal, cinematic chrome that fades away. It has a title overlay, a scrub bar with thumbnails, skip intro/credits buttons and the next-episode card, plus audio, subtitle and quality pickers in one panel.
+  - **Onboarding and setup:** a refined first-run flow (welcome, link-code sign-in, server discovery and connection status, Home user picker), and the same polish for adding or changing servers later.
+- **The flow (owner, 2026-11-28):**
+  1. **Welcome:** one primary action, "Sign in with Plex". No backend picker and no greyed-out "coming soon" services. A picker appears only once a second backend (e.g. Jellyfin) actually ships.
+  2. **Sign-in (link code only, as decided in M1, made easy):** on Apple TV, the code plus a QR code that opens plex.tv/link with the code filled in. On iPhone and Mac, a button that opens that page in the browser with the code filled in.
+  3. **Finding your server:** a short connection step with clear states for unreachable, the remote-streaming paywall, and no libraries. The account model stays as built: every server the account can see is added and merged, so servers added later merge in automatically.
+  4. **Logo animation:** plays while the cache loads and servers connect, about 2 s, and respects Reduce Motion. On the first launch it becomes a "Setting up your library…" progress state during the full sync.
+  5. **Home.** There is never a "who's watching" landing page. The app opens as the last selected Plex Home user (the account owner on first sign-in). The avatar in the top-left corner opens a Netflix-style user switcher at any time, with a PIN pad for protected users.
+  6. **Home screen:** a hero, then Continue Watching, Recently Added, and library rows, in clear sections with search in the top bar. Tabs and search sit across the top on TV and Mac, with a bottom tab bar on iPhone.
+  7. **Detail page** (every title and episode, unlike Netflix): back button top-left, backdrop, poster/logo, metadata, ratings (IMDb, Rotten Tomatoes, TMDB from `Rating[]`), version badges (4K, DV, HDR, Atmos), cast, trailers and extras, seasons and episodes for shows, and Play/Resume, Mark watched/unwatched. Reviews and comments only where Plex actually provides them (verify first; plex.tv community data is not on the server). Continue Watching tiles resume straight away; the detail page is one step away. We iterate on this screen as we go.
+  8. **Player:** Apple TV-style controls with the best of Netflix. From Apple TV: swipe down for Info / Audio / Subtitles tabs, clickpad scrubbing with thumbnails, a minimal bar that fades away. From Netflix: large Skip Intro/Credits buttons, the next-episode card, an in-player episode list. Plus an "Ends at" time and a compact stats line. These are custom controls, since Apple's own player UI only works with AVPlayer.
+- **One adaptive design, not three.** Almost every screen is one shared implementation that adapts to available size (width classes and safe areas), not to the platform name. The platform-specific parts are small: input (focus/remote, keyboard/pointer, touch), window chrome, and a few metrics.
+- **Design language first.** Set the theme values in `DesignSystem`: colour, typography scale, spacing, corner radii, motion, and focus/selection styling. Design for tvOS first (10-foot viewing, focus navigation); macOS and iPhone adapt from it. The owner approves mockups before screens are built.
+- **Shared components** in `DesignSystem`: poster and landscape cards, rows (shelves), hero banner, buttons, badges (4K, DV, HDR, Atmos), metadata lines, cast strip, episode list rows, settings rows, the player control bar and track pickers, and loading, empty and error states. Every component takes per-platform metrics (sizes, spacing, focus effect), not separate implementations.
+- **Shared screens.** All screens (home, browse, title detail, player chrome, settings, onboarding and sign-in, server and Home user pickers) move out of the app targets into one shared SwiftUI layer over the AppCore models. Each app target keeps only navigation structure, windows and scenes, and platform input (Mac keyboard and menus, Siri Remote, touch). Where this layer lives (a new package or a shared source folder) is decided at the start of the phase and recorded in `docs/decisions.md`.
+- **Home screen layout** (designed here, so M7 fills it rather than redesigning it): the hero and row structure, with the rows the data already supports (Continue watching, Recently added, On deck). M7 adds the rest.
+- **Platforms.** Add an iOS (iPhone) app target to `project.yml`, and have `scripts/test.sh` build it. tvOS gets the browse, detail, player and settings screens in the new design. The Mac screens from M4/M5 are reskinned onto the shared components, with no loss of features or keyboard shortcuts.
+- **Focus and input:** every screen can be used with focus only (remote and arrow keys) and with touch on iPhone.
+- **Done when:** all three apps build and show the same screens in the new design. The Mac app keeps every M4/M5 feature. The owner signs off in a visual pass on Apple TV, Mac and iPhone.
+
 ### Later milestones (do not start in this run)
-- **M6 — tvOS app:** tvOS layouts over the same packages, the focus engine, Top Shelf extension, cache-purge resilience, Siri Remote gestures.
-- **M7 — Netflix-style home:** hero banner, rows (Continue watching, Recently added, genre and decade rows, collections), "Because you watched", extra artwork from TMDB.
+- **M6 — tvOS app:** the tvOS-only work on top of M5.5's screens: Top Shelf extension, Siri Remote gestures, display-criteria matching (frame rate and dynamic range), cache-purge resilience, and tvOS playback hardening.
+- **M7 — Netflix-style home:** fills the M5.5 home layout. Genre and decade rows, collections, "Because you watched", extra artwork from TMDB.
 - **M8 — Search and organizing UI:** instant search screen, saved smart rows, custom collections written back to Plex.
 - **M9 — Music:** artists, albums, playlists, queue, background playback, Now Playing and media keys, gapless playback.
-- **M10 — CloudKit sync** of `SettingsStore`; iPhone and iPad layouts.
+- **M10 — CloudKit sync** of `SettingsStore`; iPad layouts, and any iPhone polish left after M5.5.
 
 ---
 

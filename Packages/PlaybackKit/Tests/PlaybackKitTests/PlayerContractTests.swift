@@ -30,8 +30,9 @@ struct PlayerContractTests {
                subtitleTexts: ["Sidecar SRT subtitle", "Sous-titre SRT"]),
         Engine(choice: .mpv, basic: "audio_flac.mkv", multiTrack: "multi_track.mkv",
                subtitleTexts: ["Styled ASS subtitle", "Sous-titre SRT"]),
+        // The ASS track is drawn by libass: a picture, not text (empty string: any picture).
         Engine(choice: .native, basic: "audio_flac.mkv", multiTrack: "multi_track.mkv",
-               subtitleTexts: ["Styled ASS subtitle", "Sous-titre SRT"]),
+               subtitleTexts: ["", "Sous-titre SRT"]),
     ]
 
     nonisolated static let srt = SidecarSubtitle(id: "srt", url: Fixtures.media("sidecar.en.srt"), format: "srt", language: "en", title: "English")
@@ -105,15 +106,21 @@ struct PlayerContractTests {
 
         try await player.selectSubtitleTrack(tracks[0].id)
         player.play()
-        try await waitUntil("first subtitle shown") { player.currentSubtitle?.plain.contains(engine.subtitleTexts[0]) == true }
+        try await waitUntil("first subtitle shown") { Self.shows(engine.subtitleTexts[0], player.currentSubtitle) }
         #expect(player.selectedSubtitleTrack == tracks[0].id)
 
         try await player.selectSubtitleTrack(tracks[1].id)
-        try await waitUntil("second subtitle shown") { player.currentSubtitle?.plain.contains(engine.subtitleTexts[1]) == true }
+        try await waitUntil("second subtitle shown") { Self.shows(engine.subtitleTexts[1], player.currentSubtitle) }
 
         try await player.selectSubtitleTrack(nil)
         try await waitUntil("subtitles off") { player.currentSubtitle == nil }
         #expect(player.selectedSubtitleTrack == nil)
+    }
+
+    /// `text` in the subtitle; an empty `text`: a subtitle picture.
+    static func shows(_ text: String, _ subtitle: SubtitleText?) -> Bool {
+        guard let subtitle else { return false }
+        return text.isEmpty ? !subtitle.images.isEmpty : subtitle.plain.contains(text)
     }
 
     /// The sidecar cue runs 0.2–1.8 s. With a +1 s offset it shows 1.2–2.8 s.

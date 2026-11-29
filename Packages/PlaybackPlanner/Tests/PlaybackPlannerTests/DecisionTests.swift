@@ -548,6 +548,23 @@ private func p7(enhancementLayer: MediaFacts.EnhancementLayer? = nil) -> MediaFa
         #expect(plan.subtitles.streamID == nil)
     }
 
+    /// Same language: PGS, then text, then DVD pictures, whatever the file's order.
+    @Test func pgsThenTextThenVobSub() {
+        var streams = [Make.video("hevc"), Make.audio("a", "eac3", language: "ja"),
+                       Make.subtitle("vob", "dvd_subtitle", language: "en"),
+                       Make.subtitle("srt", "srt", language: "en"),
+                       Make.subtitle("pgs", "pgs", language: "en")]
+        func pick() -> String? {
+            PlaybackPlanner.plan(Make.facts("mkv", streams), environment: tv,
+                                 preferences: PlaybackPreferences(subtitleLanguage: "en", subtitleMode: .always)).subtitles.streamID
+        }
+        #expect(pick() == "pgs")
+        streams.removeLast()
+        #expect(pick() == "srt")
+        streams.removeLast()
+        #expect(pick() == "vob")
+    }
+
     @Test func anExplicitChoiceBeatsTheMode() {
         let plan = PlaybackPlanner.plan(Self.facts(audio: "en"), environment: tv,
                                         preferences: PlaybackPreferences(subtitleLanguage: "en", subtitleMode: .off),

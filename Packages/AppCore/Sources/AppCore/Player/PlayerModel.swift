@@ -6,9 +6,6 @@ import Observation
 import os
 import PlaybackKit
 import QuartzCore
-#if os(macOS)
-import AppKit
-#endif
 
 /// The player screen's state: one `PlaybackSession` plus what the controls show (time, tracks,
 /// skip and next-up prompts, the stats overlay). The app's view hosts `videoLayer` and draws
@@ -297,6 +294,8 @@ public final class PlayerModel: Identifiable {
             let settings = library.settings
             let item = detail.item
             session.subtitleStyle = settings.subtitleStyle
+            session.subtitleCanvasSize = subtitleCanvasSize
+            session.outputRate = settings.matchSampleRate ? SystemOutputSampleRate.shared : nil
             session.onTrackChoice = { choice in settings.remember(choice, for: item) }
             session.onAutoplayNext = { [weak self] _ in self?.playNext() }
             var preferences = settings.playbackPreferences(for: item)
@@ -470,6 +469,15 @@ public final class PlayerModel: Identifiable {
         }
     }
 
+    /// The picture's size on screen in pixels: styled (ASS) subtitles are drawn at that size.
+    public func setSubtitleCanvas(_ pixels: CGSize) {
+        guard pixels.width >= 1, pixels.height >= 1, pixels != subtitleCanvasSize else { return }
+        subtitleCanvasSize = pixels
+        session?.subtitleCanvasSize = pixels
+    }
+
+    @ObservationIgnored private var subtitleCanvasSize: CGSize?
+
     /// Off → each subtitle in turn → off (the `s` key).
     public func cycleSubtitles() {
         let options = subtitleOptions
@@ -552,32 +560,7 @@ public final class PlayerModel: Identifiable {
                 }
             }
         }
-        #if os(macOS)
-        // The refresh rate decides how evenly film frames land (23.976 fps on 60 Hz is uneven by nature).
-        report += "\n\nDisplays:"
-        for screen in NSScreen.screens {
-            let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
-            let mode = id.flatMap { CGDisplayCopyDisplayMode($0) }
-            report += "\n  \(screen.localizedName): \(mode.map { String(format: "%.3f Hz", $0.refreshRate) } ?? "? Hz") now"
-                + ", up to \(screen.maximumFramesPerSecond) fps, EDR headroom \(screen.maximumPotentialExtendedDynamicRangeColorComponentValue)"
-                + (screen.minimumRefreshInterval != screen.maximumRefreshInterval ? " (variable refresh / ProMotion)" : "")
-                + (screen == NSScreen.main ? " [key window]" : "")
-        }
-        #endif
-        #if os(macOS)
-        // Anything else on screen (floating windows, banners, overlays) makes the system composite
-        // the screen, taking the video off its direct path; frames can drop then.
-        report += "\n\nOn-screen windows (front to back):"
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        for window in windows {
-            let owner = window[kCGWindowOwnerName as String] as? String ?? "?"
-            let layer = window[kCGWindowLayer as String] as? Int ?? 0
-            let alpha = window[kCGWindowAlpha as String] as? Double ?? 1
-            let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
-            let name = window[kCGWindowName as String] as? String
-            report += "\n  \(owner)\(name.map { " \"\($0)\"" } ?? ""), layer \(layer), alpha \(alpha), \(bounds)"
-        }
-        #endif
+        report += DisplayDiagnostics.report()
         try Data(report.utf8).write(to: folder.appendingPathComponent("report.txt"))
         try Data((session?.player?.engineLog ?? []).joined(separator: "\n").utf8).write(to: folder.appendingPathComponent("engine-log.txt"))
         for (name, data) in extraFiles { try data.write(to: folder.appendingPathComponent(name)) }

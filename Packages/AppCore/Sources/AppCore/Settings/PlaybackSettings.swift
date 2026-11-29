@@ -2,13 +2,18 @@ import Foundation
 import MediaCore
 import PlaybackKit
 
-/// What the user last chose while watching a series: applied to its other episodes.
+/// What the user last chose while watching an item (applied when it plays again) or a series
+/// (applied to its other episodes).
 struct SeriesTrackChoice: Codable, Equatable, Sendable {
     var audioLanguage: String?
     var subtitleLanguage: String?
     var subtitlesOn: Bool
     /// The chosen subtitle was a forced track (signs and foreign lines only).
     var subtitleForced: Bool
+    /// The tracks themselves, to tell apart tracks in one language (commentary, SDH). Missing in
+    /// choices saved before they were added.
+    var audio: TrackHint?
+    var subtitle: TrackHint?
 }
 
 /// The player settings (Settings → Playback) and what is remembered per series and per item.
@@ -52,6 +57,10 @@ extension AppSettings {
         store.setValue(choice, forKey: Keys.series(series))
     }
 
+    func itemChoice(for item: ItemID) -> SeriesTrackChoice? {
+        store.value(SeriesTrackChoice.self, forKey: Keys.item(item))
+    }
+
     /// The subtitle offset last set for this item (0 when none).
     func subtitleOffset(for item: ItemID) -> Double {
         store.value(Double.self, forKey: Keys.offset(item)) ?? 0
@@ -61,17 +70,22 @@ extension AppSettings {
         store.setValue(abs(seconds) < 0.001 ? nil : seconds, forKey: Keys.offset(item))
     }
 
-    /// The session's preferences for `item`: the settings, overridden by what was chosen last in its
-    /// series and the item's own subtitle offset.
+    /// The session's preferences for `item`: the settings, overridden by what was chosen last for
+    /// the item itself, else in its series, and the item's own subtitle offset.
     func playbackPreferences(for item: MediaItem) -> PlaybackSession.Preferences {
         var preferences = PlaybackSession.Preferences(
             audioLanguage: audioLanguage, subtitleLanguage: subtitleLanguage, subtitleMode: subtitleMode,
             subtitleOffset: subtitleOffset(for: item.id),
             autoSkip: Set([autoSkipIntro ? Marker.Kind.intro : nil, autoSkipCredits ? .credits : nil].compactMap { $0 }),
             autoplayNext: autoplayNext, autoQuality: autoQuality)
-        if item.type == .episode, let series = item.grandparentID, let choice = seriesChoice(for: series) {
+        let seriesChoice = item.type == .episode ? item.grandparentID.flatMap(seriesChoice(for:)) : nil
+        if let choice = itemChoice(for: item.id) ?? seriesChoice {
             preferences.audioLanguage = choice.audioLanguage ?? audioLanguage
-            if choice.subtitlesOn {
+            preferences.audioTrack = choice.audio
+            // Subtitles set to Never win over what was chosen before.
+            let subtitlesOn = choice.subtitlesOn && subtitleMode != .off
+            preferences.subtitleTrack = subtitlesOn ? choice.subtitle : nil
+            if subtitlesOn {
                 preferences.subtitleLanguage = choice.subtitleLanguage ?? subtitleLanguage
                 preferences.subtitleMode = choice.subtitleForced ? .forcedOnly : .always
             } else {
@@ -85,8 +99,11 @@ extension AppSettings {
     /// Stores what the user just chose while playing `item`.
     func remember(_ choice: PlaybackSession.TrackChoice, for item: MediaItem) {
         rememberSubtitleOffset(choice.subtitleOffset, for: item.id)
+        let tracks = SeriesTrackChoice(audioLanguage: choice.audioLanguage, subtitleLanguage: choice.subtitleLanguage,
+                                       subtitlesOn: choice.subtitlesOn, subtitleForced: choice.subtitleForced,
+                                       audio: choice.audio, subtitle: choice.subtitle)
+        store.setValue(tracks, forKey: Keys.item(item.id))
         guard item.type == .episode, let series = item.grandparentID else { return }
-        remember(SeriesTrackChoice(audioLanguage: choice.audioLanguage, subtitleLanguage: choice.subtitleLanguage,
-                                   subtitlesOn: choice.subtitlesOn, subtitleForced: choice.subtitleForced), for: series)
+        remember(tracks, for: series)
     }
 }

@@ -42,7 +42,7 @@ public struct PlaybackFactory: Sendable {
             switch engine {
             case .avPlayer: AVPlayerEngine()
             case .mpv: try MPVEngine(videoLayer: MPVEngine.makeVideoLayer(), logLevel: mpvLogLevel)
-            case .native: NativeEngine()
+            case .native: NativeEngine(styledASS: CapabilityProbe.nativeFeatures(.current).contains(.styledASS))
             }
         }
     )

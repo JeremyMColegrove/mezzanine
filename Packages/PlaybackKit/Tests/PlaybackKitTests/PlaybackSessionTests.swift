@@ -276,6 +276,47 @@ enum Episode {
         #expect(player.subtitleOffset == -0.5)
     }
 
+    /// Another episode: its stream IDs differ, so the remembered track is found by its description,
+    /// here the second English track (DTS), which also takes the file to an engine that plays it.
+    @Test func aRememberedTrackPicksTheSameKindOfTrackInAnotherEpisode() async throws {
+        let (session, _) = session()
+        let hint = TrackHint(streamID: "other-episode-dts", language: "en", codec: "dca")
+        try await session.start(Episode.detail(), preferences: .init(audioLanguage: "en", audioTrack: hint))
+        #expect(session.selectedAudio?.id == "a-dts")
+        #expect(session.engine == .mpv)
+    }
+
+    @Test func aRememberedSubtitleWinsOverTheAutomaticOne() async throws {
+        let (session, _) = session()
+        let hint = TrackHint(streamID: "s-fr", language: "fr")
+        try await session.start(Episode.detail(), preferences: .init(subtitleLanguage: "en", subtitleMode: .always,
+                                                                     subtitleTrack: hint))
+        #expect(session.selectedSubtitle?.id == "s-fr")
+    }
+
+    @Test func subtitlesOffEverywhereIgnoreARememberedSubtitle() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), preferences: .init(subtitleMode: .off, subtitleTrack: TrackHint(streamID: "s-fr")))
+        #expect(session.selectedSubtitle == nil)
+    }
+
+    @Test func trackHintMatching() {
+        let streams = [
+            Episode.stream("1", .audio, codec: "truehd", language: "en") { $0.title = "Main"; $0.channels = 8 },
+            Episode.stream("2", .audio, codec: "ac3", language: "en") { $0.title = "Commentary"; $0.channels = 2 },
+            Episode.stream("3", .audio, codec: "ac3", language: "ja") { $0.channels = 2 },
+        ]
+        #expect(TrackHint(streamID: "2").match(in: streams)?.id == "2", "same file: by stream ID")
+        #expect(TrackHint(language: "eng", title: "commentary").match(in: streams)?.id == "2", "title, any case")
+        #expect(TrackHint(language: "en", codec: "ac3", channels: 2).match(in: streams)?.id == "2")
+        #expect(TrackHint(language: "en", codec: "eac3").match(in: streams)?.id == "1", "no better match: the first")
+        #expect(TrackHint(language: "de").match(in: streams) == nil, "language not in the file")
+        let subtitles = [Episode.stream("f", .subtitle, codec: "srt", language: "en", forced: true),
+                         Episode.stream("n", .subtitle, codec: "srt", language: "en")]
+        #expect(TrackHint(language: "en", forced: false).match(in: subtitles)?.id == "n")
+        #expect(TrackHint(language: "en", forced: true).match(in: subtitles)?.id == "f")
+    }
+
     @Test func sidecarSubtitleMapsByStreamID() async throws {
         let (session, _) = session()
         try await session.start(Episode.detail(), preferences: .init(subtitleLanguage: "de"))
@@ -293,6 +334,9 @@ enum Episode {
         #expect(choices.map(\.subtitleLanguage) == ["fr", "fr", nil])
         #expect(choices.map(\.subtitlesOn) == [true, true, false])
         #expect(choices.last?.subtitleOffset == 1.5)
+        #expect(choices.first?.subtitle?.streamID == "s-fr")
+        #expect(choices.last?.subtitle == nil)
+        #expect(choices.last?.audio?.streamID == "a-en")
     }
 
     /// DTS can't play in AVPlayer: choosing it reopens the file in MPV where it was.
@@ -800,8 +844,8 @@ enum Episode {
         let original = try player(session)
         server.transcodeDelay = 0.1
         let switching = Task { try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720)) }
-        try await Task.sleep(for: .milliseconds(20))
-        #expect(original.readAheadHeld)
+        // Waits for the switch to start (a fixed sleep raced it on a busy machine).
+        try await waitUntil("the original holds its read-ahead", timeout: 1) { original.readAheadHeld }
         // A subtitle change cancels the switch and waits for it to clean up.
         try await session.selectSubtitle(nil)
         await #expect(throws: CancellationError.self) { try await switching.value }

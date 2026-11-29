@@ -310,7 +310,7 @@ public enum PlaybackPlanner {
     static func automaticSubtitle(_ offered: [MediaStream], preferences: PlaybackPreferences, audio: MediaStream?) -> MediaStream? {
         func tracks(in language: String?) -> [MediaStream] {
             guard let language else { return [] }
-            return offered.filter { Language.same($0.languageTag ?? $0.languageCode, language) }
+            return preferredFirst(offered.filter { Language.same($0.languageTag ?? $0.languageCode, language) })
         }
         let wanted = tracks(in: preferences.subtitleLanguage)
         let audioLanguage = audio.flatMap { $0.languageTag ?? $0.languageCode }
@@ -330,6 +330,19 @@ public enum PlaybackPlanner {
         case .always:
             return wanted.first { !$0.forced } ?? wanted.first
         }
+    }
+
+    /// Within one language: Blu-ray PGS first, then text (SRT, ASS, WebVTT…), then DVD/DVB
+    /// pictures, which are low resolution (owner, 2026-11-28). File order otherwise.
+    static func preferredFirst(_ streams: [MediaStream]) -> [MediaStream] {
+        func rank(_ stream: MediaStream) -> Int {
+            switch (stream.format ?? stream.codec)?.lowercased() {
+            case "pgs", "hdmv_pgs_subtitle": 0
+            case "dvd_subtitle", "vobsub", "dvb_subtitle", "dvbsub": 2
+            default: 1
+            }
+        }
+        return streams.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
     // MARK: Display

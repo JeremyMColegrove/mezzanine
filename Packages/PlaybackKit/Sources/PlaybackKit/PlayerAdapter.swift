@@ -146,6 +146,9 @@ public protocol PlayerAdapter: AnyObject {
     /// How text subtitles look, for engines that draw them (`drawsSubtitles`); others ignore it
     /// (the app draws their text in this style).
     func setSubtitleStyle(_ style: SubtitleStyle)
+    /// The size in pixels the picture has on screen, for engines that draw subtitles as pictures
+    /// at that size (native libass: sharp at any window size). Others ignore it.
+    func setSubtitleCanvasSize(_ pixels: CGSize)
     /// Stop (true) or resume reading ahead over the network while another stream opens, so they
     /// don't share the bandwidth. Data playback needs is still fetched. Engines without control ignore it.
     func holdReadAhead(_ held: Bool)
@@ -192,6 +195,7 @@ public protocol PlayerAdapter: AnyObject {
 
 public extension PlayerAdapter {
     func setSubtitleStyle(_ style: SubtitleStyle) {}
+    func setSubtitleCanvasSize(_ pixels: CGSize) {}
     func holdReadAhead(_ held: Bool) {}
     func setForwardBuffer(_ seconds: TimeInterval?) {}
     func playImmediately() { play() }

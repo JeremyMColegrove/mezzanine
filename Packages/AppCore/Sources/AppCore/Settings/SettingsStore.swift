@@ -61,6 +61,7 @@ public final class AppSettings {
         autoSkipIntro = store.value(Bool.self, forKey: Keys.autoSkipIntro) ?? false
         autoSkipCredits = store.value(Bool.self, forKey: Keys.autoSkipCredits) ?? false
         autoplayNext = store.value(Bool.self, forKey: Keys.autoplayNext) ?? true
+        matchSampleRate = store.value(Bool.self, forKey: Keys.matchSampleRate) ?? true
         autoQuality = store.value(Bool.self, forKey: Keys.autoQuality) ?? true
     }
 
@@ -101,6 +102,12 @@ public final class AppSettings {
         didSet { store.setValue(autoplayNext, forKey: Keys.autoplayNext) }
     }
 
+    /// Set the audio output to the playing track's sample rate (on by default), so decoded audio
+    /// reaches the device without resampling; the previous rate comes back after playback.
+    public var matchSampleRate: Bool {
+        didSet { store.setValue(matchSampleRate, forKey: Keys.matchSampleRate) }
+    }
+
     /// Start in Auto quality (on by default): the original file while the connection keeps up,
     /// a server conversion when it can't, switched inside the buffer so playback doesn't stop.
     public var autoQuality: Bool {
@@ -134,9 +141,11 @@ public final class AppSettings {
         static let autoSkipIntro = "playback.autoSkipIntro"
         static let autoSkipCredits = "playback.autoSkipCredits"
         static let autoplayNext = "playback.autoplayNext"
+        static let matchSampleRate = "playback.matchSampleRate"
         static let autoQuality = "playback.autoQuality"
         static func series(_ id: ItemID) -> String { "playback.series.\(id)" }
         static func offset(_ id: ItemID) -> String { "playback.subtitleOffset.\(id)" }
+        static func item(_ id: ItemID) -> String { "playback.item.\(id)" }
     }
 }
 

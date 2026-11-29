@@ -143,7 +143,10 @@ final class RangeServer: URLProtocol, @unchecked Sendable {
     }
 
     @Test func holdingStopsReadingAheadButNotReading() throws {
-        let cache = try Self.cache()
+        // The smallest cache: a held read fetches up to 1 MB past the reader, well short of the
+        // 3 MB file (with the default 8 MB cache it was 2 MB, and a fast local server sometimes
+        // delivered the rest before the download stopped).
+        let cache = try Self.cache(capacity: 4 << 20)
         defer { cache.close() }
         cache.setHeld(true)
         // Reads still get their data (and a little beyond), not the whole file.
