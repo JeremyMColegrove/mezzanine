@@ -1,3 +1,6 @@
+#if os(tvOS)
+import AVFoundation
+#endif
 import Foundation
 import MediaCore
 import Observation
@@ -145,6 +148,14 @@ public final class PlaybackSession {
     /// The stream being prepared for a seamless switch: loaded paused at the switch point, its
     /// layer shown under the current one. Becomes `player` when playback reaches that point.
     public var standbyPlayer: (any PlayerAdapter)? { switcher.standbyPlayer }
+    #if os(tvOS)
+    /// The TV mode to ask for (dynamic range, frame rate): the playing stream's, except that a
+    /// conversion keeps the original's, so changing quality doesn't switch the TV (it goes black
+    /// while it does). Nil: leave the display alone.
+    public var displayCriteria: AVDisplayCriteria? {
+        displayHold.mode(playing: player?.displayCriteria, isConversion: transcode != nil)
+    }
+    #endif
     /// Picks the stream: by hand, after stalls, or by itself in Auto (`QualitySwitcher`).
     let switcher: QualitySwitcher
     /// Sets the output to the decoded track's sample rate (nil: leave the output alone).
@@ -174,6 +185,10 @@ public final class PlaybackSession {
     private let progress: ProgressReporter
     /// The server conversion playing now, to stop when it's replaced.
     private var transcode: PlaybackSource?
+    #if os(tvOS)
+    /// The original stream's TV mode, kept while a conversion plays (`DisplayModeHold`).
+    private var displayHold = DisplayModeHold<AVDisplayCriteria>()
+    #endif
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Session")
 
     /// - Parameters:
@@ -260,6 +275,10 @@ public final class PlaybackSession {
             // Straight onto the stream the connection carries, with the tracks the plan picked.
             let audio = plan.audio.flatMap { audio in audioStreams.first { $0.id == audio.streamID } }
             let subtitle = plan.subtitles.streamID.flatMap { id in part.streams.first { $0.id == id } }
+            #if os(tvOS)
+            // The TV goes to the original's mode now, so going up to Original later doesn't switch it.
+            displayHold.expect(original: DisplayCriteriaRequest.original(plan, stream: part.streams.first { $0.kind == .video }))
+            #endif
             do {
                 try await openTranscoded(preferences.startQuality, at: position, audio: audio, subtitle: subtitle)
                 switcher.started(on: preferences.startQuality)
@@ -521,9 +540,13 @@ public final class PlaybackSession {
     }
 
     /// Makes `source` the conversion playing (nil: none); returns the one it replaced, for the
-    /// caller to stop on the server.
+    /// caller to stop on the server. Called before the playing stream stops, so its TV mode can be kept.
     private func swapTranscode(_ source: PlaybackSource?) -> PlaybackSource? {
         let previous = transcode
+        #if os(tvOS)
+        displayHold.streamWillChange(playing: player?.displayCriteria, fromConversion: previous != nil,
+                                     toConversion: source != nil)
+        #endif
         transcode = source
         return previous == source ? nil : previous
     }
@@ -602,8 +625,8 @@ public final class PlaybackSession {
         guard let candidate, let source else { return }
         loadingPlayer = nil
         stopObserving()
+        let previousTranscode = swapTranscode(source)   // first: the stopped player forgets its TV mode
         previousPlayer?.stop()
-        let previousTranscode = swapTranscode(source)
         playbackSessionID = source.playSessionID
         self.player = candidate
         self.engine = engine

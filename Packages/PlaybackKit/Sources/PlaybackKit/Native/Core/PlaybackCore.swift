@@ -19,6 +19,9 @@ struct SeekRequest: Equatable {
         case redisplay
         /// Play after the end: from the start.
         case restart
+        /// Re-sending the sound where it is: the system flushed the audio renderer (the HDMI output
+        /// changed, e.g. another player's Dolby bitstream ended).
+        case outputChanged
     }
 
     var target: TimeInterval

@@ -1,6 +1,7 @@
 #if os(tvOS)
 import AVFoundation
 import CoreMedia
+import MediaCore
 import PlaybackPlanner
 
 /// The plan's display criteria (frame rate, dynamic range) as `AVDisplayCriteria`, for the tvOS app
@@ -20,6 +21,44 @@ enum DisplayCriteriaRequest {
         let description = format ?? standIn(for: criteria.signal ?? .sdr)
         guard let description else { return nil }
         return AVDisplayCriteria(refreshRate: Float(rate), formatDescription: description)
+    }
+
+    /// The mode the original file would ask for, without opening it: for a title that starts on the
+    /// server's conversion, so the TV is in the original's mode from the start and stays there when
+    /// the quality goes up (`DisplayModeHold`). From the original's plan and the server's stream
+    /// facts; Dolby Vision gets a `dvh1` stand-in with the file's profile and level.
+    static func original(_ plan: PlaybackPlan, stream: MediaStream?) -> AVDisplayCriteria? {
+        guard let criteria = plan.display else { return nil }
+        let frameRate = stream?.frameRate.flatMap { $0 > 0 ? $0 : nil }
+        guard criteria.signal == .dolbyVision, let video = plan.video else {
+            return make(criteria, format: nil, frameRate: frameRate)
+        }
+        let profile: UInt8
+        let compatibility: UInt8
+        switch video.dolbyVision {
+        case .native(let native):
+            profile = UInt8(clamping: native)
+            compatibility = UInt8(clamping: stream?.dolbyVision?.baseLayerCompatibility ?? (native == 5 ? 0 : 1))
+        case .convertToProfile8:
+            (profile, compatibility) = (8, 1)
+        case .none, .baseLayer, .mpvToneMapped:
+            return make(criteria, format: nil, frameRate: frameRate)
+        }
+        let configuration = VideoFormat.DolbyVisionConfiguration(
+            versionMajor: 1, versionMinor: 0, profile: profile, level: UInt8(clamping: stream?.dolbyVision?.level ?? 6),
+            rpuPresent: true, enhancementLayerPresent: false, baseLayerPresent: true, compatibility: compatibility)
+        let box = configuration.box
+        let extensions: [CFString: Any] = [
+            kCMFormatDescriptionExtension_ColorPrimaries: kCVImageBufferColorPrimaries_ITU_R_2020,
+            kCMFormatDescriptionExtension_YCbCrMatrix: kCVImageBufferYCbCrMatrix_ITU_R_2020,
+            kCMFormatDescriptionExtension_TransferFunction: kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ,
+            kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [box.name: box.data],
+        ]
+        var description: CMFormatDescription?
+        let status = CMVideoFormatDescriptionCreate(allocator: nil, codecType: kCMVideoCodecType_DolbyVisionHEVC,
+                                                    width: Int32(stream?.width ?? 3840), height: Int32(stream?.height ?? 2160),
+                                                    extensions: extensions as CFDictionary, formatDescriptionOut: &description)
+        return make(criteria, format: status == noErr ? description : nil, frameRate: frameRate)
     }
 
     /// An HEVC format description that only carries the colour of `signal` (MPV's output).

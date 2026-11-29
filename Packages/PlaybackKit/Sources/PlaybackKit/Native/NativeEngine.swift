@@ -80,6 +80,8 @@ public final class NativeEngine: PlayerAdapter {
     private var layerInWindow = false
     /// Frames went to the renderer before the layer was in a window: showing the picture needs a re-seek.
     private var framesSentOutsideWindow = false
+    /// The system's "audio renderer flushed" notification: the sound is re-sent from there.
+    private var audioFlushObserver: NSObjectProtocol?
     public var engineLog: [String] { tracer.lines }
 
     /// ASS/SSA is styled by libass (pictures in `SubtitleText.images`); off where the app draws
@@ -103,9 +105,14 @@ public final class NativeEngine: PlayerAdapter {
         subtitles = SubtitleController(session: session, styledASS: styledASS, time: { [weak self] in self?.currentTime ?? 0 },
                                        onChange: { continuation.yield(.subtitle($0)) })
         tracer.observe(audio: audioRenderer, video: displayLayer.sampleBufferRenderer, clock: clock)
+        audioFlushObserver = NotificationCenter.default.addObserver(
+            forName: .AVSampleBufferAudioRendererWasFlushedAutomatically, object: audioRenderer, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.audioWasFlushed() }
+        }
     }
 
     isolated deinit {
+        if let audioFlushObserver { NotificationCenter.default.removeObserver(audioFlushObserver) }
         tickTask?.cancel()
         pipeline?.stop()
         continuation.finish()
@@ -270,6 +277,17 @@ public final class NativeEngine: PlayerAdapter {
     public func redisplay() async {
         guard pipeline != nil else { return }
         await reposition(SeekRequest(target: currentTime, reason: .redisplay))
+    }
+
+    /// The system threw away the audio queued in the renderer, because the output changed (the
+    /// HDMI audio format, e.g. when a conversion playing Dolby bitstream hands over to this stream,
+    /// or the TV changing mode). The renderer stays silent until it gets audio again, and what was
+    /// sent has left the pipeline, so the engine re-seeks where it is: a moment's hitch instead of
+    /// a film without sound. A newer seek supersedes this one.
+    private func audioWasFlushed() {
+        guard pipeline != nil, state != .idle else { return }
+        tracer.log("audio renderer flushed by the system: re-sending from here")
+        Task { await reposition(SeekRequest(target: currentTime, reason: .outputChanged)) }
     }
 
     public func stop() {

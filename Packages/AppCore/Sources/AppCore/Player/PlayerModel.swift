@@ -103,7 +103,7 @@ public final class PlayerModel: Identifiable {
     #if os(tvOS)
     /// The TV mode this video wants (dynamic range such as Dolby Vision, and frame rate), for the
     /// window's `avDisplayManager`; nil when nothing is playing or the display should be left alone.
-    public var displayCriteria: AVDisplayCriteria? { phase == .ready ? session?.player?.displayCriteria : nil }
+    public var displayCriteria: AVDisplayCriteria? { phase == .ready ? session?.displayCriteria : nil }
     #endif
 
     /// Text to draw over the video, for engines that leave subtitles to the app.

@@ -359,3 +359,26 @@ docs/native-engine-plan.md ("Engine structure") and docs/playback-architecture.m
   scrubber pictures and the diagnostics report to their own types; `PlayerScreen.swift` is split
   into one file per component (Chrome, TV rows, Scrubber, Prompts, Overlays).
 - **Lint:** only `PlaybackClock` (and the launch warm-up) may use `AVSampleBufferRenderSynchronizer`.
+
+## TV mode kept during a conversion (owner request, 2026-11-29)
+
+- **Plex can't keep Dolby Vision in a conversion** (its transcoder drops the RPU; P7 comes out as
+  the HDR10 base, P5 with wrong colours). An HEVC/HDR10 conversion needs Plex Pass, a hardware HEVC
+  encoder and the experimental setting, has mixed reports, and would still switch the TV from Dolby
+  Vision to HDR10. Our conversions stay H.264 SDR.
+- **Instead the TV keeps its mode:** when a stream hands over to a conversion, the original's display
+  criteria (Dolby Vision/HDR10, frame rate) stay requested while conversions play
+  (`DisplayModeHold`, `PlaybackSession.displayCriteria`). tvOS shows the SDR picture inside that
+  signal, so changing quality no longer blacks the TV out. Back on Original, its own criteria apply.
+- **A title that starts on a conversion** (slow connection) asks for the original's mode at once,
+  worked out from its plan and the server's stream facts without opening it
+  (`DisplayCriteriaRequest.original`): Dolby Vision gets a `dvh1` format description with a
+  `dvcC`/`dvvC` box for the file's profile and level (8.1 for a converted profile 7).
+- **Sound lost going back to Original (owner):** the system flushes the native engine's audio
+  renderer when the HDMI audio output changes (here, the conversion's Dolby bitstream ending as the
+  original's audio starts), and the renderer then stays silent. The engine only logged it; it now
+  re-seeks where it is (`SeekRequest.Reason.outputChanged`), a moment's hitch instead of no sound.
+- **To verify on the owner's Apple TV:** no blackout Original → 4 Mbps → Original, sound after
+  returning to Original, a slow-connection start in Dolby Vision mode, and the SDR picture looking
+  right in Dolby Vision mode. If sound is still lost, the Debug engine log shows whether "audio
+  renderer flushed by the system" appeared.
