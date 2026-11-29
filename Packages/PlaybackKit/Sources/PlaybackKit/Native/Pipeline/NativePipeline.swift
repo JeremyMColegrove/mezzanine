@@ -38,6 +38,8 @@ final class NativePipeline: @unchecked Sendable {
         /// What the picture steps give out (`FrameChain`): the size and frame rate the display gets.
         /// nil without video.
         let output: FrameFormat?
+        /// The container's chapters, with their names.
+        var chapters: [Chapter] = []
     }
 
     struct FormatDescriptionBox: @unchecked Sendable {   // Format descriptions are immutable.

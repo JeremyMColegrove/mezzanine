@@ -55,6 +55,14 @@ struct PlayerContractTests {
         #expect(player.state == .playing)
     }
 
+    /// The file's own chapter names: the server lists chapters without them.
+    @Test(arguments: engines)
+    func readsTheFilesChapterNames(_ engine: Engine) async throws {
+        let player = try await loaded(engine, engine.choice == .avPlayer ? "chapters.mp4" : "chapters.mkv")
+        #expect(player.chapters.map(\.title) == ["Opening", "Middle", "Ending"])
+        #expect(player.chapters.map(\.start).enumerated().allSatisfy { abs($1 - [0, 0.7, 1.4][$0]) < 0.05 })
+    }
+
     @Test(arguments: engines)
     func startsAtTheResumePosition(_ engine: Engine) async throws {
         let player = try await loaded(engine, engine.basic, startAt: 1.2)

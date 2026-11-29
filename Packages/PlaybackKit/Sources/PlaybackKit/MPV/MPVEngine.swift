@@ -32,6 +32,7 @@ public final class MPVEngine: PlayerAdapter {
     public private(set) var duration: TimeInterval?
     public private(set) var availableAudioTracks: [Track] = []
     public private(set) var availableSubtitleTracks: [Track] = []
+    public private(set) var chapters: [Chapter] = []
     public private(set) var subtitleOffset: Double = 0
     public private(set) var currentSubtitle: SubtitleText? {
         didSet { if currentSubtitle != oldValue { continuation.yield(.subtitle(currentSubtitle)) } }
@@ -208,6 +209,7 @@ public final class MPVEngine: PlayerAdapter {
         }
         mpv.setProperty("sid", "no")
         readTracks(sidecars: sidecarIDs)
+        readChapters()
         currentTime = mpv.double("time-pos") ?? startAt
         state = .paused
     }
@@ -253,6 +255,18 @@ public final class MPVEngine: PlayerAdapter {
         availableAudioTracks = audio
         availableSubtitleTracks = subtitles
         continuation.yield(.tracksChanged)
+    }
+
+    /// The file's chapters from mpv's `chapter-list` (start times only: each ends where the next
+    /// starts, the last at the end of the file).
+    private func readChapters() {
+        let count = Int(mpv.string("chapter-list/count") ?? "") ?? 0
+        let starts = (0..<count).map { mpv.double("chapter-list/\($0)/time") ?? 0 }
+        chapters = (0..<count).map { index in
+            let end = index + 1 < count ? starts[index + 1] : (duration ?? starts[index])
+            let title = mpv.string("chapter-list/\(index)/title").flatMap { $0.isEmpty ? nil : $0 }
+            return Chapter(index: index + 1, title: title, start: starts[index], end: max(starts[index], end), image: nil)
+        }
     }
 
     private func commandAsync(_ args: [String]) async -> Int32 {
@@ -326,6 +340,7 @@ public final class MPVEngine: PlayerAdapter {
         mpvIDs = [:]
         availableAudioTracks = []
         availableSubtitleTracks = []
+        chapters = []
         currentSubtitle = nil
         currentTime = 0
         duration = nil

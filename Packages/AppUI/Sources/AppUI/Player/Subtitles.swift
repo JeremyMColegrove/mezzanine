@@ -60,11 +60,12 @@ struct StyledSubtitleText: View {
     var body: some View {
         let size = max(12, videoHeight * style.size.heightFraction)
         let rgb = style.color.rgb
+        let font = Font.system(size: size, weight: .medium)
         Text(text)
-            .font(.system(size: size, weight: .medium))
+            .font(font)
             .foregroundStyle(Palette.color(red: rgb.red, green: rgb.green, blue: rgb.blue))
             .multilineTextAlignment(.center)
-            .modifier(SubtitleEdge(edge: style.edge, size: size))
+            .modifier(SubtitleEdge(edge: style.edge, size: size, text: text, font: font))
             .padding(.horizontal, style.background == .none ? 0 : size * 0.35)
             .padding(.vertical, style.background == .none ? 0 : size * 0.12)
             .background(Palette.videoBackground.opacity(style.background.opacity), in: RoundedRectangle(cornerRadius: size * 0.15))
@@ -75,17 +76,34 @@ struct StyledSubtitleText: View {
 private struct SubtitleEdge: ViewModifier {
     let edge: SubtitleStyle.Edge
     let size: CGFloat
+    let text: AttributedString
+    let font: Font
+
+    /// The outline's eight directions (a ring of copies around the letters).
+    private static let directions: [(x: CGFloat, y: CGFloat)] = [
+        (1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7),
+    ]
 
     func body(content: Content) -> some View {
         switch edge {
         case .outline:
-            // Four hard shadows make an outline.
+            // The text drawn in black eight times around itself, under the real text. Not
+            // `.shadow`: each shadow is an offscreen pass over the whole picture on every frame
+            // a subtitle shows (the trace on Apple TV 4K counted up to 23 a frame).
             let width = max(1, size * 0.05)
-            content
-                .shadow(color: Palette.videoBackground, radius: 0, x: width, y: width)
-                .shadow(color: Palette.videoBackground, radius: 0, x: -width, y: -width)
-                .shadow(color: Palette.videoBackground, radius: 0, x: width, y: -width)
-                .shadow(color: Palette.videoBackground, radius: 0, x: -width, y: width)
+            let plain = Self.withoutColors(text)
+            content.background {
+                ZStack {
+                    ForEach(Self.directions.indices, id: \.self) { index in
+                        let direction = Self.directions[index]
+                        Text(plain)
+                            .font(font)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Palette.videoBackground)
+                            .offset(x: direction.x * width, y: direction.y * width)
+                    }
+                }
+            }
         case .dropShadow:
             content
                 .shadow(color: Palette.videoBackground, radius: 2)
@@ -93,6 +111,13 @@ private struct SubtitleEdge: ViewModifier {
         case .none:
             content
         }
+    }
+
+    /// The outline is black even where the subtitle file colours its words.
+    private static func withoutColors(_ text: AttributedString) -> AttributedString {
+        var plain = text
+        plain[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = nil
+        return plain
     }
 }
 

@@ -94,7 +94,8 @@ struct SignedInRoot: View {
             }
         }
         .animation(.easeInOut(duration: 0.4), value: introFinished)
-        .animation(.easeInOut(duration: 0.25), value: library.nowPlaying?.id)
+        // In quickly; out more slowly, from the player's black (it faded to black first) to Home.
+        .animation(.easeInOut(duration: library.nowPlaying == nil ? 0.5 : 0.25), value: library.nowPlaying?.id)
         // Hidden once the player has faded in over it; shown again as soon as the player starts
         // fading out (synchronously, so the shell is there in the fade's first frame).
         .onChange(of: library.nowPlaying == nil) { _, closed in

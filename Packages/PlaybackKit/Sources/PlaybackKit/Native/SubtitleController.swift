@@ -155,7 +155,7 @@ final class ASSRenderScheduler {
         let selection: Int
     }
 
-    private let queue = DispatchQueue(label: "Streamarr.native.ass", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "Streamarr.native.ass", qos: .userInitiated)
     private let makeJob: @MainActor () -> Job?
     private let deliver: @MainActor (Job, [SubtitleImage]?) -> Void
     private var rendering = false

@@ -51,6 +51,7 @@ public final class NativeEngine: PlayerAdapter {
     public let supportsAudioDelay = true
     /// What the file turned out to be (for the stats overlay and the confirmed plan).
     public private(set) var openInfo: OpenInfo?
+    public private(set) var chapters: [Chapter] = []
     #if os(tvOS)
     public private(set) var displayCriteria: AVDisplayCriteria?
     #endif
@@ -163,6 +164,7 @@ public final class NativeEngine: PlayerAdapter {
         guard self.pipeline === pipeline else { throw CancellationError() }   // replaced while loading: not an engine failure
 
         core.duration = info.duration
+        chapters = info.chapters
         if let duration = info.duration { continuation.yield(.duration(duration)) }
         openInfo = OpenInfo(videoCodec: info.videoCodec, isDolbyVision: info.isDolbyVision, convertsProfile7: info.convertsProfile7,
                             dolbyVisionLoss: info.dolbyVisionLoss)
@@ -292,6 +294,7 @@ public final class NativeEngine: PlayerAdapter {
 
     public func stop() {
         loadID += 1
+        chapters = []
         #if os(tvOS)
         displayCriteria = nil
         #endif

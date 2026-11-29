@@ -2,6 +2,7 @@ import Foundation
 import Libavcodec
 import Libavformat
 import Libavutil
+import MediaCore
 
 /// One open file or HTTP stream (libavformat). Not thread-safe: after `open`, only the native
 /// engine's demux thread uses it, and it closes it.
@@ -29,6 +30,8 @@ final class Demuxer {
     private(set) var duration: TimeInterval?
     /// The file's average bitrate (bits per second), when the container says.
     private(set) var bitRate: Int64?
+    /// The container's chapters, on the playback timeline (the file's start time taken off).
+    private(set) var chapters: [Chapter] = []
     /// Custom I/O over a `ReadAheadCache` (network files); freed on close.
     private var io: UnsafeMutablePointer<AVIOContext>?
     private var ioSource: CacheIOSource?
@@ -116,6 +119,20 @@ final class Demuxer {
                           isDefault: disposition & AV_DISPOSITION_DEFAULT != 0,
                           isForced: disposition & AV_DISPOSITION_FORCED != 0,
                           isAttachedPicture: disposition & AV_DISPOSITION_ATTACHED_PIC != 0)
+        }
+        chapters = Self.chapters(of: format, startTime: startTime)
+    }
+
+    /// The container's chapters (Matroska `EditionEntry`, MP4 chapter track), titles from their
+    /// "title" metadata.
+    private static func chapters(of format: AVFormatContext, startTime: TimeInterval) -> [Chapter] {
+        guard let list = format.chapters else { return [] }
+        return (0..<Int(format.nb_chapters)).compactMap { index in
+            guard let chapter = list[index]?.pointee, chapter.time_base.den != 0 else { return nil }
+            let base = Double(chapter.time_base.num) / Double(chapter.time_base.den)
+            let start = max(0, Double(chapter.start) * base - startTime)
+            let end = max(start, Double(chapter.end) * base - startTime)
+            return Chapter(index: index + 1, title: metadata(chapter.metadata, "title"), start: start, end: end, image: nil)
         }
     }
 

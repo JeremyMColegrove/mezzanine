@@ -185,7 +185,8 @@ import Testing
 
         engine.advance(to: 1200)
         player.close()
-        #expect(library.nowPlaying == nil)
+        #expect(player.isClosing)   // fades to black first
+        #expect(await eventually { library.nowPlaying == nil })
         #expect(await eventually { server.state.withLock { $0.progress.last?.state } == .stopped })
         #expect(await eventually { library.revision > 1 })
         let cached = try await library.store.item(id)

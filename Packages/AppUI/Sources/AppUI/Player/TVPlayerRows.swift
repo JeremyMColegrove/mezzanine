@@ -4,14 +4,14 @@ import MediaCore
 import SwiftUI
 
 /// Apple TV: current time, chapter, "Ends at", time left. Its own view, so the chrome around it
-/// (and the menus in it) isn't rebuilt on every clock tick.
+/// (and the menus in it) isn't rebuilt on every clock tick. Always the playing position: while
+/// scrubbing only the scrub head and its badge move (owner), these change once the click lands.
 struct TVTimesRow: View {
     let model: PlayerModel
-    let scrub: ScrubPosition
     @Environment(\.metrics) private var metrics
 
     var body: some View {
-        let position = scrub.time ?? model.currentTime
+        let position = model.currentTime
         HStack(spacing: metrics.cardSpacing) {
             Text(ItemText.clock(position)).fontWeight(.semibold)
             if let chapter = model.chapters.last(where: { $0.start <= position })?.title, !chapter.isEmpty {
@@ -28,16 +28,15 @@ struct TVTimesRow: View {
 }
 
 /// Mac and iPhone: one piece of the position as text (elapsed, time left, or chapter and "Ends
-/// at"), each its own view for the same reason as `TVTimesRow`.
+/// at"), each its own view for the same reasons as `TVTimesRow` (the playing position, not a drag's).
 struct PositionText: View {
     enum Kind { case elapsed, remaining, details }
 
     let model: PlayerModel
-    let scrub: ScrubPosition
     let kind: Kind
 
     var body: some View {
-        let position = scrub.time ?? model.currentTime
+        let position = model.currentTime
         switch kind {
         case .elapsed:
             Text(ItemText.clock(position))
@@ -104,7 +103,6 @@ struct TVTrackButtons: View {
             Text(kind == .subtitleTiming ? "Subtitle timing" : "Audio delay")
                 .font(.system(size: metrics.captionSize, weight: .semibold))
                 .foregroundStyle(Palette.textSecondary)
-                .shadow(color: Palette.videoBackground.opacity(0.5), radius: 8)
             GlassGroup(spacing: 16) {
                 HStack(spacing: 16) {
                     Button { set(SyncValue.step(value, by: -step)) } label: { GlassIcon("Earlier", systemImage: "minus") }
@@ -115,7 +113,6 @@ struct TVTrackButtons: View {
                         .contentTransition(.numericText())
                         .animation(.default, value: value)
                         .frame(minWidth: metrics.headlineSize * 4.4)
-                        .shadow(color: Palette.videoBackground.opacity(0.5), radius: 8)
                     Button { set(SyncValue.step(value, by: step)) } label: { GlassIcon("Later", systemImage: "plus") }
                         .glassIconButton()
                         .focused(focus, equals: .later)

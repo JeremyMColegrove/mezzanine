@@ -123,6 +123,9 @@ public final class PlaybackSession {
     public private(set) var state: PlayerState = .idle
     public private(set) var currentTime: TimeInterval = 0
     public private(set) var duration: TimeInterval?
+    /// The chapters in the file itself, with the names its container gives them (the server often
+    /// leaves them out). Kept while a conversion plays (it has none); empty until the file opens.
+    public private(set) var fileChapters: [Chapter] = []
     /// Keep the picture black: a seek during the first opening is under way, and the frame the
     /// file opened on (the old start) isn't worth a glimpse. Until it lands.
     public var hidesPicture: Bool { seeks.hidesPicture }
@@ -153,7 +156,32 @@ public final class PlaybackSession {
     /// conversion keeps the original's, so changing quality doesn't switch the TV (it goes black
     /// while it does). Nil: leave the display alone.
     public var displayCriteria: AVDisplayCriteria? {
-        displayHold.mode(playing: player?.displayCriteria, isConversion: transcode != nil)
+        // The original opened on the plan its mode was asked for up front: the request already made
+        // stays, so the TV isn't asked again (a repeat would hold the first play for a switch that
+        // never comes). Another plan (an engine fallback) asks for its own.
+        if transcode == nil, let held = displayHold.held, let expectedDisplay, plan?.display == expectedDisplay {
+            return held
+        }
+        return displayHold.mode(playing: player?.displayCriteria, isConversion: transcode != nil)
+    }
+
+    /// The mode the app asked the TV for when the title was picked (`expectedDisplayMode`), before
+    /// the session existed. Taken over by `start` when its plan agrees, so the same request carries on.
+    public var preparedDisplayMode: ExpectedDisplayMode?
+
+    /// The TV mode for a title worked out from its server details alone, with no file open and no
+    /// session: the app asks for it the moment a title is picked, so the TV changes mode while the
+    /// player connects and loads (as Plex and Infuse do). The same plan `start` makes, with
+    /// default track choices (the picture's mode doesn't depend on them).
+    public static func expectedDisplayMode(for detail: MediaItemDetail, version: MediaVersion? = nil,
+                                           environment: PlaybackEnvironment) -> ExpectedDisplayMode? {
+        guard let version = version ?? detail.item.media.first, let part = version.parts.first else { return nil }
+        let plan = PlaybackPlanner.plan(MediaFacts(version: version, part: part), environment: environment,
+                                        preferences: PlaybackPreferences(), choice: TrackSelection())
+        guard let display = plan.display,
+              let criteria = DisplayCriteriaRequest.original(plan, stream: part.streams.first { $0.kind == .video })
+        else { return nil }
+        return ExpectedDisplayMode(display: display, criteria: criteria)
     }
     #endif
     /// Picks the stream: by hand, after stalls, or by itself in Auto (`QualitySwitcher`).
@@ -165,6 +193,9 @@ public final class PlaybackSession {
     /// Called once when the next-up countdown ends (or the file ends) with autoplay on: the app
     /// plays `nextUp`.
     public var onAutoplayNext: (@MainActor (MediaItem) -> Void)?
+    /// Awaited once a file is open, before it first plays: the app waits there for the TV to
+    /// finish changing mode (`DisplaySwitchGate.settled` in AppCore), so the film doesn't start into a black screen.
+    public var beforeFirstPlay: (@MainActor () async -> Void)?
 
     private let backend: any MediaServerBackend
     private let attempts: EngineAttempts
@@ -188,6 +219,9 @@ public final class PlaybackSession {
     #if os(tvOS)
     /// The original stream's TV mode, kept while a conversion plays (`DisplayModeHold`).
     private var displayHold = DisplayModeHold<AVDisplayCriteria>()
+    /// The plan's display criteria the held mode was made from, when complete (a frame rate known
+    /// if one is matched): while the opened original's plan agrees, the held request is kept.
+    private var expectedDisplay: DisplayCriteria?
     #endif
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Session")
 
@@ -265,6 +299,17 @@ public final class PlaybackSession {
             selection.subtitle = .automatic
             plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences, choice: selection)
         }
+        #if os(tvOS)
+        // The TV goes to the file's mode now, while the file opens, rather than once it plays (the
+        // switch blacks the screen out for a moment). On a conversion it keeps that mode, so going
+        // up to Original later doesn't switch it either.
+        let videoStream = part.streams.first { $0.kind == .video }
+        let prepared = preparedDisplayMode.flatMap { $0.display == plan.display ? $0.criteria : nil }
+        displayHold.expect(original: prepared ?? DisplayCriteriaRequest.original(plan, stream: videoStream))
+        // Without the frame rate (the server didn't say) the engine's own request, which knows it, wins.
+        expectedDisplay = plan.display.flatMap { $0.frameRate != nil || !$0.matchesFrameRate ? $0 : nil }
+        #endif
+        fileChapters = []
         let position = startAt ?? Self.resumePosition(for: detail.item)
         // Shown while the file opens (not 0), and where a seek meanwhile goes (`playFromStart`).
         currentTime = position
@@ -275,10 +320,6 @@ public final class PlaybackSession {
             // Straight onto the stream the connection carries, with the tracks the plan picked.
             let audio = plan.audio.flatMap { audio in audioStreams.first { $0.id == audio.streamID } }
             let subtitle = plan.subtitles.streamID.flatMap { id in part.streams.first { $0.id == id } }
-            #if os(tvOS)
-            // The TV goes to the original's mode now, so going up to Original later doesn't switch it.
-            displayHold.expect(original: DisplayCriteriaRequest.original(plan, stream: part.streams.first { $0.kind == .video }))
-            #endif
             do {
                 try await openTranscoded(preferences.startQuality, at: position, audio: audio, subtitle: subtitle)
                 switcher.started(on: preferences.startQuality)
@@ -303,6 +344,9 @@ public final class PlaybackSession {
 
     /// Plays the file just opened at `position`, from where a seek during the opening went instead.
     private func playFromStart(opened position: TimeInterval) async {
+        // First, while the picture is still: the TV finishing its mode change. A seek meanwhile is
+        // taken below.
+        await beforeFirstPlay?()
         if let target = seeks.takeStart(), abs(target - position) > 0.5 {
             await seek(to: target)
         } else {
@@ -431,6 +475,7 @@ public final class PlaybackSession {
         state = player.state
         currentTime = seeks.starting ?? player.currentTime   // a seek during the opening shows its target
         duration = player.duration
+        if !player.chapters.isEmpty { fileChapters = player.chapters }
         subtitle = nil
         let offered = Set(plan.subtitles.offered)
         subtitleStreams = part.streams.filter { $0.kind == .subtitle && offered.contains($0.id) }
@@ -994,6 +1039,7 @@ extension PlaybackSession: QualitySwitchHost {
         currentTime = next.preciseTime
         // Its `.duration` event came while it was a standby, and was dropped with the backlog.
         if let length = next.duration { duration = length }
+        if !next.chapters.isEmpty { fileChapters = next.chapters }
         subtitle = nil
         if let part {
             let offered = standby.plan.map { Set($0.subtitles.offered) }

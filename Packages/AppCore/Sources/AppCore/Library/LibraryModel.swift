@@ -85,6 +85,9 @@ public final class LibraryModel {
     private var started = false
     /// Browse grids by scope, so a tab shows its last contents (and sort/filter) at once on return.
     @ObservationIgnored private var browseModels: [String: BrowseModel] = [:]
+    /// Full details (versions with their streams) fetched lately, by title pages and plays: a play
+    /// asks the TV for the video's mode from these at once, before its own request returns.
+    @ObservationIgnored private var recentDetails: [ItemID: MediaItemDetail] = [:]
     static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Library")
 
     init(session: AccountSession, provider: any AccountProvider, store: LibraryStore, settings: AppSettings,
@@ -180,6 +183,15 @@ public final class LibraryModel {
 
     /// Already-connected servers only (for images, which must not wait).
     public func connectedBackend(for serverID: String) -> (any MediaServerBackend)? { backends[serverID] }
+
+    /// Keeps `detail` for `recentDetail` (the last 50 titles).
+    func remember(_ detail: MediaItemDetail) {
+        if recentDetails.count >= 50, recentDetails[detail.item.id] == nil { recentDetails.removeAll(keepingCapacity: true) }
+        recentDetails[detail.item.id] = detail
+    }
+
+    /// The title's full detail if a title page or a play fetched it lately.
+    func recentDetail(_ id: ItemID) -> MediaItemDetail? { recentDetails[id] }
 
     var connectedBackends: [any MediaServerBackend] { Array(backends.values) }
 

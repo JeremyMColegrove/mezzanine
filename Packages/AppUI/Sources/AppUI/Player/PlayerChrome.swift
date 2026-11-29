@@ -9,8 +9,8 @@ import SwiftUI
 /// remote and the swipe-down panel do the rest).
 struct PlayerChrome: View {
     @Bindable var model: PlayerModel
-    /// Read only by the views that show the position (timeline, times), never by this body: the
-    /// chrome with its menus and glass isn't rebuilt on every clock tick or scrub movement.
+    /// Read only by the timeline (its scrub head and badge), never by this body: the chrome with
+    /// its menus and glass isn't rebuilt on every scrub movement.
     let scrub: ScrubPosition
     let isMini: Bool
     var focus: FocusState<PlayerScreen.PlayerFocus?>.Binding
@@ -55,7 +55,6 @@ struct PlayerChrome: View {
                         .font(.system(size: metrics.titleSize * 0.75, weight: .semibold))
                         .frame(width: metrics.titleSize * 1.1, height: metrics.titleSize * 1.1)
                         .contentShape(Rectangle())
-                        .shadow(color: Palette.videoBackground.opacity(0.5), radius: 8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close player")
@@ -70,7 +69,6 @@ struct PlayerChrome: View {
                 }
             }
             .lineLimit(1)
-            .shadow(color: Palette.videoBackground.opacity(0.5), radius: 8)
             Spacer(minLength: 0)
         }
         // The same row as the tab bar on every other page: same height, same distance from the
@@ -79,7 +77,7 @@ struct PlayerChrome: View {
         .padding(.horizontal, metrics.screenMargin)
         .padding(.top, PlatformActions.hasWindows ? PlatformActions.topRowInset : metrics.screenMarginVertical)
         .padding(.bottom, metrics.rowSpacing)
-        .background(LinearGradient(colors: [Palette.videoBackground.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
+        .background(LinearGradient(colors: [Palette.videoBackground.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
         .macWindowTop()
     }
 
@@ -95,7 +93,7 @@ struct PlayerChrome: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 #endif
                 Scrubber(model: model, scrub: scrub, activity: activity)
-                TVTimesRow(model: model, scrub: scrub)
+                TVTimesRow(model: model)
                 Label("Swipe up for subtitles, audio, quality and sleep timer, down for info", systemImage: "chevron.up.chevron.down")
                     .font(.system(size: metrics.captionSize - 3))
                     .foregroundStyle(Palette.textTertiary)
@@ -107,19 +105,17 @@ struct PlayerChrome: View {
         case .regular:
             VStack(spacing: 14) {
                 HStack(spacing: 14) {
-                    PositionText(model: model, scrub: scrub, kind: .elapsed).fontWeight(.semibold)
+                    PositionText(model: model, kind: .elapsed).fontWeight(.semibold)
                     Scrubber(model: model, scrub: scrub, activity: activity)
-                    PositionText(model: model, scrub: scrub, kind: .remaining).fontWeight(.semibold)
+                    PositionText(model: model, kind: .remaining).fontWeight(.semibold)
                 }
                 .font(.system(size: metrics.captionSize).monospacedDigit())
-                .shadow(color: Palette.videoBackground.opacity(0.5), radius: 6)
                 HStack(spacing: 12) {
                     GlassGroup(spacing: 12) {
                         HStack(spacing: 12) { transportButtons }
                     }
                     detailsText
                         .padding(.leading, 6)
-                        .shadow(color: Palette.videoBackground.opacity(0.5), radius: 6)
                     Spacer(minLength: 0)
                     GlassGroup(spacing: 12) {
                         HStack(spacing: 12) { optionButtons }
@@ -129,7 +125,7 @@ struct PlayerChrome: View {
             .padding(.horizontal, metrics.screenMargin)
             .padding(.bottom, metrics.screenMarginVertical)
             .padding(.top, metrics.rowSpacing * 2)
-            .background(LinearGradient(colors: [.clear, Palette.videoBackground.opacity(0.55)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
+            .background(LinearGradient(colors: [.clear, Palette.videoBackground.opacity(0.65)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
         case .compact:
             VStack(spacing: 10) {
                 HStack {
@@ -141,9 +137,9 @@ struct PlayerChrome: View {
                 }
                 Scrubber(model: model, scrub: scrub, activity: activity)
                 HStack {
-                    PositionText(model: model, scrub: scrub, kind: .elapsed)
+                    PositionText(model: model, kind: .elapsed)
                     Spacer()
-                    PositionText(model: model, scrub: scrub, kind: .remaining)
+                    PositionText(model: model, kind: .remaining)
                 }
                 .font(.system(size: metrics.captionSize, weight: .semibold).monospacedDigit())
             }
@@ -156,7 +152,7 @@ struct PlayerChrome: View {
 
     /// Chapter and "Ends at", one quiet line.
     private var detailsText: some View {
-        PositionText(model: model, scrub: scrub, kind: .details)
+        PositionText(model: model, kind: .details)
             .font(.system(size: metrics.captionSize, weight: .medium).monospacedDigit())
             .foregroundStyle(Palette.text)
             .lineLimit(1)

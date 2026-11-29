@@ -199,6 +199,10 @@ public protocol PlayerAdapter: AnyObject {
     var bufferedAhead: TimeInterval? { get }
     /// The engine's own recent log lines, newest last (Debug diagnostics).
     var engineLog: [String] { get }
+    /// The chapters in the file itself, with the names its container gives them (Matroska and MP4
+    /// chapter titles), in order. Available once loaded; empty when the file has none or the
+    /// engine can't tell (a server conversion has none).
+    var chapters: [Chapter] { get }
 
     #if os(tvOS)
     /// Frame rate and dynamic range for the TV while this video plays (from the plan), for the app to
@@ -224,6 +228,7 @@ public extension PlayerAdapter {
     var networkSpeed: Double? { nil }
     var bufferedAhead: TimeInterval? { nil }
     var engineLog: [String] { [] }
+    var chapters: [Chapter] { [] }
     #if os(tvOS)
     var displayCriteria: AVDisplayCriteria? { nil }
     #endif

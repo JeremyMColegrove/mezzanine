@@ -21,7 +21,9 @@ struct PlayerScreen: View {
     /// Apple TV: Back hid the controls while paused (they otherwise always show when paused).
     /// Any input brings them back.
     @State private var chromeDismissed = false
-    @State private var lastActivity = Date()
+    /// Hides the controls after a while without input. Not view state: restarting it (every focus
+    /// move, every mouse move) must not redraw the player.
+    @State private var idle = IdleTimer()
     @State private var scrub = ScrubPosition()
     @State private var showsSpinner = false
     @State private var panel: PlayerPanel.Tab?
@@ -56,13 +58,14 @@ struct PlayerScreen: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
             #if os(tvOS)
-            DisplayCriteriaHost(criteria: model.displayCriteria)
+            DisplayCriteriaHost(criteria: model.displayCriteria, gate: model.displaySwitch, releases: model.releasesDisplay)
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
             RemoteSwipeInput(shouldPan: canScrubBySwipe, pan: remotePan,
                              touchDown: { glide?.cancel() }, arrow: remoteArrow, select: remoteSelect)
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
+                .task(id: scrub.isActive) { await dropAbandonedScrub() }
             #endif
 
             PlayerSubtitles(model: model, controlsVisible: chromeVisible && panel == nil)
@@ -95,6 +98,8 @@ struct PlayerScreen: View {
             }
 
             if chromeShown {
+                // Not `.equatable()`: the system's focused look on tvOS (the white glass button)
+                // needs the chrome to update with the focus (tried and reverted, owner 2026-11-29).
                 PlayerChrome(model: model, scrub: scrub, isMini: isMini, focus: $focus, activity: noteActivity, openPanel: { panel = $0 }, leaveOptions: leaveOptions)
                     .transition(.opacity)
             }
@@ -108,6 +113,15 @@ struct PlayerScreen: View {
                 PlayerPanel(model: model, tab: Binding(get: { tab }, set: { panel = $0 }), close: closePanel)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
+
+            // Leaving: the picture and controls fade to black (the TV changes mode under it on
+            // Apple TV), then the black player fades out over Home (`PlayerModel.close`).
+            if model.isClosing {
+                Palette.videoBackground
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                    .zIndex(100)
+            }
         }
         .preferredColorScheme(.dark)
         .onGeometryChange(for: Bool.self) { proxy in
@@ -118,6 +132,7 @@ struct PlayerScreen: View {
         }
         .animation(Motion.chromeFade, value: chromeVisible)
         .animation(.easeInOut(duration: 0.25), value: panel)
+        .animation(.easeIn(duration: 0.35), value: model.isClosing)   // PlayerModel.closeFade
         .onAppear {
             StreamarrLog.signposter.emitEvent("Player screen appeared")
             focus = .surface
@@ -149,17 +164,20 @@ struct PlayerScreen: View {
             if !model.isOpening { try? await Task.sleep(for: PlayerModel.spinnerDelay) }
             if !Task.isCancelled, model.isBuffering { showsSpinner = true }
         }
-        .task(id: lastActivity) {
-            try? await Task.sleep(for: model.controlsHideDelay)
-            guard !Task.isCancelled, model.isPlaying, panel == nil, !scrub.isActive else { return }
-            #if os(tvOS)
-            // Never while the option buttons (or a menu, or the sync control) have focus: hiding
-            // them would take the menu away mid-choice.
-            guard focus == .surface || focus == .prompt else { return }
-            #endif
-            chromeVisible = false
-            PlatformActions.hidePointer()
-        }
+        .onAppear { idle.restart(after: model.controlsHideDelay, hideIdleChrome) }
+        .onDisappear { idle.cancel() }
+    }
+
+    /// The controls' idle time is up.
+    private func hideIdleChrome() {
+        guard model.isPlaying, panel == nil, !scrub.isActive else { return }
+        #if os(tvOS)
+        // Never while the option buttons (or a menu, or the sync control) have focus: hiding
+        // them would take the menu away mid-choice.
+        guard focus == .surface || focus == .prompt else { return }
+        #endif
+        chromeVisible = false
+        PlatformActions.hidePointer()
     }
 
     private var chromeShown: Bool {
@@ -186,9 +204,11 @@ struct PlayerScreen: View {
 
     // MARK: Input
 
+    /// Restarts the idle timer and shows the controls. Changes no view state unless the controls
+    /// were hidden: it runs on every focus move and (Mac) mouse move.
     private func noteActivity() {
-        lastActivity = Date()
-        chromeDismissed = false
+        idle.restart(after: model.controlsHideDelay, hideIdleChrome)
+        if chromeDismissed { chromeDismissed = false }
         if !chromeVisible { chromeVisible = true }
     }
 
@@ -297,9 +317,10 @@ struct PlayerScreen: View {
     private func remotePan(_ event: RemoteSwipeInput.Pan) {
         switch event {
         case .began:
+            // Only a finger that moves scrubs (`moveScrub` starts at the position): a thumb resting
+            // on the remote would otherwise freeze the times at that moment while the film plays on.
             glide?.cancel()
             noteActivity()
-            if !scrub.isActive { scrub.move(to: model.currentTime) }
         case let .changed(dx, velocity):
             moveScrub(by: scrubSeconds(points: dx, speed: abs(velocity)))
         case let .ended(velocity):
@@ -308,6 +329,21 @@ struct PlayerScreen: View {
             break
         }
     }
+
+    /// While playing, a swipe previews a point without going there: left alone (no click, no Back)
+    /// for `scrubAbandonDelay`, the timeline and times go back to the playing position, as in the
+    /// TV app. Paused, the head waits for the click.
+    private func dropAbandonedScrub() async {
+        while scrub.isActive, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, scrub.isActive, model.isPlaying,
+                  ContinuousClock.now - scrub.lastMoved >= Self.scrubAbandonDelay else { continue }
+            glide?.cancel()
+            scrub.move(to: nil)
+        }
+    }
+
+    static let scrubAbandonDelay: Duration = .seconds(5)
 
     /// Film time for a finger movement: slow movement is fine control, a fast swipe covers ground.
     /// A full slow swipe across the remote is a few minutes of a film.
@@ -393,3 +429,22 @@ extension PlayerModel {
     var isFailed: Bool { if case .failed = phase { true } else { false } }
 }
 
+
+/// Runs `fire` once after `delay`, unless restarted or cancelled first.
+@MainActor
+final class IdleTimer {
+    private var task: Task<Void, Never>?
+
+    func restart(after delay: Duration, _ fire: @escaping @MainActor () -> Void) {
+        task?.cancel()
+        task = Task {
+            try? await Task.sleep(for: delay)
+            if !Task.isCancelled { fire() }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
+}

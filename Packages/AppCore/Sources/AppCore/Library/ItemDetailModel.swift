@@ -94,6 +94,7 @@ public final class ItemDetailModel {
             let backend = try await library.backend(for: id.serverID)
             let detail = try await backend.itemWithExtras(id)
             self.detail = detail
+            library.remember(detail)
             item = detail.item
             loadError = nil
             try? await library.store.updateWatchState(id, playCount: detail.item.playCount,

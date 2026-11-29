@@ -4,7 +4,8 @@ import Foundation
 /// (Dolby Vision, HDR10, its frame rate) is kept, so switching quality doesn't make the TV change
 /// mode and go black for a few seconds. A conversion is SDR (Plex can't keep Dolby Vision, and
 /// HDR10 would switch the TV just the same); tvOS shows SDR inside an HDR or Dolby Vision signal
-/// correctly. A title that starts on a conversion asks for the original's mode at once (`expect`).
+/// correctly. Every title asks for the original's mode at once (`expect`), before its file opens,
+/// so the TV switches while it loads rather than after the film has started.
 ///
 /// A plain value over any mode type (`AVDisplayCriteria` on tvOS), so the rule is testable on the Mac.
 struct DisplayModeHold<Mode> {
@@ -32,8 +33,9 @@ struct DisplayModeHold<Mode> {
         // A conversion replacing a conversion keeps the original's mode.
     }
 
-    /// The mode to ask the TV for now.
+    /// The mode to ask the TV for now. The original while it opens is the expected mode, until the
+    /// engine knows its own (the same mode, from the opened file; or another engine's after a fallback).
     func mode(playing: Mode?, isConversion: Bool) -> Mode? {
-        isConversion ? (held ?? playing) : playing
+        isConversion ? (held ?? playing) : (playing ?? held)
     }
 }

@@ -196,7 +196,7 @@ Starts once M5 is signed off. It comes before M6 so the tvOS screens are built o
 - **Done when:** all three apps build and show the same screens in the new design. The Mac app keeps every M4/M5 feature. The owner signs off in a visual pass on Apple TV, Mac and iPhone.
 
 ### Later milestones (do not start in this run)
-- **M6 — tvOS app:** the tvOS-only work on top of M5.5's screens: Top Shelf extension, Siri Remote gestures, display-criteria matching (frame rate and dynamic range), cache-purge resilience, and tvOS playback hardening.
+- **M6 — tvOS app (done, signed off 2026-11-29):** the tvOS-only work on top of M5.5's screens: Top Shelf extension, Siri Remote gestures, display-criteria matching (frame rate and dynamic range), cache-purge resilience, and tvOS playback hardening.
 - **M7 — Netflix-style home:** fills the M5.5 home layout. Genre and decade rows, collections, "Because you watched", extra artwork from TMDB.
 - **M8 — Search and organizing UI:** instant search screen, saved smart rows, custom collections written back to Plex.
 - **M9 — Music:** artists, albums, playlists, queue, background playback, Now Playing and media keys, gapless playback.

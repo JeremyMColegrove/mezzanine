@@ -15,8 +15,11 @@ final class ScrubPosition {
     private(set) var time: TimeInterval?
     /// A scrub is in progress.
     private(set) var isActive = false
+    /// When the head last moved (a swipe, a glide, a click while paused). Not observed.
+    @ObservationIgnored private(set) var lastMoved = ContinuousClock.now
 
     func move(to time: TimeInterval?) {
+        if time != nil { lastMoved = .now }
         if self.time != time { self.time = time }
         let active = time != nil
         if isActive != active { isActive = active }
@@ -52,7 +55,6 @@ struct Scrubber: View {
                     .fill(Palette.text)
                     .frame(width: bar * (scrubTime == nil ? 2.4 : 3), height: bar * (scrubTime == nil ? 2.4 : 3))
                     .offset(x: width * fraction - bar * (scrubTime == nil ? 1.2 : 1.5))
-                    .shadow(radius: 3)
                 if let shown = scrubTime ?? hoverTime {
                     preview(at: shown, width: width, duration: duration)
                 }
@@ -104,7 +106,6 @@ struct Scrubber: View {
                     .frame(width: size.width, height: size.height)
                     .clipShape(RoundedRectangle(cornerRadius: metrics.cardRadius * 0.8))
                     .overlay(RoundedRectangle(cornerRadius: metrics.cardRadius * 0.8).strokeBorder(Palette.text, lineWidth: metrics.layout == .tv ? 3 : 1.5))
-                    .shadow(color: Palette.videoBackground.opacity(0.6), radius: 18, y: 8)
                 timeLabel(time)
             }
             .fixedSize()

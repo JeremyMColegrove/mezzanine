@@ -45,4 +45,12 @@ import Testing
         hold.streamWillChange(playing: nil, fromConversion: false, toConversion: true)
         #expect(hold.mode(playing: nil, isConversion: true) == nil)
     }
+
+    @Test func anOriginalAsksForItsModeWhileItOpens() {
+        // The TV switches while the file loads, not once it plays.
+        var hold = DisplayModeHold<String>()
+        hold.expect(original: "dolbyVision")
+        #expect(hold.mode(playing: nil, isConversion: false) == "dolbyVision")
+        #expect(hold.mode(playing: "hdr10", isConversion: false) == "hdr10", "the engine's own once open (a fallback engine's)")
+    }
 }

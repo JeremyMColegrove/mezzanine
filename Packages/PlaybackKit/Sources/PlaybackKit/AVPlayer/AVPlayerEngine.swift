@@ -79,6 +79,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     public private(set) var duration: TimeInterval?
     public private(set) var availableAudioTracks: [Track] = []
     public private(set) var availableSubtitleTracks: [Track] = []
+    public private(set) var chapters: [Chapter] = []
     public private(set) var selectedSubtitleTrack: TrackID?
     public private(set) var subtitleOffset: Double = 0
     public private(set) var currentSubtitle: SubtitleText? {
@@ -154,12 +155,14 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         observeEnd(of: item)
         player.replaceCurrentItem(with: item)
 
+        var loadedChapters: [Chapter] = []
         do {
             try await waitUntilReady(item)
             let loadedDuration = try await asset.load(.duration).seconds
             duration = loadedDuration.isFinite ? loadedDuration : nil
             audibleGroup = try await asset.loadMediaSelectionGroup(for: .audible)
             legibleGroup = try await asset.loadMediaSelectionGroup(for: .legible)
+            loadedChapters = await Self.chapters(of: asset, duration: duration)
         } catch let error as PlaybackError {
             throw fail(error)
         } catch {
@@ -175,6 +178,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         #if os(tvOS)
         displayCriteria = criteria
         #endif
+        chapters = loadedChapters
         buildTracks(sidecars: source.sidecarSubtitles)
         if let legibleGroup { item.select(nil, in: legibleGroup) }
         if startAt > 0 { await seek(to: startAt) }
@@ -331,10 +335,34 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         selectedSubtitleTrack = nil
         availableAudioTracks = []
         availableSubtitleTracks = []
+        chapters = []
         currentSubtitle = nil
         currentTime = 0
         duration = nil
         state = .idle
+    }
+
+    /// The file's chapter track (MP4/MOV), titles in the user's language where the file has several.
+    /// A chapter track without a language ("und", as most muxers write it) matches no preferred
+    /// language (verified on macOS 27): then the file's first chapter locale.
+    private static func chapters(of asset: AVURLAsset, duration: TimeInterval?) async -> [Chapter] {
+        var groups = (try? await asset.loadChapterMetadataGroups(bestMatchingPreferredLanguages: Locale.preferredLanguages)) ?? []
+        if groups.isEmpty, let locale = try? await asset.load(.availableChapterLocales).first {
+            groups = (try? await asset.loadChapterMetadataGroups(withTitleLocale: locale, containingItemsWithCommonKeys: [])) ?? []
+        }
+        var chapters: [Chapter] = []
+        for (index, group) in groups.enumerated() {
+            let start = group.timeRange.start.seconds
+            guard start.isFinite else { continue }
+            let end = group.timeRange.end.seconds.isFinite ? group.timeRange.end.seconds : (duration ?? start)
+            var title: String?
+            if let item = AVMetadataItem.metadataItems(from: group.items, filteredByIdentifier: .commonIdentifierTitle).first,
+               let value = try? await item.load(.stringValue), !value.isEmpty {
+                title = value
+            }
+            chapters.append(Chapter(index: index + 1, title: title, start: start, end: max(start, end), image: nil))
+        }
+        return chapters
     }
 
     private func tick(_ seconds: TimeInterval) {

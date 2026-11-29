@@ -25,7 +25,10 @@ struct PipelineEvents: Sendable {
 /// `stop` runs on `queue`.
 final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `queue`.
     let renderer: AVSampleBufferVideoRenderer
-    private let queue = DispatchQueue(label: "app.streamarr.native.video-feed", qos: .userInteractive)
+    /// Below the main thread's priority (`userInteractive`): the feeds work ahead of the clock, so
+    /// they can wait a moment, and on Apple TV they must never take the CPU from focus moves and
+    /// menu animations. Same for the audio feed and libass.
+    private let queue = DispatchQueue(label: "app.streamarr.native.video-feed", qos: .userInitiated)
     private let queues: SampleQueues
     private let events: PipelineEvents
     private let clock: NativePipeline.Clock?
@@ -160,7 +163,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
 /// or compressed for the system).
 final class AudioFeed: @unchecked Sendable {   // The renderer is only fed on `queue`.
     let renderer: AVSampleBufferAudioRenderer
-    private let queue = DispatchQueue(label: "app.streamarr.native.audio-feed", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "app.streamarr.native.audio-feed", qos: .userInitiated)
     private let queues: SampleQueues
     private let events: PipelineEvents
 

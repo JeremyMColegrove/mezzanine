@@ -26,14 +26,50 @@ enum CapabilityProbe {
         #else
         let display = DisplayCapabilities(signals: signals)
         #endif
-        return PlaybackEnvironment(device: device, display: display, audio: await route)
+        let environment = PlaybackEnvironment(device: device, display: display, audio: await route)
+        last = environment
+        knownSignals = signals
+        return environment
+    }
+
+    /// The last measured environment, kept for `quickEnvironment`.
+    @MainActor private static var last: PlaybackEnvironment?
+    /// What the TV shows, from the launch warm-up or the last measure.
+    @MainActor private static var knownSignals: Set<VideoSignal>?
+
+    /// The environment without the slow queries (the TV's HDR modes over HDMI, the audio route),
+    /// for the TV mode the moment a title is picked (`PlaybackSession.expectedDisplayMode`): the
+    /// last measured one with Match Content read again, else the warm-up's display with a stereo
+    /// route (the sound doesn't change the picture's mode). Nil before the warm-up has measured.
+    @MainActor
+    static func quickEnvironment() -> PlaybackEnvironment? {
+        #if os(tvOS)
+        let matching = DisplayMatching.isEnabled
+        if var environment = last {
+            environment.display = DisplayCapabilities(signals: environment.display.signals,
+                                                      matchesDynamicRange: matching, matchesFrameRate: matching)
+            return environment
+        }
+        guard let signals = knownSignals else { return nil }
+        let platform = Platform.current
+        let device = DeviceCapabilities(platform: platform, engines: [.native, .avPlayer, .mpv],
+                                        nativeFeatures: nativeFeatures(platform), decodesAV1: false,
+                                        decodesDolbyVision: true)
+        return PlaybackEnvironment(device: device,
+                                   display: DisplayCapabilities(signals: signals, matchesDynamicRange: matching,
+                                                                matchesFrameRate: matching),
+                                   audio: AudioRoute(maxPCMChannels: 2))
+        #else
+        return nil   // only the Apple TV changes the display's mode
+        #endif
     }
 
     /// At launch, off the main thread: the media services and the display query start then, not on
     /// the first play.
     static func warmUp() async {
         async let services: Void = PlaybackWarmUp.run()
-        _ = await Task.detached(priority: .utility) { signals(.current) }.value
+        let measured = await Task.detached(priority: .utility) { signals(.current) }.value
+        await MainActor.run { if knownSignals == nil { knownSignals = measured } }
         await services
     }
 

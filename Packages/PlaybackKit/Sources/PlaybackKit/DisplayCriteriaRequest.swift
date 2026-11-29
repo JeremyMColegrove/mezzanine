@@ -4,6 +4,13 @@ import CoreMedia
 import MediaCore
 import PlaybackPlanner
 
+/// A TV mode worked out before playback (`PlaybackSession.expectedDisplayMode`): the planner's
+/// criteria, to compare plans by, and the request made from them.
+public struct ExpectedDisplayMode {
+    public let display: DisplayCriteria
+    public let criteria: AVDisplayCriteria
+}
+
 /// The plan's display criteria (frame rate, dynamic range) as `AVDisplayCriteria`, for the tvOS app
 /// to set on its window's `AVDisplayManager` while a video plays (and clear afterwards). tvOS applies
 /// only what the user's "Match Content" settings allow, so the request can always be complete.

@@ -107,7 +107,8 @@ final class DemuxLoop: @unchecked Sendable {   // Runs on its one thread; shared
                                            output: videoFormat.map { format in
                                                videoFeed.configure(input: FrameFormat(format.description, frameRate: format.frameRate,
                                                                                       isDolbyVision: format.isDolbyVision))
-                                           })
+                                           },
+                                           chapters: demuxer.chapters)
         return Opened(info: info, videoStream: videoStream, videoFormat: videoFormat)
     }
 

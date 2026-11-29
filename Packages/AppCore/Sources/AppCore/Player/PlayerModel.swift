@@ -38,7 +38,19 @@ public final class PlayerModel: Identifiable {
     public private(set) var request: PlayRequest
     public private(set) var phase: Phase = .loading
     public private(set) var item: MediaItem?
-    public private(set) var chapters: [Chapter] = []
+    /// The server's chapters for the item (times and pictures; Plex leaves the names out).
+    private var serverChapters: [Chapter] = []
+    @ObservationIgnored private var mergedChapters: (server: [Chapter], file: [Chapter], merged: [Chapter])?
+    /// Chapters for the timeline: the server's, named from the file once it's open (`ChapterNames`).
+    public var chapters: [Chapter] {
+        let file = session?.fileChapters ?? []
+        if let cached = mergedChapters, cached.server == serverChapters, cached.file == file { return cached.merged }
+        let merged = ChapterNames.merged(server: serverChapters, file: file)
+        mergedChapters = (serverChapters, file, merged)
+        return merged
+    }
+    /// The TV's mode change for the video; the first play waits for it (`DisplaySwitchGate`).
+    public let displaySwitch = DisplaySwitchGate()
     /// Shown while the player controls are visible: the stats overlay.
     public var showsStats = false
 
@@ -103,7 +115,25 @@ public final class PlayerModel: Identifiable {
     #if os(tvOS)
     /// The TV mode this video wants (dynamic range such as Dolby Vision, and frame rate), for the
     /// window's `avDisplayManager`; nil when nothing is playing or the display should be left alone.
-    public var displayCriteria: AVDisplayCriteria? { phase == .ready ? session?.displayCriteria : nil }
+    /// Asked for as soon as the session knows it, while the file still opens: the TV changes mode
+    /// then, and the first play waits for it (`displaySwitch`).
+    /// Before the session has it, the mode worked out when the title was picked (`prepareDisplay`).
+    public var displayCriteria: AVDisplayCriteria? { displaySession?.displayCriteria ?? earlyDisplay?.criteria }
+    /// The TV mode worked out from the title's details the moment it was picked.
+    private var earlyDisplay: ExpectedDisplayMode?
+    /// The session whose mode counts: this title's (nil while the next one loads, so the previous
+    /// episode's session doesn't stand in for it).
+    private var displaySession: PlaybackSession?
+
+    /// Asks the TV for the title's mode at once, from its server details and the last measured
+    /// device (no HDMI query): the TV switches while the player connects, probes and opens the file.
+    private func prepareDisplay(_ detail: MediaItemDetail, versionID: String?) {
+        guard let environment = CapabilityProbe.quickEnvironment() else { return }
+        let version = versionID.flatMap { id in detail.item.media.first { $0.id == id } }
+        guard let mode = PlaybackSession.expectedDisplayMode(for: detail, version: version, environment: environment) else { return }
+        // The same mode again (fresh details): keep the request already made.
+        if earlyDisplay?.display != mode.display { earlyDisplay = mode }
+    }
     #endif
 
     /// Text to draw over the video, for engines that leave subtitles to the app.
@@ -288,6 +318,7 @@ public final class PlayerModel: Identifiable {
     // MARK: Starting
 
     func start() async {
+        HangMonitor.shared.start()
         await load(request)
     }
 
@@ -295,6 +326,12 @@ public final class PlayerModel: Identifiable {
         self.request = request
         phase = .loading
         pendingStart = nil
+        #if os(tvOS)
+        displaySession = nil
+        earlyDisplay = nil
+        // From a title page the details are here already: the TV starts switching on the click.
+        if let known = library.recentDetail(request.item) { prepareDisplay(known, versionID: request.versionID) }
+        #endif
         let signposter = StreamarrLog.signposter
         let opening = signposter.beginInterval("Open player", id: signposter.makeSignpostID())
         defer { signposter.endInterval("Open player", opening) }
@@ -307,8 +344,12 @@ public final class PlayerModel: Identifiable {
                 try await backend.item(request.item)
             }
             guard !closed else { return }
+            library.remember(detail)
+            #if os(tvOS)
+            prepareDisplay(detail, versionID: request.versionID)
+            #endif
             item = detail.item
-            chapters = detail.chapters
+            serverChapters = detail.chapters
             let artwork = detail.item.primaryImage ?? detail.item.backdrop
             system.loadArtwork(library.imageURL(artwork, serverID: detail.item.id.serverID, width: 600, height: 900))
             pendingStart = request.startAt ?? PlaybackSession.resumePosition(for: detail.item)
@@ -317,12 +358,17 @@ public final class PlayerModel: Identifiable {
             let session = await signposter.interval("Make session") { await library.playback.makeSession(backend) }
             guard !closed else { return }
             self.session = session
+            #if os(tvOS)
+            session.preparedDisplayMode = earlyDisplay
+            displaySession = session
+            #endif
             let settings = library.settings
             let item = detail.item
             session.subtitleStyle = settings.subtitleStyle
             session.subtitleCanvasSize = subtitleCanvasSize
             session.outputRate = settings.matchSampleRate ? SystemOutputSampleRate.shared : nil
             session.onTrackChoice = { choice in settings.remember(choice, for: item) }
+            session.beforeFirstPlay = { [displaySwitch] in await displaySwitch.settled() }
             session.onAutoplayNext = { [weak self] _ in
                 guard let self else { return }
                 // The sleep timer was set to stop here: the next episode doesn't start.
@@ -627,6 +673,10 @@ public final class PlayerModel: Identifiable {
     // MARK: Closing
 
     /// Reports the final position, updates the cache's watch state, and dismisses the player.
+    /// Leaving is a fade, not a cut: the picture (paused) fades to black (`isClosing`); on Apple TV
+    /// the TV gets its own mode back while the screen is black and the player waits for it to
+    /// settle (`releasesDisplay`); then the black player fades out over Home. Without that, Home
+    /// flashed up and then went black as the TV left Dolby Vision.
     public func close() {
         guard !closed else { return }
         closed = true
@@ -634,9 +684,28 @@ public final class PlayerModel: Identifiable {
         speedTask?.cancel()
         sleep.cancel()
         system.stop()
-        library.playerDidClose(self)
-        Task { await finishCurrent() }
+        HangMonitor.shared.stop()
+        session?.pause()
+        isClosing = true
+        Task {
+            try? await Task.sleep(for: Self.closeFade)
+            // Stopped once the picture is black: stopping blanks the video layer at once.
+            async let finished: Void = finishCurrent()
+            #if os(tvOS)
+            releasesDisplay = true
+            await displaySwitch.settled(startGrace: .milliseconds(600))
+            #endif
+            library.playerDidClose(self)
+            await finished
+        }
     }
+
+    /// Back was pressed: the screen fades to black before the player goes.
+    public private(set) var isClosing = false
+    /// The screen is black: the display host gives the TV its own mode back (Apple TV).
+    public private(set) var releasesDisplay = false
+    /// The picture's fade to black when leaving.
+    public static let closeFade: Duration = .milliseconds(350)
 
     /// Stops without telling the server (sign-out, or another title replacing this one).
     func closeWithoutReporting() {
@@ -645,6 +714,7 @@ public final class PlayerModel: Identifiable {
         speedTask?.cancel()
         sleep.cancel()
         system.stop()
+        HangMonitor.shared.stop()
         session?.player?.stop()
     }
 

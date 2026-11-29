@@ -412,6 +412,125 @@ Owner: the controls are very laggy while a video plays on tvOS. Causes found by 
   priority (a poster that needs one raises it); the cache key is a string, not a URL rebuilt in
   each view body.
 
+- **Focus moves rebuilt the menus** (owner, after the first fixes: moving between Subtitles,
+  Audio, Quality and Sleep, and opening their menus, still slow). Every focus move changes
+  `PlayerScreen`'s focus state and restarted the idle timer through view state (`lastActivity`),
+  so the screen redrew, and the closures and focus binding it hands down made SwiftUI rebuild the
+  chrome and all four menus each time (a tvOS `Menu` re-makes its system menu), also while a menu
+  was opening. Making `PlayerChrome`, `TVTrackButtons` and `PlayerPrompts` `.equatable()` was
+  tried and **reverted**: it didn't make the menus faster, and the focused buttons lost the
+  system's white look (it needs the chrome to update with focus). Kept: the idle timer is a plain
+  object (`IdleTimer`), so input changes no view state unless the controls were hidden (this also
+  stops a full redraw per mouse move on the Mac).
+- **Scrubbing moves only the scrub head** (owner): the times row, time left, chapter and "Ends at"
+  show the playing position; only the scrub head, its fill and the badge with the preview follow
+  the finger until the click.
+- **Suspect for the slow menu and the video starting by itself** (to confirm from the console):
+  opening a system menu plays the UI sound; with Dolby bitstream or multichannel PCM on HDMI,
+  tvOS may reconfigure the audio output to mix it, which flushes the renderer's audio, and the
+  native engine then re-seeks where it is (`audioWasFlushed`, f85f9ad) and resumes. Look for
+  "audio renderer flushed by the system" / "audio output configuration changed" in the log.
+
+- **Still slow after that** (owner: the Quality menu took 5 s to open, choppy, closed slowly,
+  then the video started playing by itself). Not explained by the code read so far, so:
+  the native engine's video feed, audio feed and libass queues ran at `userInteractive`, the
+  main thread's own priority, competing with focus and menu animations on Apple TV's CPU; they
+  work ahead of the clock, so they now run at `userInitiated` (as the demux thread already did).
+  And a Debug-only `HangMonitor` (AppCore/Player) logs "Main thread blocked N ms" to the console
+  while the player is open, to tell a busy main thread from slow drawing on the next test.
+
+- **First Instruments trace (Animation Hitches, Release, Apple TV 4K at 3840×2160, 2026-11-29):**
+  no main-thread hang over 125 ms and only 7 short hitches (17–50 ms); the app used about one
+  core while playing. With the controls up the system composited only 20–24 frames a second:
+  the TV was in 24 Hz (Match Frame Rate), so every UI animation runs at 24 fps then (the system's
+  behaviour, not ours). Frames had up to 23 offscreen passes. Removed the ones we add: subtitle
+  outline (four `.shadow`s, on screen for the whole film) is now the text drawn eight times in
+  black under itself; no shadows on the player's title, times, scrub knob, preview or sync
+  labels (top shade 0.45 → 0.6, Mac bottom shade 0.55 → 0.65 instead). The drop-shadow subtitle
+  edge keeps its blurred shadows (a user choice).
+
 To check on hardware: controls, menus and swipes during 4K/DV playback on both engines; if anything
 still lags, an Instruments run (SwiftUI + Time Profiler + Core Animation) on the Apple TV says
 whether it's main-thread or GPU time.
+
+## tvOS player fixes: chapter names, TV mode before playing, frozen times (2026-11-29)
+
+Owner: (1) the timeline says "Chapter 1", "Chapter 2" instead of the chapter's name; (2) the TV
+switches mode after the film has started, so the first seconds play into a black screen; (3)
+sometimes the times (elapsed, remaining, "Ends at") stop while the film plays on.
+
+- **Chapter names come from the file.** Plex lists a file's chapters without names (no `tag`,
+  `chapterSource` "media" on every test-server file), so the scrubber fell back to "Chapter N".
+  Every engine now reads the container's chapters (`PlayerAdapter.chapters`): native from
+  libavformat's `AVChapter` "title", MPV from `chapter-list`, AVPlayer from the chapter track
+  (a track tagged "und" matches no preferred language, verified on macOS 27, so the file's first
+  chapter locale then). `PlaybackSession.fileChapters` keeps them (also while a conversion plays,
+  which has none); `PlayerModel.chapters` is the server's chapters (times, pictures) named from the
+  file by start time within 1.5 s, or in order when the counts agree (`ChapterNames`). Generic
+  names ("Chapter 03", "Kapitel 2", a bare number, a timestamp) count as no name: the scrub label
+  still says "Chapter N" for those, the times row shows nothing. Contract test
+  `readsTheFilesChapterNames` (all three engines, `chapters.mkv`/`.mp4`).
+- **The TV changes mode while the file opens, and the film waits for it.** The mode used to be
+  asked for only once the player was `.ready` (after the engine had opened and started playing).
+  Now every start asks for the mode the original file wants (`DisplayCriteriaRequest.original`,
+  from the plan and the server's stream facts) before opening, via `DisplayModeHold.expect` (until
+  now only for titles starting on a conversion); once open, the engine's own mode takes over (same
+  mode, so no second switch; another one after an engine fallback). `PlayerModel.displayCriteria`
+  is no longer gated on `.ready`. `DisplayCriteriaHost` reports the request and the display
+  manager's `AVDisplayManagerModeSwitchStart/End` notifications to `DisplaySwitchGate` (AppCore),
+  and `PlaybackSession.beforeFirstPlay` awaits `settled()` before the first `play()`: a fresh
+  request gets 1 s to start a switch (none comes when the TV is already in that mode or Match
+  Content is off), a switch is waited for up to 10 s, then 0.3 s for the TV to show the picture.
+  Usually the 1 s has passed while the file opened, so a title that needs no switch doesn't wait.
+- **Frozen times were a scrub that never ended.** The times and timeline show the scrub head while
+  a scrub is active. On tvOS a pan's `.began` (any touch of the clickpad, a resting thumb) started a
+  scrub at the current time, and while playing only a click or Back ended it, so the times froze
+  there while the film played on (and the controls never hid). Now only a finger that moves
+  scrubs, and while playing a scrub left alone for 5 s (no click, no swipe, glide finished) goes
+  back to the playing position, as in the TV app. Paused, the head still waits for the click.
+
+To check on the Apple TV: a DV and a 24p title start only once the TV has switched (no black
+seconds, no missed opening); a title in the TV's current mode starts without delay; resting a
+thumb on the remote or swiping without clicking while playing; chapter names on the owner's files.
+
+## TV mode on the click (owner request, 2026-11-29)
+
+Owner: Plex and Infuse switch the TV the moment a video is picked, so it loads while the TV
+changes mode. Ours asked once the session had connected, probed the device (the TV's HDR modes
+over HDMI, the audio route), checked the connection's speed and planned.
+
+- **The mode is worked out from the title's server details alone** (`PlaybackSession.expectedDisplayMode`:
+  the same plan `start` makes, default track choices) with the last measured device
+  (`CapabilityProbe.quickEnvironment`: the last environment with Match Content read again, else the
+  launch warm-up's HDR modes; no HDMI query), and `PlayerModel` asks for it at once.
+- **From a title page that is on the click:** `LibraryModel` keeps the full details title pages and
+  plays fetched lately (50). From Home (Continue Watching, Up Next) it is right after the one detail
+  request, before the connection check's speed test, the device probe and the session.
+- **One request:** the session takes that request over (`preparedDisplayMode`) when its plan's
+  display criteria agree, and keeps it once the file opens while the plan stays the same, so the TV
+  isn't asked twice (a repeat would also hold the first play in `DisplaySwitchGate` for a switch
+  that never comes). Without a frame rate from the server, or after an engine fallback, the
+  engine's own request follows.
+- **To verify on the owner's Apple TV:** the TV starts switching on Play from a title page, and a
+  Home tile switches within the detail request; the film starts once the TV has settled.
+
+## Leaving the player fades (owner request, 2026-11-29)
+
+Owner: Back went playing → a flash of Home → the TV black as it left Dolby Vision. Now
+(`PlayerModel.close`): the picture pauses and fades to black (0.35 s, `isClosing`); on Apple TV the
+display host then gives the TV its own mode back while the screen is black (`releasesDisplay`,
+`DisplayCriteriaHost.giveBack`) and the player waits for the switch to end (`DisplaySwitchGate`,
+600 ms for it to begin, as no switch may come); the session is stopped and reported meanwhile (not
+before the fade: stopping blanks the layer at once). Then the black player fades out over Home
+(0.5 s; it still fades in at 0.25 s). Mac and iPhone get the same fade without the wait. The
+position reported is where Back was pressed (the player is paused first).
+**To verify on the owner's Apple TV:** Back from a Dolby Vision film: fade to black, the TV's
+switch hidden in the black, then Home fading in, with no flash of Home before it.
+
+## M6 signed off (owner, 2026-11-29)
+
+The owner marked M6 complete after the Apple TV passes: tvOS player lag solved, Top Shelf, Now
+Playing, display-criteria matching (TV mode on the click, kept during conversions, given back on
+leaving), audio route, cache-purge resilience. Not done in M6, carried to later work if wanted:
+extra Siri Remote gestures beyond the player's current swipe/click/glide handling, and the app
+icon and static Top Shelf image assets. Next milestone: M7 (Netflix-style home).
