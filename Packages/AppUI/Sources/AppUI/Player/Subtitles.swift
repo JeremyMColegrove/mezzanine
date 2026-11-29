@@ -3,6 +3,28 @@ import DesignSystem
 import MediaCore
 import SwiftUI
 
+/// The player's subtitles, text or pictures. Its own view, reading the model itself: subtitles
+/// change with every cue (and libass pictures up to 20 times a second), and only this layer may
+/// be redrawn for that, not the player screen with its controls.
+struct PlayerSubtitles: View {
+    let model: PlayerModel
+    let controlsVisible: Bool
+
+    var body: some View {
+        // Always there, even with nothing showing: it reports the canvas size, so the first
+        // ASS line and the one after a resize are drawn at the right size.
+        SubtitleImagesOverlay(images: model.subtitlePictures, aspectRatio: model.videoAspectRatio, onCanvas: model.setSubtitleCanvas)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        if let text = model.subtitleText {
+            SubtitleOverlay(text: text, style: model.subtitleStyle, aspectRatio: model.videoAspectRatio,
+                            controlsVisible: controlsVisible)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 /// Text subtitles in the user's style, sized to the picture (not the window) and kept near its
 /// bottom edge, above the controls while they show.
 struct SubtitleOverlay: View {

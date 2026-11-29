@@ -382,3 +382,36 @@ docs/native-engine-plan.md ("Engine structure") and docs/playback-architecture.m
   returning to Original, a slow-connection start in Dolby Vision mode, and the SDR picture looking
   right in Dolby Vision mode. If sound is still lost, the Debug engine log shows whether "audio
   renderer flushed by the system" appeared.
+
+## Performance pass 1: the player's controls lag on Apple TV (owner report, 2026-11-29)
+
+Owner: the controls are very laggy while a video plays on tvOS. Causes found by reading the code
+(no Instruments run on hardware yet), and what changed:
+
+- **Whole-player redraws.** The scrub position was `PlayerScreen` state, set up to 60 times a second
+  by a swipe, a glide or a drag, and the screen passes closures to `PlayerChrome` and
+  `TVTrackButtons`, which SwiftUI can't compare, so each change rebuilt the whole chrome (menus,
+  glass) as well. It is now a small `@Observable` `ScrubPosition`; the screen reads only `isActive`
+  (scrub started/ended), and only the views that show the position (`Scrubber`, `TVTimesRow`, the
+  new `PositionText` for Mac/iPhone) read the time. Subtitles moved to their own `PlayerSubtitles`
+  view: with libass a new picture can arrive 20 times a second, and it used to invalidate the screen.
+  `showsSleepWarning` ("end of movie" timer) read the clock, so the prompts layer redrew 10 times a
+  second for the whole film; the last-minute flag is now checked with the twice-a-second system poll.
+- **Home kept drawing under the player.** `MainShell` was only `.disabled` behind the player: its hero
+  crossfaded a full-screen backdrop every 9 s (and prefetched the next one) for the whole film.
+  The shell now goes to opacity 0 once the player has faded in (still alive: Back returns to the
+  same place), and the hero doesn't rotate while something plays.
+- **MPV sent a time event per frame** (up to 60/s, each running the session's prompt and progress
+  logic on the main actor and redrawing the timeline). It now sends one per 0.09 s of playback
+  while playing, as the native engine does; paused/seek positions are always sent.
+- **Timeline drawing.** The chapter gaps were cut with `.destinationOut` in a `compositingGroup`
+  (an offscreen pass), redrawn every tick. Now one segmented path, filled twice (played part
+  clipped).
+- **Artwork.** Loads nobody waits for any more (posters scrolled away) are cancelled, so a fast
+  scroll doesn't queue downloads ahead of what's on screen; prefetches really run at utility
+  priority (a poster that needs one raises it); the cache key is a string, not a URL rebuilt in
+  each view body.
+
+To check on hardware: controls, menus and swipes during 4K/DV playback on both engines; if anything
+still lags, an Instruments run (SwiftUI + Time Profiler + Core Animation) on the Apple TV says
+whether it's main-thread or GPU time.

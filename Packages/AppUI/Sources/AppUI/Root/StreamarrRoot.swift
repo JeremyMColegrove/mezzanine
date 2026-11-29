@@ -61,6 +61,8 @@ struct SignedInRoot: View {
     @State private var introFinished = false
     /// Set when the first-sync screen showed, so it hands over to Home only once there's something.
     @State private var setupDone = false
+    /// The player covers the screen: the shell underneath isn't drawn.
+    @State private var shellHidden = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.metrics) private var metrics
@@ -79,6 +81,10 @@ struct SignedInRoot: View {
                     // Focus can't stay behind the player (Back there would close the app).
                     .disabled(library.nowPlaying != nil)
                     #endif
+                    // Not drawn at all under the player once it covers the screen: the shell's
+                    // pictures, glass and animations would otherwise be composited behind every
+                    // video frame. It stays alive, so Back returns to the same place.
+                    .opacity(shellHidden ? 0 : 1)
                     .transition(.opacity)
             }
             if let player = library.nowPlaying {
@@ -89,6 +95,19 @@ struct SignedInRoot: View {
         }
         .animation(.easeInOut(duration: 0.4), value: introFinished)
         .animation(.easeInOut(duration: 0.25), value: library.nowPlaying?.id)
+        // Hidden once the player has faded in over it; shown again as soon as the player starts
+        // fading out (synchronously, so the shell is there in the fade's first frame).
+        .onChange(of: library.nowPlaying == nil) { _, closed in
+            guard closed else { return }
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) { shellHidden = false }
+        }
+        .task(id: library.nowPlaying?.id) {
+            guard library.nowPlaying != nil else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled, library.nowPlaying != nil { shellHidden = true }
+        }
         .errorAlert($library.alert)
         .environment(library)
         .task {

@@ -9,7 +9,9 @@ import SwiftUI
 /// remote and the swipe-down panel do the rest).
 struct PlayerChrome: View {
     @Bindable var model: PlayerModel
-    @Binding var scrubTime: TimeInterval?
+    /// Read only by the views that show the position (timeline, times), never by this body: the
+    /// chrome with its menus and glass isn't rebuilt on every clock tick or scrub movement.
+    let scrub: ScrubPosition
     let isMini: Bool
     var focus: FocusState<PlayerScreen.PlayerFocus?>.Binding
     let activity: () -> Void
@@ -39,8 +41,6 @@ struct PlayerChrome: View {
         }
         .foregroundStyle(Palette.text)
     }
-
-    private var position: TimeInterval { scrubTime ?? model.currentTime }
 
     // MARK: Top
 
@@ -94,8 +94,8 @@ struct PlayerChrome: View {
                 TVTrackButtons(model: model, focus: focus, leave: leaveOptions)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 #endif
-                Scrubber(model: model, scrubTime: $scrubTime, activity: activity)
-                TVTimesRow(model: model, scrubTime: scrubTime)
+                Scrubber(model: model, scrub: scrub, activity: activity)
+                TVTimesRow(model: model, scrub: scrub)
                 Label("Swipe up for subtitles, audio, quality and sleep timer, down for info", systemImage: "chevron.up.chevron.down")
                     .font(.system(size: metrics.captionSize - 3))
                     .foregroundStyle(Palette.textTertiary)
@@ -107,9 +107,9 @@ struct PlayerChrome: View {
         case .regular:
             VStack(spacing: 14) {
                 HStack(spacing: 14) {
-                    Text(ItemText.clock(position)).fontWeight(.semibold)
-                    Scrubber(model: model, scrubTime: $scrubTime, activity: activity)
-                    Text("−" + ItemText.clock(max(0, model.duration - position))).fontWeight(.semibold)
+                    PositionText(model: model, scrub: scrub, kind: .elapsed).fontWeight(.semibold)
+                    Scrubber(model: model, scrub: scrub, activity: activity)
+                    PositionText(model: model, scrub: scrub, kind: .remaining).fontWeight(.semibold)
                 }
                 .font(.system(size: metrics.captionSize).monospacedDigit())
                 .shadow(color: Palette.videoBackground.opacity(0.5), radius: 6)
@@ -139,11 +139,11 @@ struct PlayerChrome: View {
                         HStack(spacing: 10) { optionButtons }
                     }
                 }
-                Scrubber(model: model, scrubTime: $scrubTime, activity: activity)
+                Scrubber(model: model, scrub: scrub, activity: activity)
                 HStack {
-                    Text(ItemText.clock(position))
+                    PositionText(model: model, scrub: scrub, kind: .elapsed)
                     Spacer()
-                    Text("−" + ItemText.clock(max(0, model.duration - position)))
+                    PositionText(model: model, scrub: scrub, kind: .remaining)
                 }
                 .font(.system(size: metrics.captionSize, weight: .semibold).monospacedDigit())
             }
@@ -156,15 +156,10 @@ struct PlayerChrome: View {
 
     /// Chapter and "Ends at", one quiet line.
     private var detailsText: some View {
-        Text([chapterTitle, ItemText.endsAt(position: position, duration: model.duration)].compactMap(\.self).joined(separator: "  ·  "))
+        PositionText(model: model, scrub: scrub, kind: .details)
             .font(.system(size: metrics.captionSize, weight: .medium).monospacedDigit())
             .foregroundStyle(Palette.text)
             .lineLimit(1)
-    }
-
-    private var chapterTitle: String? {
-        let title = model.chapters.last { $0.start <= position }?.title
-        return title?.isEmpty == false ? title : nil
     }
 
     @ViewBuilder

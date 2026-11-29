@@ -25,6 +25,10 @@ public final class MPVEngine: PlayerAdapter {
     public private(set) var displayCriteria: AVDisplayCriteria?
     #endif
     public private(set) var currentTime: TimeInterval = 0
+    /// The last position sent as a `.time` event.
+    private var lastReportedTime: TimeInterval = -1
+    /// How far playback moves between `.time` events (as the native engine).
+    static let timeReportStep: TimeInterval = 0.09
     public private(set) var duration: TimeInterval?
     public private(set) var availableAudioTracks: [Track] = []
     public private(set) var availableSubtitleTracks: [Track] = []
@@ -481,7 +485,12 @@ public final class MPVEngine: PlayerAdapter {
         case ("time-pos", MPV_FORMAT_DOUBLE):
             guard let value = property.data?.assumingMemoryBound(to: Double.self).pointee else { return }
             currentTime = value
-            if state != .loading { continuation.yield(.time(value)) }
+            // mpv reports every frame (up to 60 a second); the session and the app's timeline need
+            // about ten, as the other engines send. Anything not playing (a pause, a seek's
+            // landing) is always sent, so a stopped position is exact.
+            guard state != .loading, state != .playing || abs(value - lastReportedTime) >= Self.timeReportStep else { return }
+            lastReportedTime = value
+            continuation.yield(.time(value))
         case ("duration", MPV_FORMAT_DOUBLE):
             guard let value = property.data?.assumingMemoryBound(to: Double.self).pointee else { return }
             duration = value

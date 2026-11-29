@@ -450,6 +450,8 @@ public final class PlayerModel: Identifiable {
                            skip: { [weak self] seconds in self?.seek(by: seconds) })) { [weak self] in
             guard let self else { return SystemPlayback.State(active: false) }
             if sleepTimer == .endOfItem, session?.state == .ended { sleepTimerFired() }
+            let lastMinute = duration > 0 && duration - currentTime <= Self.sleepWarningLead
+            if inLastMinute != lastMinute { inLastMinute = lastMinute }
             let active = session.map { [.playing, .buffering, .loading].contains($0.state) } ?? false
             guard item != nil else { return SystemPlayback.State(active: active) }
             return SystemPlayback.State(active: active, nowPlaying: .init(title: title, subtitle: subtitle, duration: duration,
@@ -602,9 +604,13 @@ public final class PlayerModel: Identifiable {
         switch sleepTimer {
         case .none: false
         case .minutes: sleep.warningDue
-        case .endOfItem: nextUp != nil || (duration > 0 && duration - currentTime <= Self.sleepWarningLead)
+        case .endOfItem: nextUp != nil || inLastMinute
         }
     }
+
+    /// The title's last minute, checked twice a second: views asking `showsSleepWarning` must not
+    /// be redrawn on every clock tick.
+    private var inLastMinute = false
 
     /// "End of Episode" or "End of Movie", for the menu and the prompt.
     public var endOfItemTitle: String { item?.type == .episode ? "End of Episode" : "End of Movie" }
