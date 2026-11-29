@@ -489,10 +489,18 @@ private func p7(enhancementLayer: MediaFacts.EnhancementLayer? = nil) -> MediaFa
         #expect(plan.subtitles.offered == ["ass", "srt"])
     }
 
-    @Test func assWithoutLibassIsPlainText() {
+    @Test func styledASSIsBuilt() {
+        #expect(NativeFeature.built.contains(.styledASS))
         let plan = PlaybackPlanner.plan(SubtitleTests.facts, environment: Self.built, choice: TrackSelection(subtitle: .stream("ass")))
+        #expect(plan.subtitles.renderer == .libass)
+        #expect(SubtitlePolicy.isOffered(sidecarFormat: "ass", on: .native))
+    }
+
+    @Test func assWithoutLibassIsPlainText() {
+        let withoutLibass = with(tv) { $0.device.nativeFeatures = NativeFeature.built.subtracting([.styledASS]) }
+        let plan = PlaybackPlanner.plan(SubtitleTests.facts, environment: withoutLibass, choice: TrackSelection(subtitle: .stream("ass")))
         #expect(plan.subtitles.renderer == .overlayText, "ASS shown as plain text")
-        #expect(!SubtitlePolicy.isOffered(sidecarFormat: "ass", on: .native))
+        #expect(!SubtitlePolicy.isOffered(sidecarFormat: "ass", on: .native, features: []))
         #expect(SubtitlePolicy.isOffered(sidecarFormat: "ass", on: .native, features: [.styledASS]))
     }
 

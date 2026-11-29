@@ -17,7 +17,7 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
 | DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (overlayText); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
@@ -80,7 +80,7 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → HDR10 (tone-mapped: system) | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered | Dolby Vision shown as HDR10: the display doesn't support Dolby Vision. |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV base layer → HLG | AAC → PCM 2 ch | none | Dolby Vision shown as HLG: the display doesn't support Dolby Vision. |
 | DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10+ | EAC3 Atmos → passthrough (EAC3) | en ass (overlayText); 1 of 1 offered |  |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10+ | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered |  |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
@@ -101,7 +101,7 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → SDR (tone-mapped: system) | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | AAC → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
 | DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → SDR (tone-mapped: mpv) | OPUS → PCM 2 ch | none | Dolby Vision shown as SDR: this file plays in MPV, which tone-maps Dolby Vision itself. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (overlayText); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
 | HLG MKV, AAC | **native** (then mpv) | SDR (tone-mapped: system) | AAC → PCM 2 ch | none | HLG tone-mapped to SDR for this display. |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
@@ -122,7 +122,7 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
 | DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (overlayText); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
@@ -143,7 +143,7 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
 | DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → HDR10 | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this Dolby Vision profile plays as its base layer. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (overlayText); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
@@ -164,7 +164,7 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → SDR (tone-mapped: system) | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | AAC → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
 | DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | OPUS → PCM 2 ch | none | Dolby Vision shown as SDR: this Dolby Vision profile plays as its base layer. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (overlayText); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
 | HLG MKV, AAC | **native** (then mpv) | SDR (tone-mapped: system) | AAC → PCM 2 ch | none | HLG tone-mapped to SDR for this display. |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
@@ -185,7 +185,7 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
 | DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → HDR10 | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this Dolby Vision profile plays as its base layer. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (overlayText); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |

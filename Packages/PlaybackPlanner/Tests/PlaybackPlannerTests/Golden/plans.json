@@ -562,7 +562,7 @@
         "offered" : [
           "s1"
         ],
-        "renderer" : "overlayText",
+        "renderer" : "libass",
         "streamID" : "s1"
       },
       "video" : {
@@ -3044,7 +3044,7 @@
         "offered" : [
           "s1"
         ],
-        "renderer" : "overlayText",
+        "renderer" : "libass",
         "streamID" : "s1"
       },
       "video" : {
@@ -3858,7 +3858,7 @@
         "offered" : [
           "s1"
         ],
-        "renderer" : "overlayText",
+        "renderer" : "libass",
         "streamID" : "s1"
       },
       "video" : {
@@ -4754,7 +4754,7 @@
         "offered" : [
           "s1"
         ],
-        "renderer" : "overlayText",
+        "renderer" : "libass",
         "streamID" : "s1"
       },
       "video" : {
@@ -5563,7 +5563,7 @@
         "offered" : [
           "s1"
         ],
-        "renderer" : "overlayText",
+        "renderer" : "libass",
         "streamID" : "s1"
       },
       "video" : {
@@ -6391,7 +6391,7 @@
         "offered" : [
           "s1"
         ],
-        "renderer" : "overlayText",
+        "renderer" : "libass",
         "streamID" : "s1"
       },
       "video" : {
@@ -7175,7 +7175,7 @@
         "offered" : [
           "s1"
         ],
-        "renderer" : "overlayText",
+        "renderer" : "libass",
         "streamID" : "s1"
       },
       "video" : {
