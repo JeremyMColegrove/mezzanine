@@ -161,6 +161,21 @@ public protocol PlayerAdapter: AnyObject {
     /// (AVPlayer's stall avoidance). For a handover to a stream that loaded ahead at the point.
     func playImmediately()
 
+    // Quality handover: the new stream plays underneath, muted, until it is in step with the old
+    // one, then takes over picture and sound at once (`QualitySwitcher.handOver`).
+
+    /// The position right now, read from the engine's clock rather than the last time event:
+    /// for lining two streams up to the frame.
+    var preciseTime: TimeInterval { get }
+    /// Gets ready to start the moment it's told to play (AVPlayer prerolls). Paused, loaded.
+    func prepareToPlay() async
+    /// Silences the sound without touching the user's settings: a stream taking over is muted
+    /// until it is in step, the one it replaces from then until it stops.
+    func setHandoverMuted(_ muted: Bool)
+    /// Plays at `rate` (close to 1) to catch up with another stream or let it catch up; 1 again
+    /// afterwards. Returns false when the engine can't (then it plays on at 1).
+    func setCatchUpRate(_ rate: Double) -> Bool
+
     /// True when the engine renders subtitles into the picture itself (MPV); false when the app
     /// draws `currentSubtitle` over the video (AVPlayer, native).
     var drawsSubtitles: Bool { get }
@@ -199,6 +214,10 @@ public extension PlayerAdapter {
     func holdReadAhead(_ held: Bool) {}
     func setForwardBuffer(_ seconds: TimeInterval?) {}
     func playImmediately() { play() }
+    var preciseTime: TimeInterval { currentTime }
+    func prepareToPlay() async {}
+    func setHandoverMuted(_ muted: Bool) {}
+    func setCatchUpRate(_ rate: Double) -> Bool { false }
     var videoLayer: CALayer? { nil }
     func videoLayerDidMoveToWindow() async {}
     var diagnostics: [(label: String, value: String)] { [] }

@@ -31,8 +31,33 @@
       "start" : 2700
     }
   ],
+  "extras" : [
+
+  ],
   "item" : {
     "addedAt" : "2026-08-12T22:47:46Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.011764705882352941,
+        "green" : 0.07450980392156863,
+        "red" : 0.13725490196078433
+      },
+      "bottomRight" : {
+        "blue" : 0.054901960784313725,
+        "green" : 0.050980392156862744,
+        "red" : 0.6901960784313725
+      },
+      "topLeft" : {
+        "blue" : 0.03529411764705882,
+        "green" : 0.16470588235294117,
+        "red" : 0.23921568627450981
+      },
+      "topRight" : {
+        "blue" : 0.2,
+        "green" : 0.1450980392156863,
+        "red" : 0.6509803921568628
+      }
+    },
     "audienceRating" : 9.2,
     "backdrop" : "/library/metadata/3064/art/1794560865",
     "cast" : [
@@ -398,6 +423,7 @@
       "serverID" : "machine-1"
     },
     "lastPlayedAt" : "2026-09-04T08:04:31Z",
+    "logo" : "/library/metadata/3064/clearLogo/1794560865",
     "media" : [
       {
         "aspectRatio" : 2.35,
@@ -419,6 +445,7 @@
             "container" : "mp4",
             "duration" : 5981.058,
             "file" : "REDACTED-file-1",
+            "hasPreviewThumbnails" : false,
             "id" : "47",
             "key" : "/library/parts/4885/1774991028/file.mp4",
             "size" : 19333317158,
@@ -1207,9 +1234,34 @@
     "originalTitle" : "Goat",
     "playCount" : 1,
     "primaryImage" : "REDACTED-thumb-6",
+    "ratings" : [
+      {
+        "kind" : "audience",
+        "provider" : "imdb",
+        "value" : 6.6
+      },
+      {
+        "isPositive" : true,
+        "kind" : "critic",
+        "provider" : "rottenTomatoes",
+        "value" : 8.3
+      },
+      {
+        "isPositive" : true,
+        "kind" : "audience",
+        "provider" : "rottenTomatoes",
+        "value" : 9.2
+      },
+      {
+        "kind" : "audience",
+        "provider" : "tmdb",
+        "value" : 8
+      }
+    ],
     "releaseDate" : "2026-02-11",
     "studio" : "Sony Pictures Animation",
     "summary" : "A young anthropomorphic goat named Will Harris dreams of playing roar-ball, a high-intensity, animalistic version of basketball dominated by much larger, fiercer creatures. After a video of Will challenging the league's MVP, Mane Attraction, goes viral, he is recruited as a marketing tactic for the struggling Vineland Thorns.",
+    "tagline" : "You're never too small to dream big.",
     "title" : "REDACTED-title-1",
     "type" : "movie",
     "updatedAt" : "2026-11-13T09:07:45Z",
@@ -1229,5 +1281,8 @@
       "kind" : "credits",
       "start" : 5604.952
     }
+  ],
+  "reviews" : [
+
   ]
 }

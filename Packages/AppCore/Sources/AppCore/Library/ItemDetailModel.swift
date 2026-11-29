@@ -53,6 +53,19 @@ public final class ItemDetailModel {
     }
 
     public var cast: [Person] { detail?.item.cast ?? item?.cast ?? [] }
+    /// Critics' reviews, where the server has them (movies, from Rotten Tomatoes on Plex).
+    public var reviews: [Review] { detail?.reviews ?? [] }
+    /// Trailers first, then the other extras in the server's order.
+    public var extras: [MediaItem] {
+        let all = detail?.extras ?? []
+        return all.filter { $0.extraKind == .trailer } + all.filter { $0.extraKind != .trailer }
+    }
+    public var trailer: MediaItem? { extras.first { $0.extraKind == .trailer } }
+
+    /// Waits for the selected season's episodes (the season picker loads them in the background).
+    public func ensureEpisodesLoaded() async {
+        if episodes.isEmpty { await loadEpisodes() }
+    }
 
     public func imageURL(_ image: ImageRef?, width: Int, height: Int) -> URL? {
         library.imageURL(image, serverID: id.serverID, width: width, height: height)
@@ -79,7 +92,7 @@ public final class ItemDetailModel {
     public func refreshFromServer() async {
         do {
             let backend = try await library.backend(for: id.serverID)
-            let detail = try await backend.item(id)
+            let detail = try await backend.itemWithExtras(id)
             self.detail = detail
             item = detail.item
             loadError = nil

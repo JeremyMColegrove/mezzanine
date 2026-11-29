@@ -176,6 +176,16 @@ public struct MediaItem: Sendable, Equatable, Identifiable, Codable {
     /// Poster for movies and shows, still frame for episodes, cover for albums.
     public var primaryImage: ImageRef?
     public var backdrop: ImageRef?
+    /// The title drawn as a transparent logo, where the server has one.
+    /// (New fields are optional so items cached by an older version still decode.)
+    public var logo: ImageRef?
+    /// Four corner colours of a soft blur of the backdrop: a background while artwork loads.
+    public var ambientColors: AmbientColors?
+    public var tagline: String?
+    /// Scores by provider (IMDb, Rotten Tomatoes, TMDB), where the server has them.
+    public var ratings: [Rating]?
+    /// Set on extras (trailers, featurettes…).
+    public var extraKind: ExtraKind?
     public var duration: TimeInterval?
     public var addedAt: Date?
     public var updatedAt: Date?
@@ -292,16 +302,119 @@ public struct Chapter: Sendable, Equatable, Codable {
     }
 }
 
-/// Everything about one item: the listing fields plus streams, markers and chapters.
-/// Absent markers are normal: servers only create them when they have analysed the media.
+/// Everything about one item: the listing fields plus streams, markers and chapters, critics'
+/// reviews and extras. Absent markers are normal: servers only create them when they have
+/// analysed the media.
 public struct MediaItemDetail: Sendable, Equatable, Codable {
     public var item: MediaItem
     public var markers: [Marker] = []
     public var chapters: [Chapter] = []
+    public var reviews: [Review] = []
+    /// Trailers, behind the scenes, deleted scenes… playable like any item.
+    public var extras: [MediaItem] = []
 
-    public init(item: MediaItem, markers: [Marker] = [], chapters: [Chapter] = []) {
+    public init(item: MediaItem, markers: [Marker] = [], chapters: [Chapter] = [], reviews: [Review] = [], extras: [MediaItem] = []) {
         self.item = item
         self.markers = markers
         self.chapters = chapters
+        self.reviews = reviews
+        self.extras = extras
+    }
+
+    private enum CodingKeys: String, CodingKey { case item, markers, chapters, reviews, extras }
+
+    /// Fields added later may be missing from saved fixtures.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        item = try container.decode(MediaItem.self, forKey: .item)
+        markers = try container.decodeIfPresent([Marker].self, forKey: .markers) ?? []
+        chapters = try container.decodeIfPresent([Chapter].self, forKey: .chapters) ?? []
+        reviews = try container.decodeIfPresent([Review].self, forKey: .reviews) ?? []
+        extras = try container.decodeIfPresent([MediaItem].self, forKey: .extras) ?? []
+    }
+}
+
+/// A score from a ratings provider, as the server reports it.
+public struct Rating: Sendable, Hashable, Codable {
+    public enum Provider: String, Sendable, Codable {
+        case imdb, rottenTomatoes, tmdb, other
+    }
+
+    public enum Kind: String, Sendable, Codable {
+        case critic, audience
+    }
+
+    public let provider: Provider
+    public let kind: Kind
+    /// 0–10.
+    public let value: Double
+    /// Rotten Tomatoes only: fresh (true) or rotten (false).
+    public let isPositive: Bool?
+
+    public init(provider: Provider, kind: Kind, value: Double, isPositive: Bool? = nil) {
+        self.provider = provider
+        self.kind = kind
+        self.value = value
+        self.isPositive = isPositive
+    }
+}
+
+/// A critic's review.
+public struct Review: Sendable, Equatable, Codable {
+    public let author: String?
+    /// The publication.
+    public let source: String?
+    public let text: String
+    public let link: URL?
+    /// Fresh (true) or rotten (false), where the provider says.
+    public let isPositive: Bool?
+
+    public init(author: String?, source: String?, text: String, link: URL?, isPositive: Bool?) {
+        self.author = author
+        self.source = source
+        self.text = text
+        self.link = link
+        self.isPositive = isPositive
+    }
+}
+
+/// What kind of extra a clip is.
+public enum ExtraKind: String, Sendable, Codable, CaseIterable {
+    case trailer, behindTheScenes, deletedScene, featurette, interview, sceneOrSample, short, other
+}
+
+/// An sRGB colour, 0–1 per channel.
+public struct RGBColor: Sendable, Hashable, Codable {
+    public let red: Double
+    public let green: Double
+    public let blue: Double
+
+    public init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// "12323f" or "#12323F".
+    public init?(hex: String) {
+        var text = hex.trimmingCharacters(in: .whitespaces)
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        self.init(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    }
+}
+
+/// The corner colours of a blurred backdrop.
+public struct AmbientColors: Sendable, Hashable, Codable {
+    public let topLeft: RGBColor
+    public let topRight: RGBColor
+    public let bottomLeft: RGBColor
+    public let bottomRight: RGBColor
+
+    public init(topLeft: RGBColor, topRight: RGBColor, bottomLeft: RGBColor, bottomRight: RGBColor) {
+        self.topLeft = topLeft
+        self.topRight = topRight
+        self.bottomLeft = bottomLeft
+        self.bottomRight = bottomRight
     }
 }

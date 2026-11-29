@@ -140,6 +140,8 @@ public final class PlaybackSession {
     public var suggestedQuality: StreamQuality? { switcher.suggestedQuality }
     /// Auto quality is on: the session picks the stream (`quality` is what it picked).
     public var isAutoQuality: Bool { switcher.isAuto }
+    /// A quality chosen by hand that is still opening or waiting for its switch point.
+    public var switchingToQuality: StreamQuality? { switcher.switchingTo }
     /// The stream being prepared for a seamless switch: loaded paused at the switch point, its
     /// layer shown under the current one. Becomes `player` when playback reaches that point.
     public var standbyPlayer: (any PlayerAdapter)? { switcher.standbyPlayer }
@@ -393,6 +395,7 @@ public final class PlaybackSession {
             } catch let error as PlaybackError {
                 loadingPlayer = nil
                 player.stop()
+                try Task.checkCancellation()   // cancelled: no fallback, and the engine isn't to blame
                 plan = try fallback(after: error)
                 continue
             } catch {
@@ -400,11 +403,22 @@ public final class PlaybackSession {
                 player.stop()
                 throw error
             }
-            loadingPlayer = nil
             if Task.isCancelled {
+                loadingPlayer = nil
                 player.stop()
                 throw CancellationError()
             }
+            if keepCurrent {
+                // Its picture stays under the playing one meanwhile, so the swap shows no gap.
+                do {
+                    try await catchUp(player, with: self.player, openedAt: position)
+                } catch {
+                    loadingPlayer = nil
+                    player.stop()
+                    throw error
+                }
+            }
+            loadingPlayer = nil
             if keepCurrent {
                 stopObserving()
                 self.player?.stop()
@@ -420,6 +434,31 @@ public final class PlaybackSession {
         var remaining = environment
         remaining.device.engines.subtract(failedEngines)
         return remaining
+    }
+
+    /// A quality switch: `current` played on while `next` opened at `position`, so `next` is now
+    /// behind it. Moves `next` a little ahead of `current` and returns once `current` reaches that
+    /// point, so the swap carries on from this moment rather than jumping back to when the switch
+    /// began. Paused, `next` just moves to `current`'s position.
+    private func catchUp(_ next: any PlayerAdapter, with current: (any PlayerAdapter)?,
+                         openedAt position: TimeInterval) async throws {
+        guard let current, current !== next else {
+            Self.logger.info("Quality switch: no playing stream to catch up with")
+            return
+        }
+        Self.logger.info("Quality switch: opened at \(position, format: .fixed(precision: 2)) s; playing stream at \(current.currentTime, format: .fixed(precision: 2)) s, \(String(describing: current.state), privacy: .public)")
+        guard current.state == .playing else {
+            if abs(current.currentTime - position) > 0.25 { await next.seek(to: current.currentTime) }
+            return
+        }
+        guard current.currentTime > position + 0.25 else { return }
+        let target = try await QualitySwitcher.meetAhead(next, of: current)
+        // The current stream holds back its read-ahead during a switch, so its buffer reaches the
+        // target; if it stalls first, the swap happens then (a short jump).
+        while current.state == .playing, case let remaining = target - current.currentTime, remaining > 0.02 {
+            try await Task.sleep(for: .seconds(min(0.25, remaining)))
+        }
+        Self.logger.info("Quality switch: swapping with the playing stream at \(current.currentTime, format: .fixed(precision: 2)) s (\(String(describing: current.state), privacy: .public)), new stream at \(next.currentTime, format: .fixed(precision: 2)) s")
     }
 
     /// Makes `player` the session's player and applies the plan's tracks.
@@ -468,7 +507,7 @@ public final class PlaybackSession {
             }
             return
         }
-        switcher.seekRequested()
+        switcher.seekRequested(to: time)
         seekTarget = time
         seekRequestedAt = now()
         currentTime = time
@@ -613,6 +652,7 @@ public final class PlaybackSession {
                     candidate = nil
                     loadingPlayer = nil
                     lastError = error
+                    try Task.checkCancellation()
                 }
             }
             guard let openedIn else {
@@ -620,6 +660,7 @@ public final class PlaybackSession {
                 throw SessionError.playback(lastError)
             }
             try Task.checkCancellation()
+            if let candidate { try await catchUp(candidate, with: previousPlayer, openedAt: position) }
             engine = openedIn
         } catch {
             if let candidate, loadingPlayer === candidate { loadingPlayer = nil }
@@ -977,23 +1018,57 @@ extension PlaybackSession: QualitySwitchHost {
         var transcode: PlaybackSource?
         do {
             let source: PlaybackSource
-            var plan: PlaybackPlan?
-            if quality.isOriginal {
-                plan = PlaybackPlanner.plan(facts, environment: plannerEnvironment, preferences: plannerPreferences,
-                                            choice: currentSelection)
-                source = try await backend.playbackSource(for: part)
-            } else {
-                let request = try transcodeRequest(quality, at: position, audio: audio, subtitle: subtitle)
-                source = try await backend.transcodedSource(request)
-                transcode = source
+            do {
+                if quality.isOriginal {
+                    source = try await backend.playbackSource(for: part)
+                } else {
+                    let request = try transcodeRequest(quality, at: position, audio: audio, subtitle: subtitle)
+                    source = try await backend.transcodedSource(request)
+                    transcode = source
+                }
+            } catch let error as MediaError {
+                throw SessionError.server(error)
             }
             try Task.checkCancellation()
-            let next = try makePlayer(plan?.engine ?? .avPlayer)
-            standby = next
-            created(next)
-            let sidecars = plan == nil ? [] : sidecars(for: part)
-            try await next.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan,
-                                             videoAspectRatio: videoAspectRatio), startAt: position)
+            // The engines to try, as the reopen does: the original by plan (the next engine's plan
+            // when one can't open it), a conversion in AVPlayer, then MPV.
+            var environment = plannerEnvironment
+            var plan: PlaybackPlan?
+            var engine: EngineChoice
+            var conversionEngines = [EngineChoice.avPlayer, .mpv].filter { environment.device.engines.contains($0) }
+            func nextAttempt() -> EngineChoice? {
+                if quality.isOriginal {
+                    guard !environment.device.engines.isEmpty else { return nil }
+                    plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences,
+                                                choice: currentSelection)
+                    return plan?.engine
+                }
+                return conversionEngines.isEmpty ? nil : conversionEngines.removeFirst()
+            }
+            guard let first = nextAttempt() else { throw SessionError.playback(.unsupported("no engine for this stream")) }
+            engine = first
+            let sidecars = quality.isOriginal ? sidecars(for: part) : []
+            var next: any PlayerAdapter
+            while true {
+                do {
+                    next = try makePlayer(engine)
+                    standby = next
+                    created(next)
+                    try await next.load(PlayerSource(source: source, sidecarSubtitles: sidecars, plan: plan,
+                                                     videoAspectRatio: videoAspectRatio), startAt: position)
+                    break
+                } catch let error as PlaybackError {
+                    standby?.stop()
+                    standby = nil
+                    try Task.checkCancellation()   // cancelled: no fallback
+                    environment.device.engines.remove(engine)
+                    guard error.allowsEngineFallback, let following = nextAttempt(), following != engine else {
+                        throw SessionError.playback(error)
+                    }
+                    Self.logger.error("\(engine.rawValue, privacy: .public) couldn't open the new stream (\(String(describing: error), privacy: .public)); trying \(following.rawValue, privacy: .public)")
+                    engine = following
+                }
+            }
             try Task.checkCancellation()
             if let plan {
                 // A conversion has its tracks burned in; the original gets the chosen ones.
@@ -1004,8 +1079,16 @@ extension PlaybackSession: QualitySwitchHost {
             }
             next.setSubtitleStyle(subtitleStyle)
             if let subtitleCanvasSize { next.setSubtitleCanvasSize(subtitleCanvasSize) }
+            let events = StandbyEvents()
+            let stream = next.events
+            events.task = Task { [weak self, events] in
+                for await event in stream {
+                    guard let self, !Task.isCancelled else { return }
+                    if events.isLive { await self.handle(event) }
+                }
+            }
             return StandbyStream(quality: quality, player: next, plan: plan, transcode: transcode,
-                                 playSessionID: source.playSessionID)
+                                 playSessionID: source.playSessionID, events: events)
         } catch {
             standby?.stop()
             if let transcode { await backend.stopTranscode(transcode) }
@@ -1016,28 +1099,56 @@ extension PlaybackSession: QualitySwitchHost {
     func install(_ standby: StandbyStream, play: Bool) {
         guard let old = player else { return }
         let next = standby.player
-        // It has been loading ahead at this point: no wait to judge its buffer (a spinner's flash).
-        if play { next.playImmediately() }
-        old.stop()
-        if let previous = swapTranscode(standby.transcode) {
-            let backend = backend
-            Task { await backend.stopTranscode(previous) }
+        if play {
+            // Normally playing already (the handover started it in step). Otherwise no wait to judge
+            // its buffer: it has been loading ahead at this point.
+            if next.state != .playing { next.playImmediately() }
+        } else if next.state == .playing {
+            next.pause()
         }
+        // Sound moves over in the same instant; the picture as soon as the view puts the new layer
+        // on top. The old stream plays on, silent, until then (stopped now, its layer would go
+        // black on top of the new one for a frame).
+        next.setHandoverMuted(false)
+        _ = next.setCatchUpRate(1)
+        retire(old, transcode: swapTranscode(standby.transcode))
         playbackSessionID = standby.playSessionID
         player = next
         engine = next.engine
         plan = standby.plan
         state = next.state
-        currentTime = next.currentTime
+        currentTime = next.preciseTime
+        // Its `.duration` event came while it was a standby, and was dropped with the backlog.
+        if let length = next.duration { duration = length }
         subtitle = nil
         if let part {
             let offered = standby.plan.map { Set($0.subtitles.offered) }
             subtitleStreams = part.streams.filter { $0.kind == .subtitle && offered?.contains($0.id) != false }
         }
-        observe(next)
+        // Its events from here on; the backlog has been dropped (`StandbyEvents`).
+        eventTask?.cancel()
+        if starting == nil { seekTarget = nil }
+        standby.events.isLive = true
+        eventTask = standby.events.task
+    }
+
+    /// How long a replaced stream plays on, muted, before it stops: past the view's next update,
+    /// which takes its layer out.
+    static let retireDelay: TimeInterval = 0.5
+
+    /// Mutes `old` and stops it (and its conversion) once its layer is off screen.
+    private func retire(_ old: any PlayerAdapter, transcode: PlaybackSource?) {
+        old.setHandoverMuted(true)
+        let backend = backend
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.retireDelay))
+            old.stop()
+            if let transcode { await backend.stopTranscode(transcode) }
+        }
     }
 
     func discard(_ standby: StandbyStream) {
+        standby.events.task?.cancel()
         standby.player.stop()
         if let transcode = standby.transcode {
             let backend = backend

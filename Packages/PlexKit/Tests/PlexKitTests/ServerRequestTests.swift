@@ -35,6 +35,8 @@ import Testing
     @Test func detailAsksForMarkersAndChapters() {
         #expect(url(PlexServerAPI.Endpoint.metadata(api, ratingKey: "3688")) ==
                 "https://pms.test:32400/library/metadata/3688?includeMarkers=1&includeChapters=1")
+        #expect(url(PlexServerAPI.Endpoint.metadata(api, ratingKey: "3688", extras: true)) ==
+                "https://pms.test:32400/library/metadata/3688?includeMarkers=1&includeChapters=1&includeExtras=1&includeReviews=1")
     }
 
     @Test func children() {

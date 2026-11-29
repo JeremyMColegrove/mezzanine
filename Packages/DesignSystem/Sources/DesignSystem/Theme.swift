@@ -1,19 +1,44 @@
 import SwiftUI
 
-/// Shared visual tokens. Components (posters, rows, hero banner) arrive with the screens that use them.
+/// Shared visual tokens that don't depend on screen size. Colours live in `Palette`; sizes that
+/// change with the screen live in `Metrics`.
 public enum Theme {
-    public enum Spacing {
-        public static let small: CGFloat = 8
-        public static let medium: CGFloat = 16
-        public static let large: CGFloat = 32
-    }
-
     /// Poster artwork is 2:3 across Plex libraries.
     public static let posterAspectRatio: CGFloat = 2.0 / 3.0
-
     /// Episode stills and backdrops.
     public static let landscapeAspectRatio: CGFloat = 16.0 / 9.0
-    public static let cornerRadius: CGFloat = 8
 
-    public static let accent = Color(red: 0.90, green: 0.63, blue: 0.05)
+    /// The 4-point spacing scale: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64.
+    public enum Spacing {
+        public static let xxSmall: CGFloat = 4
+        public static let xSmall: CGFloat = 8
+        public static let small: CGFloat = 12
+        public static let medium: CGFloat = 16
+        public static let large: CGFloat = 24
+        public static let xLarge: CGFloat = 32
+        public static let xxLarge: CGFloat = 48
+        public static let huge: CGFloat = 64
+    }
+}
+
+/// Timings, from the approved mockups. Reduce Motion swaps movement for crossfades (`Motion.focus(reduced:)`).
+public enum Motion {
+    /// Focus changes on cards and buttons.
+    public static let focus = Animation.spring(duration: 0.18, bounce: 0.15)
+    /// Hero backdrop crossfade between featured titles.
+    public static let heroCrossfade = Animation.easeInOut(duration: 0.6)
+    /// How long the hero shows one title before moving to the next.
+    public static let heroInterval: Duration = .seconds(9)
+    /// Player chrome fading in and out.
+    public static let chromeFade = Animation.easeInOut(duration: 0.3)
+    /// Player chrome hides after this long without input.
+    public static let chromeIdle: Duration = .seconds(4)
+    /// The launch logo.
+    public static let logoDuration: Duration = .seconds(2)
+    /// Images appearing once loaded.
+    public static let imageFade = Animation.easeOut(duration: 0.2)
+
+    public static func focus(reduced: Bool) -> Animation {
+        reduced ? .easeInOut(duration: 0.12) : focus
+    }
 }

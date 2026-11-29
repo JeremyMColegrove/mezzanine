@@ -1,0 +1,235 @@
+import AppCore
+import DesignSystem
+import MediaCore
+import SwiftUI
+
+/// Home: a full-bleed hero cycling through a few new titles, then Continue Watching, Up Next and
+/// Recently Added. Continue Watching and Up Next tiles play straight away; posters open their page.
+///
+/// The rows live on `LibraryModel.home`, which loads them while the launch logo shows and on every
+/// cache change, so Home appears with its content (and keeps it across tabs). Until the first read
+/// finishes, placeholders of the same size hold the hero and rows in place.
+struct HomeScreen: View {
+    let library: LibraryModel
+    @Environment(\.metrics) private var metrics
+    @Environment(\.pageTopInset) private var pageTopInset
+
+    private var model: HomeModel { library.home }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let heroHeight = max(320, geometry.size.height * metrics.heroHeightFraction)
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: metrics.rowSpacing) {
+                    if !model.hasLoaded {
+                        HomeSkeleton(heroHeight: heroHeight)
+                    } else if !model.featured.isEmpty {
+                        HeroCarousel(items: model.featured, height: heroHeight)
+                    } else {
+                        // No hero: the rows start below the top bar.
+                        Color.clear.frame(height: max(metrics.layout == .tv ? 140 : 80, pageTopInset + 12))
+                    }
+                    ForEach(model.rows) { row in
+                        HomeRow(row: row)
+                    }
+                    if model.hasLoaded && model.rows.isEmpty {
+                        StatusPanel(systemImage: "sparkles.tv", title: "Nothing Here Yet",
+                                    message: "Titles appear here once your libraries have synced.")
+                            .frame(height: 360)
+                    }
+                }
+                .padding(.bottom, metrics.screenMarginVertical * 2)
+            }
+            .scrollIndicators(.hidden)
+            .reportsScrollOffset()
+            .ignoresSafeArea(edges: .top)
+            #if os(tvOS)
+            // The scroll view would otherwise inset its content by the TV's side margins again.
+            .contentMargins(.horizontal, 0, for: .scrollContent)
+            .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+            #endif
+        }
+    }
+}
+
+/// Home before its first read: the hero's space and two rows of placeholders.
+private struct HomeSkeleton: View {
+    let heroHeight: CGFloat
+    @Environment(\.metrics) private var metrics
+
+    var body: some View {
+        BackdropView(url: nil, ambient: nil, leadingFade: metrics.layout != .compact)
+            .frame(height: heroHeight)
+            .frame(maxWidth: .infinity)
+        ShelfSkeleton(cardWidth: metrics.landscapeCardWidth, aspectRatio: Theme.landscapeAspectRatio)
+        ShelfSkeleton(cardWidth: metrics.posterWidth, aspectRatio: Theme.posterAspectRatio)
+    }
+}
+
+/// One featured title at a time, crossfading every few seconds (paused while its buttons have focus).
+private struct HeroCarousel: View {
+    let items: [MediaItem]
+    let height: CGFloat
+    @State private var index = 0
+    @FocusState private var focusedButton: HeroButton?
+    @Environment(LibraryModel.self) private var library
+    @Environment(\.metrics) private var metrics
+    @Environment(\.openRoute) private var openRoute
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pageTopInset) private var pageTopInset
+
+    enum HeroButton: Hashable { case play, info }
+
+    var body: some View {
+        let item = items[min(index, items.count - 1)]
+        ZStack(alignment: .bottomLeading) {
+            BackdropView(url: library.imageURL(item.backdrop, serverID: item.id.serverID, width: metrics.pixels(1920), height: metrics.pixels(1080)),
+                         ambient: item.ambientColors?.swiftUIColors, leadingFade: metrics.layout != .compact)
+                .id(item.id)
+                .transition(.opacity)
+            VStack(alignment: metrics.layout == .compact ? .center : .leading, spacing: metrics.bodySize * 0.7) {
+                TitleLogo(title: item.title,
+                          logoURL: library.imageURL(item.logo, serverID: item.id.serverID, width: metrics.pixels(800), height: metrics.pixels(300)),
+                          maxHeight: metrics.layout == .tv ? 200 : metrics.layout == .regular ? 120 : 90)
+                    .frame(maxWidth: metrics.layout == .compact ? 300 : metrics.heroTextWidth * 0.8,
+                           alignment: metrics.layout == .compact ? .center : .leading)
+                MetadataLine(ItemText.metadataLine(item) + [ItemText.genres(item)].compactMap(\.self),
+                             badges: ItemText.titleBadges(item))
+                if metrics.layout != .compact, let summary = item.summary, !summary.isEmpty {
+                    Text(summary)
+                        .textRole(.body)
+                        .foregroundStyle(Palette.textBody)
+                        .lineLimit(3)
+                        .frame(maxWidth: metrics.heroTextWidth, alignment: .leading)
+                }
+                HStack(spacing: metrics.cardSpacing * 0.5) {
+                    Button { library.playTitle(item) } label: { Label("Play", systemImage: "play.fill") }
+                        .buttonStyle(ActionButtonStyle(.primary, fillsWidth: metrics.layout == .compact))
+                        .focused($focusedButton, equals: .play)
+                    Button { openRoute(.item(item.id)) } label: { Label("More Info", systemImage: "info.circle") }
+                        .buttonStyle(ActionButtonStyle(.secondary, fillsWidth: metrics.layout == .compact))
+                        .focused($focusedButton, equals: .info)
+                }
+                .padding(.top, metrics.bodySize * 0.3)
+                .focusGroup()
+                if items.count > 1 {
+                    PageDots(count: items.count, index: index)
+                }
+            }
+            .padding(.horizontal, metrics.screenMargin)
+            .padding(.bottom, metrics.rowSpacing * 0.5)
+            // Never under the top bar: a short window grows the hero instead.
+            .padding(.top, pageTopInset)
+            .frame(maxWidth: .infinity, alignment: metrics.layout == .compact ? .center : .leading)
+        }
+        .frame(minHeight: height)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.heroCrossfade, value: index)
+        .task(id: focusedButton == nil) {
+            guard items.count > 1 else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Motion.heroInterval)
+                guard !Task.isCancelled, focusedButton == nil else { return }
+                index = (index + 1) % items.count
+            }
+        }
+        .onChange(of: items.map(\.id)) { index = 0 }
+        // The next title's pictures load while this one shows, so the crossfade has them.
+        .task(id: index) { library.prefetchHero(items[(index + 1) % items.count], metrics: metrics) }
+    }
+}
+
+extension LibraryModel {
+    /// Loads a hero title's backdrop and logo into the memory cache (needs its server connected).
+    func prefetchHero(_ item: MediaItem, metrics: Metrics) {
+        BackdropView.prefetch(imageURL(item.backdrop, serverID: item.id.serverID, width: metrics.pixels(1920), height: metrics.pixels(1080)),
+                              metrics: metrics)
+        TitleLogo.prefetch(imageURL(item.logo, serverID: item.id.serverID, width: metrics.pixels(800), height: metrics.pixels(300)),
+                           metrics: metrics)
+    }
+}
+
+private struct PageDots: View {
+    let count: Int
+    let index: Int
+    @Environment(\.metrics) private var metrics
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<count, id: \.self) { dot in
+                Capsule()
+                    .fill(dot == index ? Palette.text : Palette.text.opacity(0.35))
+                    .frame(width: dot == index ? metrics.captionSize * 1.2 : metrics.captionSize * 0.45, height: metrics.captionSize * 0.26)
+            }
+        }
+        .padding(.top, metrics.captionSize * 0.4)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct HomeRow: View {
+    let row: HomeModel.Row
+    @Environment(\.metrics) private var metrics
+
+    var body: some View {
+        switch row.style {
+        case .landscape:
+            Shelf(row.title, data: row.items, cardWidth: metrics.landscapeCardWidth) { item in
+                ResumeTile(item: item)
+            }
+        case .poster:
+            Shelf(row.title, data: row.items, cardWidth: metrics.posterWidth) { item in
+                PosterLink(item: item)
+            }
+        }
+    }
+}
+
+/// Continue Watching / Up Next: plays at once (resuming). Its page and other actions are in the
+/// context menu (long press on TV and iPhone, right-click or Control-click on the Mac).
+struct ResumeTile: View {
+    let item: MediaItem
+    @Environment(LibraryModel.self) private var library
+    @Environment(\.metrics) private var metrics
+    @Environment(\.openRoute) private var openRoute
+
+    var body: some View {
+        Button { library.play(PlayRequest(item: item.id)) } label: {
+            LandscapeCard(title: ItemText.tileTitle(item), caption: ItemText.tileCaption(item),
+                          imageURL: library.imageURL(item.primaryImage ?? item.backdrop, serverID: item.id.serverID, width: metrics.pixels(640), height: metrics.pixels(360)),
+                          progress: ItemText.progress(item))
+        }
+        .buttonStyle(TileButtonStyle())
+        .contextMenu {
+            Button { openRoute(.item(item.id)) } label: { Label("Go to Page", systemImage: "info.circle") }
+            if let show = item.grandparentID {
+                Button { openRoute(.item(show)) } label: { Label("Go to Show", systemImage: "tv") }
+            }
+            Button { library.play(PlayRequest(item: item.id, startAt: 0)) } label: {
+                Label("Play from Beginning", systemImage: "backward.end")
+            }
+        }
+        .accessibilityHint("Plays. More actions in the context menu.")
+    }
+}
+
+/// A poster that opens its title's page.
+struct PosterLink: View {
+    let item: MediaItem
+    @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        NavigationLink(value: Route.item(item.id)) {
+            ItemPoster(item: item)
+        }
+        .buttonStyle(TileButtonStyle())
+    }
+}
+
+extension AmbientColors {
+    /// Top-left, top-right, bottom-left, bottom-right, for `AmbientBackground`.
+    var swiftUIColors: [Color] {
+        [topLeft, topRight, bottomLeft, bottomRight].map { Palette.color(red: $0.red, green: $0.green, blue: $0.blue) }
+    }
+}

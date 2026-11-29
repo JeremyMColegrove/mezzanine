@@ -50,6 +50,13 @@ public actor ImagePipeline {
         return image
     }
 
+    /// Starts loading `url` into the memory cache (hero artwork before it shows). Low priority: it
+    /// never holds up an image that is on screen.
+    public nonisolated func prefetch(_ url: URL, maxPixelSize: Int) {
+        guard cachedImage(for: url, maxPixelSize: maxPixelSize) == nil else { return }
+        Task(priority: .utility) { _ = await self.image(for: url, maxPixelSize: maxPixelSize) }
+    }
+
     /// The memory-cached image, without waiting (to draw a cached poster in the first frame).
     public nonisolated func cachedImage(for url: URL, maxPixelSize: Int) -> CGImage? {
         memory.object(forKey: Self.key(url, maxPixelSize) as NSURL)?.image

@@ -12,7 +12,7 @@ LOGS="$ROOT/.build/test-logs"
 DERIVED="$ROOT/.build/DerivedData"
 mkdir -p "$LOGS"
 
-PACKAGES=(MediaCore PlexKit DesignSystem LibraryStore PlaybackPlanner PlaybackKit AppCore)
+PACKAGES=(MediaCore PlexKit DesignSystem LibraryStore PlaybackPlanner PlaybackKit AppCore AppUI)
 [[ -n "${ONLY:-}" ]] && PACKAGES=("$ONLY")
 
 FAILED=()
@@ -60,7 +60,7 @@ done
 if [[ -z "${SKIP_APPS:-}" && -z "${ONLY:-}" ]]; then
   echo "== Apps"
   step "xcodegen generate"                bash -c "cd '$ROOT' && xcodegen generate --quiet"
-  for spec in "MacApp|generic/platform=macOS" "TVApp|generic/platform=tvOS Simulator"; do
+  for spec in "MacApp|generic/platform=macOS" "TVApp|generic/platform=tvOS Simulator" "iOSApp|generic/platform=iOS Simulator"; do
     scheme="${spec%%|*}"; dest="${spec#*|}"
     step "$scheme: build ($dest)" bash -c "cd '$ROOT' && xcodebuild build -project Streamarr.xcodeproj \
       -scheme '$scheme' -destination '$dest' -derivedDataPath '$DERIVED/apps' -quiet CODE_SIGNING_ALLOWED=NO"

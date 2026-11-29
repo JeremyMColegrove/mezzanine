@@ -119,8 +119,16 @@ struct PlexServerAPI: MediaServerBackend {
     }
 
     func item(_ id: ItemID) async throws -> MediaItemDetail {
+        try await item(id, extras: false)
+    }
+
+    func itemWithExtras(_ id: ItemID) async throws -> MediaItemDetail {
+        try await item(id, extras: true)
+    }
+
+    private func item(_ id: ItemID, extras: Bool) async throws -> MediaItemDetail {
         let response = try await http.decode(ContainerResponse<MetadataContainer>.self,
-                                             from: Endpoint.metadata(self, ratingKey: id.key), using: JSONDecoder())
+                                             from: Endpoint.metadata(self, ratingKey: id.key, extras: extras), using: JSONDecoder())
         guard let dto = (response.MediaContainer.Metadata ?? []).compactValues().first else { throw MediaError.notFound }
         return dto.detail(serverID: serverID)
     }
@@ -241,11 +249,13 @@ struct PlexServerAPI: MediaServerBackend {
             return request(api, "/library/sections/\(library.id)/all", query)
         }
 
-        static func metadata(_ api: PlexServerAPI, ratingKey: String) -> PlexRequest {
-            request(api, "/library/metadata/\(ratingKey)", [
-                URLQueryItem(name: "includeMarkers", value: "1"),
-                URLQueryItem(name: "includeChapters", value: "1"),
-            ])
+        /// `extras`: trailers, featurettes and reviews too (the detail screen; playing doesn't need them).
+        static func metadata(_ api: PlexServerAPI, ratingKey: String, extras: Bool = false) -> PlexRequest {
+            var query = [URLQueryItem(name: "includeMarkers", value: "1"), URLQueryItem(name: "includeChapters", value: "1")]
+            if extras {
+                query += [URLQueryItem(name: "includeExtras", value: "1"), URLQueryItem(name: "includeReviews", value: "1")]
+            }
+            return request(api, "/library/metadata/\(ratingKey)", query)
         }
 
         static func children(_ api: PlexServerAPI, ratingKey: String) -> PlexRequest {

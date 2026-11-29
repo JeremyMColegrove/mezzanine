@@ -16,15 +16,15 @@ check() {
   [[ -n "$hits" ]] && fail "$description" "$hits"
 }
 
-OUTSIDE_PLEXKIT=(Packages/MediaCore/Sources Packages/LibraryStore/Sources Packages/PlaybackPlanner/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
-OUTSIDE_PLAYBACKKIT=(Packages/MediaCore/Sources Packages/PlaybackPlanner/Sources Packages/PlexKit/Sources Packages/LibraryStore/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps)
+OUTSIDE_PLEXKIT=(Packages/MediaCore/Sources Packages/LibraryStore/Sources Packages/PlaybackPlanner/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Packages/AppUI/Sources Apps)
+OUTSIDE_PLAYBACKKIT=(Packages/MediaCore/Sources Packages/PlaybackPlanner/Sources Packages/PlexKit/Sources Packages/LibraryStore/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Packages/AppUI/Sources Apps)
 
 # Rule 2: only PlexKit knows about Plex URLs and headers.
 check "Plex headers/hosts outside PlexKit" 'X-Plex-|plex\.tv|plex\.direct|/library/(sections|metadata|parts)' "${OUTSIDE_PLEXKIT[@]}"
 
 # Backends are adapters: only AppCore's composition root picks one. Everything else uses MediaCore,
 # so adding a backend (e.g. JellyfinKit) touches only that backend's package and Composition/.
-hits=$(grep -rnE --include='*.swift' '^\s*(@testable\s+)?import\s+PlexKit\b' Packages/MediaCore Packages/LibraryStore Packages/PlaybackKit Packages/DesignSystem Packages/AppCore/Sources Apps 2>/dev/null \
+hits=$(grep -rnE --include='*.swift' '^\s*(@testable\s+)?import\s+PlexKit\b' Packages/MediaCore Packages/LibraryStore Packages/PlaybackKit Packages/DesignSystem Packages/AppUI Packages/AppCore/Sources Apps 2>/dev/null \
   | grep -v '^Packages/AppCore/Sources/AppCore/Composition/' || true)
 [[ -n "$hits" ]] && fail "a backend imported outside AppCore/Composition" "$hits"
 
@@ -41,7 +41,7 @@ hits=$(grep -rnE --include='*.swift' '^\s*(@preconcurrency\s+|@_exported\s+|@tes
 [[ -n "$hits" ]] && fail "PlaybackPlanner imports something other than Foundation/MediaCore" "$hits"
 
 # Storage stays in LibraryStore.
-check "GRDB imported outside LibraryStore" '^\s*import\s+GRDB\b' Packages/PlexKit/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Apps
+check "GRDB imported outside LibraryStore" '^\s*import\s+GRDB\b' Packages/PlexKit/Sources Packages/PlaybackKit/Sources Packages/AppCore/Sources Packages/DesignSystem/Sources Packages/AppUI/Sources Apps
 
 # Rule 4: shared packages are platform-neutral. AppKit/UIKit only in files under a `Platform/`
 # directory, and those files must guard the import with #if os(...)/canImport(...).
@@ -50,6 +50,13 @@ hits=$(grep -rlE --include='*.swift' '^\s*import\s+(AppKit|UIKit)\b' Packages/*/
 for file in $(grep -rlE --include='*.swift' '^\s*import\s+(AppKit|UIKit)\b' Packages/*/Sources 2>/dev/null | grep '/Platform/' || true); do
   grep -qE '^\s*#if\s+(os\(|canImport\()' "$file" || fail "unguarded AppKit/UIKit import" "$file"
 done
+
+# M5.5: every colour comes from DesignSystem's Palette (owner: one place to adjust them). Screens and
+# components name Palette colours; only Palette.swift spells out values.
+hits=$(grep -rnE --include='*.swift' 'Color\((hex:|red:|white:|\.sRGB)|Color\.(orange|red|yellow|green|blue|purple|pink|gray)\b|[(,][[:space:]]*\.(orange|red|yellow|green|blue|purple|pink|gray)[[:space:]]*[),]' \
+  Packages/DesignSystem/Sources Packages/AppUI/Sources Apps 2>/dev/null \
+  | grep -v 'DesignSystem/Theme/Palette.swift' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+[[ -n "$hits" ]] && fail "a colour outside Palette.swift" "$hits"
 
 # Rule 6: no tokens committed in fixtures.
 hits=$(grep -rnE 'X-Plex-Token=[A-Za-z0-9_-]{8,}|"(authToken|accessToken)"\s*:\s*"[A-Za-z0-9_-]{8,}"' Fixtures/plex 2>/dev/null | grep -v 'REDACTED' || true)

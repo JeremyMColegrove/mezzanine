@@ -2,8 +2,33 @@
   "chapters" : [
 
   ],
+  "extras" : [
+
+  ],
   "item" : {
     "addedAt" : "2026-09-01T21:27:18Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.054901960784313725,
+        "green" : 0.23137254901960785,
+        "red" : 0.06666666666666667
+      },
+      "bottomRight" : {
+        "blue" : 0.12549019607843137,
+        "green" : 0.2784313725490196,
+        "red" : 0.1411764705882353
+      },
+      "topLeft" : {
+        "blue" : 0.10980392156862745,
+        "green" : 0.20392156862745098,
+        "red" : 0.09019607843137255
+      },
+      "topRight" : {
+        "blue" : 0.12549019607843137,
+        "green" : 0.23921568627450981,
+        "red" : 0.10980392156862745
+      }
+    },
     "backdrop" : "/library/metadata/3343/art/1788505266",
     "cast" : [
 
@@ -52,6 +77,7 @@
             "container" : "mkv",
             "duration" : 43.544,
             "file" : "REDACTED-file-1",
+            "hasPreviewThumbnails" : false,
             "id" : "3",
             "key" : "/library/parts/5384/1788298038/file.mkv",
             "size" : 191857886,
@@ -139,6 +165,9 @@
     "year" : 2023
   },
   "markers" : [
+
+  ],
+  "reviews" : [
 
   ]
 }

@@ -5,13 +5,16 @@ import SwiftUI
 public struct RemoteImage<Placeholder: View>: View {
     let url: URL?
     let maxPixelSize: Int
+    let contentMode: ContentMode
     let placeholder: Placeholder
     @State private var image: CGImage?
     @State private var loadedURL: URL?
 
-    public init(url: URL?, maxPixelSize: Int, @ViewBuilder placeholder: () -> Placeholder) {
+    /// `contentMode` `.fit` for title logos (transparent PNGs); `.fill` for artwork.
+    public init(url: URL?, maxPixelSize: Int, contentMode: ContentMode = .fill, @ViewBuilder placeholder: () -> Placeholder) {
         self.url = url
         self.maxPixelSize = maxPixelSize
+        self.contentMode = contentMode
         self.placeholder = placeholder()
     }
 
@@ -20,7 +23,7 @@ public struct RemoteImage<Placeholder: View>: View {
             if let image = currentImage {
                 Image(decorative: image, scale: 1)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: contentMode)
                     .transition(.opacity)
             } else {
                 placeholder
@@ -35,7 +38,7 @@ public struct RemoteImage<Placeholder: View>: View {
             guard image == nil || loadedURL != url else { return }
             let loaded = await ImagePipeline.shared.image(for: url, maxPixelSize: maxPixelSize)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(Motion.imageFade) {
                 image = loaded
                 loadedURL = url
             }
@@ -55,6 +58,13 @@ public extension RemoteImage where Placeholder == ArtworkPlaceholder {
     }
 }
 
+public extension RemoteImage where Placeholder == Color {
+    /// Nothing while loading (title logos: the title text shows instead until then).
+    init(logo url: URL?, maxPixelSize: Int) {
+        self.init(url: url, maxPixelSize: maxPixelSize, contentMode: .fit) { Color.clear }
+    }
+}
+
 /// A quiet tile for missing artwork.
 public struct ArtworkPlaceholder: View {
     let systemImage: String
@@ -65,10 +75,10 @@ public struct ArtworkPlaceholder: View {
 
     public var body: some View {
         ZStack {
-            Rectangle().fill(.quaternary)
+            Rectangle().fill(Palette.artworkPlaceholder)
             Image(systemName: systemImage)
                 .font(.system(size: 28, weight: .light))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Palette.textTertiary)
         }
     }
 }
@@ -76,6 +86,7 @@ public struct ArtworkPlaceholder: View {
 /// A thin bar showing how much has been watched.
 public struct WatchProgressBar: View {
     let fraction: Double
+    @Environment(\.metrics) private var metrics
 
     public init(_ fraction: Double) {
         self.fraction = fraction
@@ -84,32 +95,44 @@ public struct WatchProgressBar: View {
     public var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                Capsule().fill(.black.opacity(0.55))
-                Capsule().fill(Theme.accent)
+                Rectangle().fill(Color.black.opacity(0.5))
+                Rectangle().fill(Palette.accent)
                     .frame(width: max(3, geometry.size.width * min(1, max(0, fraction))))
             }
         }
-        .frame(height: 4)
+        .frame(height: metrics.progressHeight)
         .accessibilityElement()
         .accessibilityLabel("\(Int((fraction * 100).rounded())) percent watched")
     }
 }
 
-/// A small label such as "4K", "Dolby Vision" or "Atmos".
+/// A small label such as "4K", "DOLBY VISION" or "ATMOS". 4K/8K are filled; the rest outlined.
 public struct MediaBadge: View {
     let text: String
+    @Environment(\.metrics) private var metrics
 
     public init(_ text: String) {
         self.text = text
     }
 
+    private var filled: Bool { text == "4K" || text == "8K" }
+
     public var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.secondary.opacity(0.6), lineWidth: 1))
-            .foregroundStyle(.secondary)
+        Text(text.uppercased())
+            .font(.system(size: metrics.badgeSize, weight: .bold))
+            .tracking(0.3)
+            .lineLimit(1)
+            .padding(.horizontal, metrics.badgeSize * 0.5)
+            .padding(.vertical, metrics.badgeSize * 0.2)
+            .foregroundStyle(filled ? Palette.onPrimary : Palette.text)
+            .background {
+                if filled {
+                    RoundedRectangle(cornerRadius: metrics.badgeRadius).fill(Palette.text)
+                } else {
+                    RoundedRectangle(cornerRadius: metrics.badgeRadius).strokeBorder(Palette.text.opacity(0.8), lineWidth: 1.5)
+                }
+            }
+            .fixedSize()
     }
 }
 
@@ -128,18 +151,77 @@ public struct UnwatchedMark: View {
                     .font(.caption2.weight(.bold).monospacedDigit())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(Theme.accent))
+                    .background(Capsule().fill(Palette.accent))
             } else {
-                Circle().fill(Theme.accent).frame(width: 10, height: 10)
+                Circle().fill(Palette.accent).frame(width: 10, height: 10)
             }
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(Palette.onAccent)
         .shadow(radius: 2)
         .accessibilityLabel(count.map { "\($0) unwatched" } ?? "Unwatched")
     }
 }
 
-/// A poster with its title underneath: the unit of every grid and row.
+/// A watched tick on episode stills.
+public struct WatchedMark: View {
+    @Environment(\.metrics) private var metrics
+
+    public init() {}
+
+    public var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: metrics.captionSize * 0.8, weight: .bold))
+            .foregroundStyle(Palette.text)
+            .frame(width: metrics.captionSize * 1.6, height: metrics.captionSize * 1.6)
+            .background(Palette.background.opacity(0.75), in: Circle())
+            .accessibilityLabel("Watched")
+    }
+}
+
+/// Artwork with the app's corner radius, an optional progress bar and corner marks: the picture
+/// part of every card.
+public struct CardArtwork: View {
+    let imageURL: URL?
+    let aspectRatio: CGFloat
+    let maxPixelSize: Int
+    let progress: Double?
+    let unwatched: Bool
+    let unwatchedCount: Int?
+    let watched: Bool
+    let systemImage: String
+    @Environment(\.metrics) private var metrics
+
+    public init(imageURL: URL?, aspectRatio: CGFloat, maxPixelSize: Int, progress: Double? = nil, unwatched: Bool = false,
+                unwatchedCount: Int? = nil, watched: Bool = false, systemImage: String = "film") {
+        self.imageURL = imageURL
+        self.aspectRatio = aspectRatio
+        self.maxPixelSize = maxPixelSize
+        self.progress = progress
+        self.unwatched = unwatched
+        self.unwatchedCount = unwatchedCount
+        self.watched = watched
+        self.systemImage = systemImage
+    }
+
+    public var body: some View {
+        Color.clear
+            .aspectRatio(aspectRatio, contentMode: .fit)
+            .overlay { RemoteImage(url: imageURL, maxPixelSize: metrics.pixels(maxPixelSize), systemImage: systemImage) }
+            .overlay(alignment: .topTrailing) {
+                if unwatched {
+                    UnwatchedMark(count: unwatchedCount).padding(metrics.cardRadius * 0.6)
+                } else if watched {
+                    WatchedMark().padding(metrics.cardRadius)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let progress { WatchProgressBar(progress) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: metrics.cardRadius))
+    }
+}
+
+/// A poster with its title underneath: the unit of every grid and poster row.
 public struct PosterCard: View {
     let title: String
     let caption: String?
@@ -149,9 +231,12 @@ public struct PosterCard: View {
     let unwatchedCount: Int?
     let aspectRatio: CGFloat
     let maxPixelSize: Int
+    let showsTitle: Bool
+    @Environment(\.metrics) private var metrics
 
     public init(title: String, caption: String?, imageURL: URL?, progress: Double? = nil, unwatched: Bool = false,
-                unwatchedCount: Int? = nil, aspectRatio: CGFloat = Theme.posterAspectRatio, maxPixelSize: Int = 480) {
+                unwatchedCount: Int? = nil, aspectRatio: CGFloat = Theme.posterAspectRatio, maxPixelSize: Int = 480,
+                showsTitle: Bool = true) {
         self.title = title
         self.caption = caption
         self.imageURL = imageURL
@@ -160,28 +245,89 @@ public struct PosterCard: View {
         self.unwatchedCount = unwatchedCount
         self.aspectRatio = aspectRatio
         self.maxPixelSize = maxPixelSize
+        self.showsTitle = showsTitle
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Color.clear
-                .aspectRatio(aspectRatio, contentMode: .fit)
-                .overlay { RemoteImage(url: imageURL, maxPixelSize: maxPixelSize) }
-                .overlay(alignment: .topTrailing) {
-                    if unwatched { UnwatchedMark(count: unwatchedCount).padding(6) }
-                }
-                .overlay(alignment: .bottom) {
-                    if let progress { WatchProgressBar(progress).padding(6) }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
-                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.callout.weight(.medium)).lineLimit(1)
-                if let caption {
-                    Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: metrics.captionSize * 0.5) {
+            CardArtwork(imageURL: imageURL, aspectRatio: aspectRatio, maxPixelSize: maxPixelSize, progress: progress,
+                        unwatched: unwatched, unwatchedCount: unwatchedCount)
+                .cardFocusTarget()
+            if showsTitle {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: metrics.captionSize + 1, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                    if let caption {
+                        Text(caption).font(.system(size: metrics.captionSize)).foregroundStyle(Palette.textTertiary).lineLimit(1)
+                    }
                 }
             }
         }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A 16:9 still with progress, title and caption: Continue Watching, episodes, extras.
+public struct LandscapeCard: View {
+    let title: String
+    let caption: String?
+    let imageURL: URL?
+    let progress: Double?
+    let watched: Bool
+    let maxPixelSize: Int
+    @Environment(\.metrics) private var metrics
+
+    public init(title: String, caption: String?, imageURL: URL?, progress: Double? = nil, watched: Bool = false, maxPixelSize: Int = 640) {
+        self.title = title
+        self.caption = caption
+        self.imageURL = imageURL
+        self.progress = progress
+        self.watched = watched
+        self.maxPixelSize = maxPixelSize
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: metrics.captionSize * 0.5) {
+            CardArtwork(imageURL: imageURL, aspectRatio: Theme.landscapeAspectRatio, maxPixelSize: maxPixelSize,
+                        progress: progress, watched: watched, systemImage: "play.rectangle")
+                .cardFocusTarget()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: metrics.captionSize + 1, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                if let caption, !caption.isEmpty {
+                    Text(caption).font(.system(size: metrics.captionSize)).foregroundStyle(Palette.textTertiary).lineLimit(1)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A cast or crew member: round photo, name, role.
+public struct PersonCard: View {
+    let name: String
+    let role: String?
+    let imageURL: URL?
+    @Environment(\.metrics) private var metrics
+
+    public init(name: String, role: String?, imageURL: URL?) {
+        self.name = name
+        self.role = role
+        self.imageURL = imageURL
+    }
+
+    public var body: some View {
+        VStack(spacing: metrics.captionSize * 0.4) {
+            Color.clear
+                .frame(width: metrics.castImageSize, height: metrics.castImageSize)
+                .overlay { RemoteImage(url: imageURL, maxPixelSize: Int(metrics.castImageSize * 2), systemImage: "person.fill") }
+                .clipShape(Circle())
+                .cardFocusTarget(shape: .circle)
+            Text(name).font(.system(size: metrics.captionSize, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+            if let role, !role.isEmpty {
+                Text(role).font(.system(size: metrics.captionSize - 1)).foregroundStyle(Palette.textTertiary).lineLimit(1)
+            }
+        }
+        .frame(width: metrics.castImageSize * 1.25)
+        .multilineTextAlignment(.center)
         .accessibilityElement(children: .combine)
     }
 }

@@ -139,9 +139,10 @@ public final class NativeEngine: PlayerAdapter {
     public func load(_ source: PlayerSource, startAt: TimeInterval) async throws {
         stop()
         state = .loading
-        PlaybackAudioSession.activate()
-        compressedCodecs = Set((source.plan?.compressedAudio ?? [.ac3, .eac3]).map(\.rawValue))
         let load = loadID
+        await PlaybackAudioSession.activate()
+        guard loadID == load else { throw CancellationError() }   // replaced while loading: not an engine failure
+        compressedCodecs = Set((source.plan?.compressedAudio ?? [.ac3, .eac3]).map(\.rawValue))
         trace.removeAll()
         lastTraceLine = nil
         lastClockSample = nil
@@ -165,7 +166,7 @@ public final class NativeEngine: PlayerAdapter {
             }
         } catch {
             openWaiter = nil
-            guard self.pipeline === pipeline else { throw PlaybackError.engine("replaced while loading") }
+            guard self.pipeline === pipeline else { throw CancellationError() }   // replaced while loading: not an engine failure
             // Timed out (or failed): the demux thread may still be opening; don't let it go on
             // reading and feeding the renderers of an engine that reported failure.
             pipeline.stop()
@@ -174,7 +175,7 @@ public final class NativeEngine: PlayerAdapter {
             throw fail(error as? PlaybackError ?? .cannotOpen(error.localizedDescription))
         }
         openWaiter = nil
-        guard self.pipeline === pipeline else { throw PlaybackError.engine("replaced while loading") }
+        guard self.pipeline === pipeline else { throw CancellationError() }   // replaced while loading: not an engine failure
 
         duration = info.duration
         if let duration { continuation.yield(.duration(duration)) }
@@ -198,7 +199,7 @@ public final class NativeEngine: PlayerAdapter {
             trace.log(at: currentTime, "video layer reached its window during loading: re-sending the picture")
             await reposition(to: startAt)
         }
-        guard self.pipeline === pipeline else { throw PlaybackError.engine("replaced while loading") }
+        guard self.pipeline === pipeline else { throw CancellationError() }   // replaced while loading: not an engine failure
         if case .failed(let error) = state { throw error }
         state = .paused
     }
@@ -275,9 +276,36 @@ public final class NativeEngine: PlayerAdapter {
             return
         }
         wantsPlay = true
-        synchronizer.rate = 1
+        synchronizer.rate = playRate
         state = .playing
         trace.log(at: currentTime, "play")
+    }
+
+    /// 1, or a catch-up rate during a quality handover (`setCatchUpRate`).
+    private var playRate: Float = 1
+
+    public var preciseTime: TimeInterval {
+        let time = synchronizer.currentTime().seconds
+        return pipeline != nil && time.isFinite ? max(0, time) : currentTime
+    }
+
+    public func setHandoverMuted(_ muted: Bool) {
+        audioRenderer.volume = muted ? 0 : 1
+    }
+
+    /// Not with compressed audio: passthrough can't play at another rate. Going back to 1 works in
+    /// any state, so a stream paused mid-catch-up doesn't resume at the catch-up rate.
+    public func setCatchUpRate(_ rate: Double) -> Bool {
+        guard pipeline != nil else { return false }
+        if rate == 1 {
+            playRate = 1
+            if state == .playing { synchronizer.rate = 1 }
+            return true
+        }
+        guard state == .playing, !audioIsCompressed else { return false }
+        playRate = Float(rate)
+        synchronizer.rate = playRate
+        return true
     }
 
     public func pause() {
@@ -319,7 +347,7 @@ public final class NativeEngine: PlayerAdapter {
             // the clock would run ahead of a near-empty queue.
             let status = pipeline.status()
             if status.endOfFile || status.bufferedUntil - target >= Self.resumeAhead {
-                synchronizer.setRate(1, time: CMTime(seconds: target, preferredTimescale: 90_000))
+                synchronizer.setRate(playRate, time: CMTime(seconds: target, preferredTimescale: 90_000))
                 if state == .buffering { state = .playing }
             } else {
                 state = .buffering
@@ -365,6 +393,8 @@ public final class NativeEngine: PlayerAdapter {
         wantsPlay = false
         framesSentOutsideWindow = false
         synchronizer.setRate(0, time: .zero)
+        playRate = 1
+        audioRenderer.volume = 1
         sidecarLoader.removeAll()
         audioStreams = [:]
         embeddedSubtitles = [:]
@@ -577,7 +607,7 @@ public final class NativeEngine: PlayerAdapter {
                 state = .buffering
                 trace.log(at: currentTime, String(format: "BUFFERING: ran dry (%.2f s demuxed ahead)", status.bufferedUntil - currentTime))
             } else if state == .buffering, status.endOfFile || status.bufferedUntil - currentTime >= Self.resumeAhead {
-                synchronizer.setRate(1, time: CMTime(seconds: currentTime, preferredTimescale: 90_000))
+                synchronizer.setRate(playRate, time: CMTime(seconds: currentTime, preferredTimescale: 90_000))
                 state = .playing
                 trace.log(at: currentTime, "buffering over")
             }

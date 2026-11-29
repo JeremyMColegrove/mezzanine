@@ -1,6 +1,28 @@
 [
   {
     "addedAt" : "2026-10-04T19:08:06Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.1607843137254902,
+        "green" : 0.21176470588235294,
+        "red" : 0.4549019607843137
+      },
+      "bottomRight" : {
+        "blue" : 0.20784313725490197,
+        "green" : 0.21176470588235294,
+        "red" : 0.592156862745098
+      },
+      "topLeft" : {
+        "blue" : 0.08235294117647059,
+        "green" : 0.10980392156862745,
+        "red" : 0.27058823529411763
+      },
+      "topRight" : {
+        "blue" : 0.12549019607843137,
+        "green" : 0.1607843137254902,
+        "red" : 0.403921568627451
+      }
+    },
     "audienceRating" : 8,
     "backdrop" : "/library/metadata/3847/art/1793786818",
     "cast" : [
@@ -37,6 +59,7 @@
     },
     "index" : 1,
     "lastPlayedAt" : "2026-10-27T00:38:16Z",
+    "logo" : "/library/metadata/3847/clearLogo/1793786818",
     "media" : [
       {
         "aspectRatio" : 1.78,
@@ -53,6 +76,7 @@
             "container" : "mkv",
             "duration" : 2611.168,
             "file" : "REDACTED-file-1",
+            "hasPreviewThumbnails" : false,
             "id" : "1",
             "key" : "/library/parts/5924/1791140837/file.mkv",
             "size" : 513776697,
@@ -87,6 +111,28 @@
   },
   {
     "addedAt" : "2026-10-04T18:09:05Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.10588235294117647,
+        "green" : 0.10980392156862745,
+        "red" : 0.10196078431372549
+      },
+      "bottomRight" : {
+        "blue" : 0.08235294117647059,
+        "green" : 0.07450980392156863,
+        "red" : 0.058823529411764705
+      },
+      "topLeft" : {
+        "blue" : 0.11764705882352941,
+        "green" : 0.12549019607843137,
+        "red" : 0.10588235294117647
+      },
+      "topRight" : {
+        "blue" : 0.14901960784313725,
+        "green" : 0.15294117647058825,
+        "red" : 0.13725490196078433
+      }
+    },
     "audienceRating" : 8,
     "backdrop" : "/library/metadata/3847/art/1793786818",
     "cast" : [
@@ -128,6 +174,7 @@
     },
     "index" : 4,
     "lastPlayedAt" : "2026-10-27T02:04:17Z",
+    "logo" : "/library/metadata/3847/clearLogo/1793786818",
     "media" : [
       {
         "aspectRatio" : 1.78,
@@ -144,6 +191,7 @@
             "container" : "mkv",
             "duration" : 2461.248,
             "file" : "REDACTED-file-2",
+            "hasPreviewThumbnails" : false,
             "id" : "2",
             "key" : "/library/parts/5923/1791137308/file.mkv",
             "size" : 1868977534,

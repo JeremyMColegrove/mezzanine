@@ -109,8 +109,33 @@
       "start" : 10018.7
     }
   ],
+  "extras" : [
+
+  ],
   "item" : {
     "addedAt" : "2026-09-26T00:23:06Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.058823529411764705,
+        "green" : 0.2,
+        "red" : 0.6196078431372549
+      },
+      "bottomRight" : {
+        "blue" : 0.043137254901960784,
+        "green" : 0.11372549019607843,
+        "red" : 0.3803921568627451
+      },
+      "topLeft" : {
+        "blue" : 0.023529411764705882,
+        "green" : 0.06274509803921569,
+        "red" : 0.2784313725490196
+      },
+      "topRight" : {
+        "blue" : 0.01568627450980392,
+        "green" : 0.050980392156862744,
+        "red" : 0.19215686274509805
+      }
+    },
     "audienceRating" : 8.7,
     "backdrop" : "/library/metadata/3688/art/1790406149",
     "cast" : [
@@ -573,6 +598,7 @@
       "serverID" : "machine-1"
     },
     "lastPlayedAt" : "2026-10-15T14:25:10Z",
+    "logo" : "/library/metadata/3688/clearLogo/1790406149",
     "media" : [
       {
         "aspectRatio" : 2.35,
@@ -594,6 +620,7 @@
             "container" : "mkv",
             "duration" : 10571.582,
             "file" : "REDACTED-file-1",
+            "hasPreviewThumbnails" : false,
             "id" : "22",
             "key" : "/library/parts/5669/1790382169/file.mkv",
             "size" : 7576047910,
@@ -863,11 +890,36 @@
       }
     ],
     "primaryImage" : "REDACTED-thumb-19",
+    "ratings" : [
+      {
+        "kind" : "audience",
+        "provider" : "imdb",
+        "value" : 7.8
+      },
+      {
+        "isPositive" : true,
+        "kind" : "critic",
+        "provider" : "rottenTomatoes",
+        "value" : 8.5
+      },
+      {
+        "isPositive" : true,
+        "kind" : "audience",
+        "provider" : "rottenTomatoes",
+        "value" : 8.7
+      },
+      {
+        "kind" : "audience",
+        "provider" : "tmdb",
+        "value" : 7.7
+      }
+    ],
     "releaseDate" : "2022-03-01",
     "resumePosition" : 1399.684,
     "sortTitle" : "Batman",
     "studio" : "6th & Idaho Motion Picture Company",
     "summary" : "When a sadistic serial killer begins murdering key political figures in Gotham, the Batman is forced to investigate the city's hidden corruption and question his family's involvement.",
+    "tagline" : "Unmask the truth.",
     "title" : "REDACTED-title-1",
     "type" : "movie",
     "updatedAt" : "2026-09-26T07:02:29Z",
@@ -884,5 +936,8 @@
       "kind" : "credits",
       "start" : 10022.424
     }
+  ],
+  "reviews" : [
+
   ]
 }

@@ -276,6 +276,22 @@ public final class MPVEngine: PlayerAdapter {
         }
     }
 
+    public var preciseTime: TimeInterval {
+        guard state != .idle, state != .loading else { return currentTime }
+        return mpv.double("time-pos") ?? currentTime
+    }
+
+    public func setHandoverMuted(_ muted: Bool) {
+        mpv.setProperty("mute", flag: muted)
+    }
+
+    /// Going back to 1 works in any state (`speed` sticks across pause).
+    public func setCatchUpRate(_ rate: Double) -> Bool {
+        guard state == .playing || rate == 1 else { return false }
+        mpv.setProperty("speed", double: rate)
+        return true
+    }
+
     public func pause() {
         mpv.setProperty("pause", flag: true)
         // Exactly where it stopped, not the last time event.
@@ -296,6 +312,8 @@ public final class MPVEngine: PlayerAdapter {
 
     public func stop() {
         mpv.command(["stop"])
+        mpv.setProperty("mute", flag: false)
+        mpv.setProperty("speed", double: 1)
         #if os(tvOS)
         displayCriteria = nil
         #endif

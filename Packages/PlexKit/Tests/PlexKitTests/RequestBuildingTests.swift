@@ -26,6 +26,10 @@ import Testing
         #expect(request.url?.absoluteString.contains("secret") == false)
     }
 
+    @Test func linkCodeOpensPlexLinkWithTheCodeFilledIn() {
+        #expect(PlexAccountAPI.prefilledLinkURL(code: "9S9N")?.absoluteString == "https://www.plex.tv/link/?pin=9S9N")
+    }
+
     @Test func createPinRequestsShortLinkCode() {
         let request = PlexAccountAPI.Endpoint.createPin(base).urlRequest(client: PlexFixtures.client)
         #expect(request.httpMethod == "POST")

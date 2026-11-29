@@ -27,7 +27,33 @@ public final class LibraryModel {
         case unavailable(String)
     }
 
+    /// Why a server couldn't connect, for screens that explain it (setup, settings).
+    public enum ConnectionProblem: Equatable, Sendable {
+        /// None of its addresses answered.
+        case unreachable
+        /// The server only streams on its own network to this account (needs Plex Pass or a
+        /// Remote Watch Pass, in Plex's case).
+        case remoteStreamingNotAllowed
+        case other
+    }
+
     public private(set) var servers: [Server] = []
+    /// Servers that failed to connect, by server ID. Cleared when a server connects.
+    public private(set) var problems: [String: ConnectionProblem] = [:]
+    /// Whether the account's servers have been listed, or why they couldn't be. Until then
+    /// `servers` holds only those cached from the last launch (none the first time).
+    public enum ServerListing: Equatable, Sendable {
+        case pending
+        case listed
+        case failed(String)
+    }
+    public private(set) var serverListing: ServerListing = .pending
+    /// True once every known server has either connected or failed (the first time). With no
+    /// servers, once the list came back (empty: the account has none) or failed.
+    public var hasSettled: Bool {
+        if servers.isEmpty { return serverListing != .pending }
+        return servers.allSatisfy { if case .connecting = $0.status { false } else { true } }
+    }
     /// Every cached library, in server order.
     public private(set) var libraries: [Library] = []
     /// Bumped whenever the cache changes (a sync, a watch-state change): screens re-read on it.
@@ -39,6 +65,9 @@ public final class LibraryModel {
 
     public let sync: SyncCoordinator
     public let store: LibraryStore
+    /// Home's rows: loaded from the cache in `start()` (while the launch logo shows) and again on
+    /// every cache change, so Home has its content the moment it appears, and keeps it across tabs.
+    public let home: HomeModel
     public let settings: AppSettings
     /// Connection speed per server, shared by every title played (Auto quality).
     let network: NetworkEstimates
@@ -52,6 +81,8 @@ public final class LibraryModel {
     /// Called when the account's sign-in is rejected (the app signs out).
     var onUnauthorized: @MainActor () -> Void = {}
     private var started = false
+    /// Browse grids by scope, so a tab shows its last contents (and sort/filter) at once on return.
+    @ObservationIgnored private var browseModels: [String: BrowseModel] = [:]
     static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Library")
 
     init(session: AccountSession, provider: any AccountProvider, store: LibraryStore, settings: AppSettings,
@@ -63,6 +94,7 @@ public final class LibraryModel {
         self.playback = playback
         network = NetworkEstimates(watchesNetwork: playback.watchesNetwork)
         sync = SyncCoordinator(store: store, policy: syncPolicy)
+        home = HomeModel(store: store)
         sync.didChange = { [weak self] _ in self?.cacheChanged() }
     }
 
@@ -71,8 +103,12 @@ public final class LibraryModel {
     public func start() async {
         guard !started else { return }
         started = true
+        let warmUp = playback.warmUp
+        Task.detached(priority: .utility) { await warmUp() }
         servers = settings.knownServers.map { Server(id: $0.id, name: $0.name, owned: $0.owned, status: .connecting) }
+        async let homeLoaded: Void = home.reload()
         await reloadLibraries()
+        await homeLoaded
         await refreshServers()
         sync.startPeriodic { [weak self] in self?.connectedBackends ?? [] }
     }
@@ -98,11 +134,13 @@ public final class LibraryModel {
         } catch {
             Self.logger.error("Couldn't list servers: \(String(describing: error), privacy: .public)")
             let message = UserMessage.for(error, service: provider.displayName)
+            serverListing = .failed(message)
             for index in servers.indices where backends[servers[index].id] == nil {
                 servers[index].status = .unavailable(message)
             }
             return
         }
+        serverListing = .listed
 
         // Servers no longer shared with the account leave the cache.
         let ids = Set(list.map(\.id))
@@ -178,6 +216,7 @@ public final class LibraryModel {
 
     /// Opens the player for `request`; `nowPlaying` is set until the player closes.
     public func play(_ request: PlayRequest) {
+        StreamarrLog.signposter.emitEvent("Play tapped")
         nowPlaying?.closeWithoutReporting()
         let player = PlayerModel(request: request, library: self)
         nowPlaying = player
@@ -193,6 +232,15 @@ public final class LibraryModel {
     func cacheChanged() {
         revision += 1
         Task { await reloadLibraries() }
+        Task { await home.reload() }
+    }
+
+    /// The grid for a library scope, kept for the session (`key` names the scope).
+    public func browseModel(_ key: String, scope: @autoclosure () -> LibraryFilter) -> BrowseModel {
+        if let model = browseModels[key] { return model }
+        let model = BrowseModel(scope: scope(), store: store)
+        browseModels[key] = model
+        return model
     }
 
     private func reloadLibraries() async {
@@ -220,6 +268,7 @@ public final class LibraryModel {
                 guard connecting[server.id] == task else { return }
                 connecting[server.id] = nil
                 backends[server.id] = backend
+                problems[server.id] = nil
                 setStatus(.online(backend.connectionKind), for: server.id)
                 sync.sync(backend)
             } catch {
@@ -227,10 +276,20 @@ public final class LibraryModel {
                 connecting[server.id] = nil
                 if error is CancellationError { return }
                 Self.logger.info("Couldn't connect to a server: \(String(describing: error), privacy: .public)")
+                problems[server.id] = Self.problem(for: error)
                 setStatus(.unavailable(UserMessage.alert(for: error, serverName: server.name).message), for: server.id)
             }
         }
         return task
+    }
+
+    static func problem(for error: Error) -> ConnectionProblem {
+        if error is URLError { return .unreachable }
+        switch error as? MediaError {
+        case .remoteStreamingNotAllowed: return .remoteStreamingNotAllowed
+        case .serverUnreachable: return .unreachable
+        default: return .other
+        }
     }
 
     private func setStatus(_ status: Status, for serverID: String) {

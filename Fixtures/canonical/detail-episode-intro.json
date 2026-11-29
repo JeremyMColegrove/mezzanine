@@ -31,8 +31,33 @@
       "start" : 1289.2
     }
   ],
+  "extras" : [
+
+  ],
   "item" : {
     "addedAt" : "2026-10-15T14:00:09Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.16470588235294117,
+        "green" : 0.06274509803921569,
+        "red" : 0.18823529411764706
+      },
+      "bottomRight" : {
+        "blue" : 0.0196078431372549,
+        "green" : 0.011764705882352941,
+        "red" : 0.08235294117647059
+      },
+      "topLeft" : {
+        "blue" : 0.35294117647058826,
+        "green" : 0.14901960784313725,
+        "red" : 0.13725490196078433
+      },
+      "topRight" : {
+        "blue" : 0.5450980392156862,
+        "green" : 0.27058823529411763,
+        "red" : 0.13725490196078433
+      }
+    },
     "audienceRating" : 7.9,
     "backdrop" : "/library/metadata/3887/art/1794736126",
     "cast" : [
@@ -155,6 +180,7 @@
     },
     "index" : 1,
     "lastPlayedAt" : "2026-10-15T14:44:52Z",
+    "logo" : "/library/metadata/3887/clearLogo/1794736126",
     "media" : [
       {
         "aspectRatio" : 1.33,
@@ -176,6 +202,7 @@
             "container" : "mkv",
             "duration" : 1322.207,
             "file" : "REDACTED-file-1",
+            "hasPreviewThumbnails" : false,
             "id" : "8",
             "key" : "/library/parts/6007/1792072119/file.mkv",
             "size" : 381255856,
@@ -294,6 +321,18 @@
     "parentTitle" : "Season 1",
     "playCount" : 1,
     "primaryImage" : "REDACTED-thumb-6",
+    "ratings" : [
+      {
+        "kind" : "audience",
+        "provider" : "imdb",
+        "value" : 8.4
+      },
+      {
+        "kind" : "audience",
+        "provider" : "tmdb",
+        "value" : 7.9
+      }
+    ],
     "releaseDate" : "1999-01-10",
     "summary" : "In 2019, Bruce Wayne, the original Batman, retires due to failing health when his rescue of a kidnapped woman nearly goes wrong and he must resort to almost using a gun—the ultimate sin in his eyes. Twenty years later in 2039, Terrence \"Terry\" McGinnis discovers Batman's identity after the aging Bruce Wayne helps him fight off a gang of Jokerz (street punks enamored by the original Clown Prince of Crime). After Terry's father is murdered, Terry seeks Bruce's help to avenge him.",
     "title" : "REDACTED-title-1",
@@ -318,5 +357,8 @@
       "kind" : "intro",
       "start" : 202.289
     }
+  ],
+  "reviews" : [
+
   ]
 }

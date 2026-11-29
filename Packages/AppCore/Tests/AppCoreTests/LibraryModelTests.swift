@@ -272,6 +272,19 @@ import Testing
         #expect(model.items.count == 20)
     }
 
+    @Test func reloadAfterACacheChangeKeepsTheLoadedPages() async throws {
+        let store = try LibraryStore.inMemory()
+        _ = try await LibrarySync(store: store).sync(FakeLibraryServer(movies: (1...30).map { String(format: "Movie %02d", $0) }))
+        let model = BrowseModel(scope: .allLibraries(ofType: .movie), store: store, pageSize: 10)
+        await model.reload()
+        await model.itemAppeared(model.items[9])
+        #expect(model.items.count == 20)
+        await model.reload()  // same filter (a sync finished): a scrolled grid keeps its place
+        #expect(model.items.count == 20)
+        model.options.watch = .unwatched  // a new filter starts from the first page
+        #expect(await eventually { model.items.count == 10 })
+    }
+
     @Test func searchTextNarrowsResults() async throws {
         let store = try LibraryStore.inMemory()
         _ = try await LibrarySync(store: store).sync(FakeLibraryServer(movies: ["Alien", "Aliens", "Brazil"]))

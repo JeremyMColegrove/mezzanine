@@ -13,6 +13,17 @@ struct StandbyStream {
     let transcode: PlaybackSource?
     /// The stream's playback session, for progress reports.
     let playSessionID: String?
+    /// Its events since it opened, held back until it takes over.
+    let events: StandbyEvents
+}
+
+/// A standby player's events, read from the moment it opens so that the backlog (its loading, its
+/// seeks to the switch point) is gone by the time it takes over: replayed then, `.loading` would
+/// flash the spinner and the seeks would move the timeline. Dropped until `isLive`.
+@MainActor
+final class StandbyEvents {
+    var isLive = false
+    var task: Task<Void, Never>?
 }
 
 /// What `QualitySwitcher` needs from the session: its player, and opening and installing streams.
@@ -40,7 +51,8 @@ protocol QualitySwitchHost: AnyObject {
 
 /// Which stream the session plays: the original or one of the server's conversions.
 ///
-/// - By hand: `select` reopens at the chosen quality.
+/// - By hand: `select` switches seamlessly when the buffer is long enough (like Auto), otherwise
+///   reopens at once; either way playback carries on from where it is.
 /// - Repeated stalls (`StallDetector`) offer a lower quality (`suggestedQuality`), or in Auto step down.
 /// - Auto (`AutoQuality`) samples the player every second and switches by itself: seamlessly when
 ///   the buffer is long enough (a second player opens paused ahead and takes over at that point),
@@ -65,6 +77,8 @@ final class QualitySwitcher {
     /// The stream being prepared for a seamless switch: loaded paused at the switch point, its
     /// layer shown under the current one. Becomes the player when playback reaches that point.
     private(set) var standbyPlayer: (any PlayerAdapter)?
+    /// A quality chosen by hand that hasn't taken over yet (preparing, or waiting for its point).
+    private(set) var switchingTo: StreamQuality?
 
     @ObservationIgnored weak var host: (any QualitySwitchHost)?
     @ObservationIgnored private let now: @MainActor () -> TimeInterval
@@ -91,10 +105,12 @@ final class QualitySwitcher {
         var switchAt: TimeInterval
     }
     @ObservationIgnored private var pending: PendingSwitch?
-    @ObservationIgnored private var preparing: Task<Void, Never>?
+    @ObservationIgnored private var preparing: Task<Void, any Error>?
     /// Bumped by every preparation, so a cancelled one can't touch the state of a newer one.
     @ObservationIgnored private var preparationID = 0
     @ObservationIgnored private var handover: Task<Void, Never>?
+    /// The new stream is playing underneath, getting in step (`handOver`).
+    @ObservationIgnored private var isHandingOver = false
 
     /// After a seek the buffer is empty by design: Auto doesn't judge it for this long.
     static let seekGrace: TimeInterval = 10
@@ -108,6 +124,10 @@ final class QualitySwitcher {
     /// seamlessly (`minimumSeamlessLead` + `seamlessMargin`, and `AutoQuality.upBuffer`), short
     /// enough that downloading never stops for long.
     static let reactiveBuffer: TimeInterval = 20
+    /// How far ahead of the playing stream a stream that opened late meets it: room for the seek.
+    static let catchUpLead: TimeInterval = 2
+    /// Seeks before giving up and taking the stream where it landed (a short jump back).
+    static let catchUpAttempts = 4
 
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Quality")
 
@@ -162,7 +182,7 @@ final class QualitySwitcher {
     /// Plays `quality` from the current position; Auto turns off.
     func select(_ quality: StreamQuality) async throws {
         isAuto = false
-        try await run { [weak self] in try await self?.switchNow(to: quality) }
+        try await run { [weak self] in try await self?.switchByHand(to: quality) }
     }
 
     /// Auto on (from the current stream) or off (staying on the current stream).
@@ -170,7 +190,13 @@ final class QualitySwitcher {
         isAuto = on
         suggestedQuality = nil
         auto.switched(at: now())
-        if !on { cancelPending() }
+        // Off: whatever Auto prepared goes. On: so does a quality chosen by hand that's still to come.
+        if switchingTo != nil {
+            cancelSwitch()
+            cancelPending()
+        } else if !on {
+            cancelPending()
+        }
         applyForwardBuffer()
     }
 
@@ -182,6 +208,7 @@ final class QualitySwitcher {
 
     func playerStateChanged(_ newState: PlayerState) {
         defer { previousState = newState }
+        if newState == .buffering, pending != nil, let player = host?.player { scheduleHandover(at: player.currentTime) }
         if newState == .buffering, previousState == .playing, quality != host?.qualityChoices.last {
             stalls.bufferingStarted(at: now())
             stallWatch?.cancel()
@@ -204,14 +231,33 @@ final class QualitySwitcher {
 
     /// The position is about to move: a prepared switch no longer matches, and the empty buffer
     /// that follows is neither a stall nor a reason for Auto to step down.
-    func seekRequested() {
+    ///
+    /// A quality chosen by hand still switches, from the seek's target (`time`): at once, since
+    /// the buffer there is empty.
+    func seekRequested(to time: TimeInterval) {
+        let chosen = switchingTo
         stalls.seeked(at: now())
         lastSeekAt = now()
         cancelPending()
+        if let chosen {
+            // A reopen already under way opens at the old position: replace it, after it has
+            // cleaned up (its player and conversion stopped, its `switchingTo` cleared), so only
+            // one new stream opens at a time.
+            let running = switchTask
+            cancelSwitch()
+            switchingTo = chosen
+            begin { [weak self] in
+                _ = try? await running?.value
+                try Task.checkCancellation()
+                try await self?.switchNow(to: chosen, from: time)
+            }
+        }
     }
 
-    /// A handover due in the last second waits: it would start the new stream playing.
+    /// A handover due in the last second waits: it would start the new stream playing. One under
+    /// way finishes, taking over paused.
     func paused() {
+        guard !isHandingOver else { return }
         handover?.cancel()
         handover = nil
     }
@@ -256,13 +302,39 @@ final class QualitySwitcher {
         switchID += 1
     }
 
-    /// Reopens at `quality` from the current position (a short wait while it opens).
-    private func switchNow(to quality: StreamQuality) async throws {
+    /// A quality chosen by hand: seamlessly at the end of the buffer when it's long enough (the
+    /// stream takes over there, as Auto's do), else at once. Returns once the new stream is ready
+    /// (or playing); throws if it can't be opened, leaving the current one playing.
+    private func switchByHand(to quality: StreamQuality) async throws {
         guard let host, let player = host.player else { return }
+        let buffer = player.bufferedAhead ?? 0
+        guard player.state == .playing, buffer >= Self.minimumSeamlessLead + Self.seamlessMargin else {
+            return try await switchNow(to: quality)
+        }
         cancelPending()
         suggestedQuality = nil
         stalls.reset()
-        try await host.reopen(at: quality, from: player.currentTime)
+        switchingTo = quality
+        Self.logger.info("Quality \(quality.id, privacy: .public) chosen: switching seamlessly (buffer \(Int(buffer.isFinite ? buffer : 999)) s)")
+        let preparation = prepare(quality, lead: min(Self.maximumSeamlessLead, buffer - Self.seamlessMargin), byHand: true)
+        try await withTaskCancellationHandler {
+            try await preparation.value
+        } onCancel: {
+            preparation.cancel()
+        }
+    }
+
+    /// Reopens at `quality` from the current position, or `position` (a short wait while it opens;
+    /// the new stream then meets the playing one where it has got to).
+    private func switchNow(to quality: StreamQuality, from position: TimeInterval? = nil) async throws {
+        guard let host, let player = host.player else { return }
+        let byHand = !isAuto
+        cancelPending()
+        suggestedQuality = nil
+        stalls.reset()
+        if byHand { switchingTo = quality }
+        defer { if byHand, switchingTo == quality { switchingTo = nil } }
+        try await host.reopen(at: quality, from: position ?? player.currentTime)
         self.quality = quality
         applyForwardBuffer()
     }
@@ -319,7 +391,7 @@ final class QualitySwitcher {
     // MARK: Seamless switching
 
     /// For tests: waits until a seamless switch being prepared is ready (or failed).
-    func preparedSwitch() async { await preparing?.value }
+    func preparedSwitch() async { _ = await preparing?.result }
     var pendingSwitchPoint: TimeInterval? { pending?.switchAt }
 
     /// Opens `quality` on a second player, paused `lead` seconds ahead; `scheduleHandover` swaps
@@ -329,12 +401,19 @@ final class QualitySwitcher {
     /// Cancelled by `cancelPending`: after every wait it checks, and it only ever clears state that
     /// is still its own, so a newer preparation is never disturbed.
     func prepareSeamlessSwitch(to quality: StreamQuality, lead: TimeInterval) {
-        guard let host, let player = host.player else { return }
+        prepare(quality, lead: lead, byHand: false)
+    }
+
+    /// The preparation itself (`preparing`), which throws if the stream can't be opened; one chosen
+    /// by hand (`byHand`) reports that, Auto's waits before trying again.
+    @discardableResult
+    private func prepare(_ quality: StreamQuality, lead: TimeInterval, byHand: Bool) -> Task<Void, any Error> {
+        guard let host, let player = host.player else { return Task {} }
         let switchAt = player.currentTime + max(Self.minimumSeamlessLead, lead)
         player.holdReadAhead(true)
         preparationID += 1
         let id = preparationID
-        preparing = Task { [weak self] in
+        let task = Task { [weak self] in
             guard let self else { return }
             let isCurrent = { !Task.isCancelled && self.preparationID == id }
             defer { if self.preparationID == id { self.preparing = nil } }
@@ -349,40 +428,121 @@ final class QualitySwitcher {
                 guard isCurrent(), self.standbyPlayer === opened.player, let current = host.player else {
                     throw CancellationError()
                 }
-                var at = switchAt
-                // Opening took longer than the lead: meet the stream a little ahead instead.
+                // Where it actually landed, which a keyframe seek may have moved.
+                var at = opened.player.currentTime
+                // Opening took longer than the lead: meet the playing stream ahead of where it is now.
                 if current.currentTime > at - 0.5 {
-                    at = current.currentTime + 2
-                    await opened.player.seek(to: at)
+                    at = try await Self.meetAhead(opened.player, of: current)
                     guard isCurrent() else { throw CancellationError() }
                 }
+                opened.player.setHandoverMuted(true)
+                await opened.player.prepareToPlay()
+                guard isCurrent() else { throw CancellationError() }
                 self.pending = PendingSwitch(standby: opened, switchAt: at)
             } catch {
                 if let standby { host.discard(standby) }
                 if let created, self.standbyPlayer === created { self.standbyPlayer = nil }
                 // Cancelled: `cancelPending` already released the read-ahead.
-                guard self.preparationID == id, !Task.isCancelled else { return }
-                Self.logger.error("Auto quality couldn't prepare \(quality.id, privacy: .public): \(String(describing: error), privacy: .public)")
+                guard self.preparationID == id, !Task.isCancelled else { throw error }
+                Self.logger.error("Couldn't prepare \(quality.id, privacy: .public): \(String(describing: error), privacy: .public)")
                 host.player?.holdReadAhead(false)
-                self.auto.switched(at: self.now())   // wait before trying again
+                if byHand {
+                    if self.switchingTo == quality { self.switchingTo = nil }
+                } else {
+                    self.auto.switched(at: self.now())   // wait before trying again
+                }
+                throw error
             }
+        }
+        preparing = task
+        return task
+    }
+
+    /// Seeks `next` (paused, opened late) ahead of `current`, which plays on meanwhile, and returns
+    /// where it landed. A conversion's seek can take seconds (the server converts ahead to get
+    /// there): each try aims further ahead by what the last one took, until it lands ahead.
+    static func meetAhead(_ next: any PlayerAdapter, of current: any PlayerAdapter) async throws -> TimeInterval {
+        var lead = catchUpLead
+        for attempt in 1...catchUpAttempts {
+            let target = current.currentTime + lead
+            let started = ContinuousClock.now
+            await next.seek(to: target)
+            try Task.checkCancellation()
+            let took = (ContinuousClock.now - started) / .seconds(1)
+            logger.info("Quality switch: new stream sought to \(target, format: .fixed(precision: 2)) s in \(took, format: .fixed(precision: 2)) s, landed at \(next.currentTime, format: .fixed(precision: 2)) s; playing stream at \(current.currentTime, format: .fixed(precision: 2)) s")
+            guard current.state == .playing, current.currentTime > next.currentTime - 0.05,
+                  attempt < catchUpAttempts else { break }
+            lead = took * 1.5 + catchUpLead
+        }
+        return next.currentTime
+    }
+
+    /// How close the new stream must be to the old one to take over: under half a frame at 24 fps.
+    static let inStep: TimeInterval = 0.012
+    /// Catch-up rate per second of drift, and the most it moves from 1 (muted, so no pitch to hear).
+    static let catchUpGain = 4.0
+    static let maximumCatchUp = 0.2
+    /// A drift this large isn't caught up by rate: the new stream takes over where it is.
+    static let maximumCatchUpDrift: TimeInterval = 1
+    /// Longest the new stream plays underneath before taking over, in step or not.
+    static let handoverTimeout: TimeInterval = 2.5
+
+    /// From a time event: in the last second before the switch point, starts the handover at the
+    /// point itself (timed from the old stream's clock, not the next time event).
+    ///
+    /// The old stream, its read-ahead held, may run dry just before the point: buffering, it sends
+    /// no time events, so a stall reports here too, and the new stream (which has the data) takes
+    /// over at once.
+    private func scheduleHandover(at time: TimeInterval) {
+        guard let pending, handover == nil, let old = host?.player,
+              old.state == .playing || old.state == .buffering else { return }
+        let remaining = pending.switchAt - max(time, old.preciseTime)
+        guard remaining <= 1 else { return }
+        let wait = old.state == .playing ? remaining : 0
+        handover = Task { [weak self] in
+            if wait > 0.002 {
+                try? await Task.sleep(until: .now + .seconds(wait), tolerance: .zero)
+            }
+            guard let self, !Task.isCancelled else { return }
+            await self.handOver()
         }
     }
 
-    /// From a time event: hands over exactly at the switch point (a timer for the last second).
-    private func scheduleHandover(at time: TimeInterval) {
-        guard let pending, host?.player?.state != .paused else { return }
-        let remaining = pending.switchAt - time
-        if remaining <= 0.02 {
-            completeSwitch()
-        } else if remaining <= 1, handover == nil {
-            handover = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(remaining))
-                guard let self, !Task.isCancelled else { return }
-                self.handover = nil
-                self.completeSwitch()
+    /// The handover, as Netflix-style players do it: the new stream starts playing underneath the
+    /// old one, muted, and is nudged into step with it (playing a little faster or slower). Only
+    /// then does it take over, sound and picture in the same instant, so all that changes on
+    /// screen is the quality. The old stream stays visible and audible throughout, so the start-up
+    /// of the new one (AVPlayer's few frames to get going) is never seen.
+    private func handOver() async {
+        guard let pending, let host, let old = host.player else { return }
+        let next = pending.standby.player
+        let isCurrent = { [weak self] in !Task.isCancelled && self?.pending?.standby.player === next }
+        guard old.state == .playing else { return completeSwitch() }
+        isHandingOver = true
+        next.setHandoverMuted(true)
+        next.playImmediately()
+        let deadline = ContinuousClock.now + .seconds(Self.handoverTimeout)
+        var drift: TimeInterval?
+        while ContinuousClock.now < deadline {
+            // Paused or stalled meanwhile: the new stream takes over now (it has the data).
+            guard old.state == .playing else { break }
+            if next.state == .playing {
+                let offset = next.preciseTime - old.preciseTime
+                drift = offset
+                if abs(offset) <= Self.inStep || abs(offset) > Self.maximumCatchUpDrift { break }
+                let rate = 1 - max(-Self.maximumCatchUp, min(Self.maximumCatchUp, offset * Self.catchUpGain))
+                guard next.setCatchUpRate(rate) else { break }
             }
+            try? await Task.sleep(for: .milliseconds(10))
+            guard isCurrent() else { return }
         }
+        guard isCurrent() else { return }
+        if let drift {
+            Self.logger.info("Quality handover: \(Int((drift * 1000).rounded())) ms apart at the swap")
+        } else {
+            Self.logger.info("Quality handover: the new stream never started; swapping anyway")
+        }
+        completeSwitch()
     }
 
     /// The standby takes over from the switch point (playing, unless the user paused).
@@ -391,10 +551,12 @@ final class QualitySwitcher {
         self.pending = nil
         handover?.cancel()
         handover = nil
+        isHandingOver = false
         let standby = pending.standby
         host.install(standby, play: old.state != .paused)
         standbyPlayer = nil
         quality = standby.quality
+        if switchingTo == standby.quality { switchingTo = nil }
         previousState = standby.player.state
         stalls.reset()
         applyForwardBuffer()
@@ -408,6 +570,7 @@ final class QualitySwitcher {
         preparing = nil
         handover?.cancel()
         handover = nil
+        isHandingOver = false
         if let pending {
             host?.discard(pending.standby)
         } else {
@@ -416,5 +579,6 @@ final class QualitySwitcher {
         if hadSwitch { host?.player?.holdReadAhead(false) }
         pending = nil
         standbyPlayer = nil
+        switchingTo = nil
     }
 }

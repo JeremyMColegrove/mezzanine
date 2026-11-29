@@ -47,12 +47,16 @@ public struct LinkCode: Sendable, Equatable {
     public let url: URL
     /// How to write `url` in instructions, e.g. "plex.tv/link".
     public let displayText: String
+    /// The same page with the code already filled in, for a QR code or a browser button; nil
+    /// when the service has no such link.
+    public let prefilledURL: URL?
 
-    public init(code: String, expiresAt: Date?, url: URL, displayText: String) {
+    public init(code: String, expiresAt: Date?, url: URL, displayText: String, prefilledURL: URL? = nil) {
         self.code = code
         self.expiresAt = expiresAt
         self.url = url
         self.displayText = displayText
+        self.prefilledURL = prefilledURL
     }
 }
 

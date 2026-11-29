@@ -31,6 +31,8 @@ public final class BrowseModel {
     private let store: LibraryStore
     private let pageSize: Int
     private var loadedRows = 0
+    /// The filter `items` was read with.
+    private var loadedFilter: LibraryFilter?
     private var seen: Set<String> = []
     private var generation = 0
     private var loadingMore = false
@@ -52,25 +54,37 @@ public final class BrowseModel {
         return filter
     }
 
+    /// `items` were read with the current scope, options and search text (not an earlier one's).
+    public var isCurrent: Bool { hasLoaded && loadedFilter == filter }
+
     /// Reads the first page again (filters changed, or the cache did).
     public func reload() async {
         generation += 1
         let generation = generation
         let filter = filter
+        // The same filter again (the cache changed): re-read everything already shown, so a
+        // scrolled grid keeps its place. A new filter starts again from the first page.
+        let limit = filter == loadedFilter ? max(pageSize, loadedRows) : pageSize
         do {
             async let count = store.count(matching: filter)
-            async let page = store.items(matching: filter, limit: pageSize, offset: 0)
+            async let page = store.items(matching: filter, limit: limit, offset: 0)
             let (total, rows) = try await (count, page)
             guard generation == self.generation else { return }
-            self.total = total
+            loadedFilter = filter
             loadedRows = rows.count
             seen = []
-            items = merge(rows)
-            hasLoaded = true
-            if genres.isEmpty || options.genre == nil { genres = (try? await store.genres(matching: scope)) ?? [] }
+            let merged = merge(rows)
+            // Assign only what changed: each assignment redraws the grid.
+            if total != self.total { self.total = total }
+            if merged != items { items = merged }
+            if !hasLoaded { hasLoaded = true }
+            if genres.isEmpty || options.genre == nil {
+                let found = (try? await store.genres(matching: scope)) ?? []
+                if found != genres { genres = found }
+            }
         } catch {
             Self.logger.error("Couldn't read the cache: \(String(describing: error), privacy: .public)")
-            hasLoaded = true
+            if !hasLoaded { hasLoaded = true }
         }
     }
 

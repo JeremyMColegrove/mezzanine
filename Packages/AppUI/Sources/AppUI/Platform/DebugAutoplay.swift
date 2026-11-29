@@ -1,11 +1,12 @@
-#if DEBUG
 import AppCore
-import AppKit
 import MediaCore
 import SwiftUI
+#if os(macOS) && DEBUG
+import AppKit
+#endif
 
-/// Debug builds only: plays an item on launch and saves the player diagnostics, so playback can be
-/// checked in the real app without clicking through it. Set in the launch environment:
+/// Debug Mac builds only: plays an item on launch and saves the player diagnostics, so playback can
+/// be checked in the real app without clicking through it. Set in the launch environment:
 /// - `STREAMARR_AUTOPLAY=<ratingKey>@<seconds>`: plays that item (on the first owned server) from there.
 /// - `STREAMARR_AUTOPLAY_SECONDS=<n>` (default 12): saves diagnostics after n seconds, then quits.
 /// - `STREAMARR_AUTOPLAY_FULLSCREEN=1`: full screen first.
@@ -15,6 +16,7 @@ import SwiftUI
 enum DebugAutoplay {
     @MainActor
     static func run(_ library: LibraryModel, openItem: (ItemID) -> Void) async {
+        #if os(macOS) && DEBUG
         let env = ProcessInfo.processInfo.environment
         guard let spec = env["STREAMARR_AUTOPLAY"] else { return }
         let parts = spec.split(separator: "@")
@@ -49,6 +51,6 @@ enum DebugAutoplay {
         try? await Task.sleep(for: .seconds(seconds))
         _ = try? library.nowPlaying?.saveDiagnostics()
         NSApp.terminate(nil)
+        #endif
     }
 }
-#endif

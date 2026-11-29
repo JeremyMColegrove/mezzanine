@@ -34,6 +34,38 @@ import Testing
         #expect(item.parentID == ItemID(serverID: "s", key: "9"))
     }
 
+    /// Shapes copied from a real detail response (PMS 1.43.6, includeExtras=1&includeReviews=1), values made up.
+    @Test func detailHasLogoRatingsReviewsAndExtras() throws {
+        let json = #"""
+        {"MediaContainer":{"Metadata":[{"ratingKey":"1","type":"movie","title":"T","tagline":"A line.",
+          "Image":[{"type":"coverPoster","url":"/p"},{"type":"background","url":"/b"},{"type":"clearLogo","url":"/library/metadata/1/clearLogo/2"}],
+          "Rating":[{"image":"imdb://image.rating","value":8.7,"type":"audience"},
+                    {"image":"rottentomatoes://image.rating.ripe","value":7.3,"type":"critic"},
+                    {"image":"rottentomatoes://image.rating.spilled","value":4.1,"type":"audience"},
+                    {"image":"themoviedb://image.rating","value":8.5,"type":"audience"}],
+          "Review":[{"tag":"A Critic","text":"Good.","image":"rottentomatoes://image.review.fresh","link":"https://example.com/r","source":"Paper"},
+                    {"tag":"B","text":"","source":"X"}],
+          "UltraBlurColors":{"topLeft":"12323f","topRight":"03030f","bottomRight":"295e78","bottomLeft":"2d6484"},
+          "Extras":{"size":1,"Metadata":[{"ratingKey":"9","type":"clip","subtype":"trailer","extraType":1,"title":"Trailer","duration":148000}]}}]}}
+        """#
+        let response = try JSONDecoder().decode(ContainerResponse<MetadataContainer>.self, from: Data(json.utf8))
+        let detail = try #require(response.MediaContainer.Metadata?.first?.value).detail(serverID: "s")
+        #expect(detail.item.logo == ImageRef(rawValue: "/library/metadata/1/clearLogo/2"))
+        #expect(detail.item.tagline == "A line.")
+        #expect(detail.item.ratings == [
+            Rating(provider: .imdb, kind: .audience, value: 8.7),
+            Rating(provider: .rottenTomatoes, kind: .critic, value: 7.3, isPositive: true),
+            Rating(provider: .rottenTomatoes, kind: .audience, value: 4.1, isPositive: false),
+            Rating(provider: .tmdb, kind: .audience, value: 8.5),
+        ])
+        #expect(detail.reviews == [Review(author: "A Critic", source: "Paper", text: "Good.", link: URL(string: "https://example.com/r"), isPositive: true)])
+        #expect(detail.item.ambientColors?.topLeft == RGBColor(hex: "12323f"))
+        #expect(detail.extras.count == 1)
+        #expect(detail.extras.first?.extraKind == .trailer)
+        #expect(detail.extras.first?.duration == 148)
+        #expect(detail.item.extraKind == nil)
+    }
+
     @Test func plexTypeNumbers() {
         #expect([ItemType.movie, .show, .season, .episode, .artist, .album, .track].map(\.plexTypeNumber) == [1, 2, 3, 4, 8, 9, 10])
         #expect(ItemType.other("photo").plexTypeNumber == nil)

@@ -11,7 +11,8 @@ Verified 2026-11-26 against plex.tv.
 ### `POST https://plex.tv/api/v2/pins`: create a sign-in PIN
 - **Difference from the brief:** the brief says `?strong=true`. That returns a **25-character** code (`pin-created-strong.json`) meant for the app.plex.tv web sign-in, which plex.tv/link does not accept. For link-code sign-in we send **`strong=false`**, which returns a 4-character code such as `V8XB` (`pin-created.json`).
 - HTTP **201**. Fields we use: `id` (int), `code`, `expiresAt` (ISO 8601, e.g. `2026-11-27T04:17:56Z`), `authToken` (`null` until linked).
-- Other fields present: `product`, `trusted`, `qr` (a QR image URL for the code; could be used on tvOS), `clientIdentifier`, `expiresIn` (seconds: **900** for short codes, 1800 for strong), `createdAt`, `newRegistration`.
+- **Prefilled link (verified 2026-11-28):** the `qr` image (`/api/v2/pins/qr/{code}`) encodes `https://www.plex.tv/link/?pin={code}`, plex.tv/link with the code filled in. The app draws its own QR code of that URL (TV) and opens it in the browser (Mac, iPhone).
+- Other fields present: `product`, `trusted`, `qr` (a QR image URL for the code), `clientIdentifier`, `expiresIn` (seconds: **900** for short codes, 1800 for strong), `createdAt`, `newRegistration`.
 - **Privacy:** the response includes a `location` object with city, postal code and coordinates. Fixtures must remove it.
 
 ### `GET https://plex.tv/api/v2/pins/{id}`: poll a PIN
@@ -95,7 +96,7 @@ Server requests without a token get **401**.
 - **Remote-streaming refusal (`remoteStreamingNotAllowed`)**: not reproducible here, because the owner has a lifetime Plex Pass. **Assumed:** HTTP 403 on a non-local connection, detected by a one-byte pre-flight request in `playbackSource(for:)` before playback. The pre-flight reads only the status (`URLSession.bytes`, then cancel), so a server or proxy that ignores `Range` can't make us download the file. Revisit when someone hits it.
 - Transcode decision and start (M5), `/api/v2/home/users` (M5), hubs/on deck (M7).
 
-## M5 endpoints (transcoding verified; the rest UNVERIFIED, from community documentation)
+## M5 endpoints (all checked live: transcoding by us, Home users / PIN switch / BIF thumbnails in the owner's live run at M5 sign-off, 2026-11-28)
 
 - `Part.indexes` = "sd" when preview thumbnails exist; `GET /library/parts/{partID}/indexes/sd` → BIF (magic `89 42 49 46 0D 0A 1A 0A`, LE index at byte 64, JPEGs). None of the recorded fixtures have `indexes`.
 - `GET https://plex.tv/api/v2/home/users` (call verified 2026-11-28; the owner's account has no Home members, so the member fields are still unverified) → `{ users: [{ id, uuid, title, username, friendlyName, thumb, admin, restricted, protected }] }`.

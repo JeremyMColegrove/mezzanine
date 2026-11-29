@@ -5,26 +5,30 @@ import PlaybackKit
 /// Makes playback sessions: the device's environment for the planner plus the engines.
 /// The live one uses the real engines; tests pass fake players.
 public struct PlaybackFactory: Sendable {
-    let environment: @MainActor @Sendable () -> PlaybackEnvironment
+    let environment: @MainActor @Sendable () async -> PlaybackEnvironment
     let makePlayer: @MainActor @Sendable (EngineChoice) throws -> any PlayerAdapter
     /// Measures the connection before a title starts (nil: don't). Tests pass a fake.
     let measureSpeed: (@Sendable (PlaybackSource) async -> Double?)?
     /// Watches this device's network to forget speeds when it changes (off in tests).
     let watchesNetwork: Bool
+    /// Starts the media services at launch so the first play doesn't (nothing in tests).
+    let warmUp: @Sendable () async -> Void
 
-    init(environment: @escaping @MainActor @Sendable () -> PlaybackEnvironment,
+    init(environment: @escaping @MainActor @Sendable () async -> PlaybackEnvironment,
          makePlayer: @escaping @MainActor @Sendable (EngineChoice) throws -> any PlayerAdapter,
          measureSpeed: (@Sendable (PlaybackSource) async -> Double?)? = { await NetworkEstimates.measure($0) },
-         watchesNetwork: Bool = true) {
+         watchesNetwork: Bool = true,
+         warmUp: @escaping @Sendable () async -> Void = {}) {
         self.environment = environment
         self.makePlayer = makePlayer
         self.measureSpeed = measureSpeed
         self.watchesNetwork = watchesNetwork
+        self.warmUp = warmUp
     }
 
     @MainActor
-    func makeSession(_ backend: any MediaServerBackend) -> PlaybackSession {
-        PlaybackSession(backend: backend, environment: environment(), makePlayer: makePlayer)
+    func makeSession(_ backend: any MediaServerBackend) async -> PlaybackSession {
+        PlaybackSession(backend: backend, environment: await environment(), makePlayer: makePlayer)
     }
 
     /// The native engine first (on since it draws PGS/VobSub, native step 5), AVPlayer and MPV as
@@ -37,13 +41,14 @@ public struct PlaybackFactory: Sendable {
     #endif
 
     public static let live = PlaybackFactory(
-        environment: { CapabilityProbe.environment() },
+        environment: { await CapabilityProbe.environment() },
         makePlayer: { engine in
             switch engine {
             case .avPlayer: AVPlayerEngine()
             case .mpv: try MPVEngine(videoLayer: MPVEngine.makeVideoLayer(), logLevel: mpvLogLevel)
             case .native: NativeEngine(styledASS: CapabilityProbe.nativeFeatures(.current).contains(.styledASS))
             }
-        }
+        },
+        warmUp: { await CapabilityProbe.warmUp() }
     )
 }

@@ -115,6 +115,61 @@ public final class LibraryStore: Sendable {
         }
     }
 
+    /// "Up next": for each show with an episode played since `since`, the first unwatched, unstarted
+    /// episode after the most recently played one (specials, season 0, skipped). Shows with an
+    /// episode in progress are left out: that episode is in Continue Watching. Most recently
+    /// played show first.
+    public func upNext(since: Date, limit: Int = 20) async throws -> [MediaItem] {
+        try await writer.read { db in
+            try Self.decodeItems(Row.fetchCursor(db, sql: """
+                WITH latest AS (
+                    SELECT serverID, grandparentKey, MAX(lastPlayedAt) AS played FROM item
+                    WHERE type = 'episode' AND grandparentKey IS NOT NULL AND lastPlayedAt >= ?
+                    GROUP BY serverID, grandparentKey
+                ), anchor AS (
+                    SELECT e.serverID, e.grandparentKey, MAX(e.parentIndex * 100000 + e.itemIndex) AS position, latest.played
+                    FROM item e JOIN latest ON e.serverID = latest.serverID AND e.grandparentKey = latest.grandparentKey
+                        AND e.lastPlayedAt = latest.played
+                    WHERE e.type = 'episode'
+                    GROUP BY e.serverID, e.grandparentKey
+                ), candidates AS (
+                    SELECT item.id, anchor.played,
+                        ROW_NUMBER() OVER (PARTITION BY item.serverID, item.grandparentKey ORDER BY item.parentIndex, item.itemIndex) AS rank
+                    FROM item JOIN anchor ON item.serverID = anchor.serverID AND item.grandparentKey = anchor.grandparentKey
+                    WHERE item.type = 'episode' AND item.parentIndex > 0
+                        AND item.parentIndex * 100000 + item.itemIndex > anchor.position
+                        AND coalesce(item.playCount, 0) = 0 AND coalesce(item.resumePosition, 0) = 0
+                        AND NOT EXISTS (
+                            SELECT 1 FROM item busy WHERE busy.serverID = item.serverID AND busy.grandparentKey = item.grandparentKey
+                                AND busy.type = 'episode' AND coalesce(busy.resumePosition, 0) > 0 AND coalesce(busy.playCount, 0) = 0)
+                )
+                SELECT \(QueryBuilder.itemColumns) FROM candidates JOIN item ON item.id = candidates.id
+                WHERE candidates.rank = 1
+                ORDER BY candidates.played DESC
+                LIMIT ?
+                """, arguments: [since, limit]))
+        }
+    }
+
+    /// Shows with the most recently added episodes, newest first (one query: Home's "New Episodes").
+    /// Shows not in the cache are left out.
+    public func recentlyAddedShows(limit: Int = 24) async throws -> [MediaItem] {
+        try await writer.read { db in
+            try Self.decodeItems(Row.fetchCursor(db, sql: """
+                WITH latest AS (
+                    SELECT serverID, grandparentKey, MAX(addedAt) AS added FROM item
+                    WHERE type = 'episode' AND grandparentKey IS NOT NULL AND addedAt IS NOT NULL
+                    GROUP BY serverID, grandparentKey
+                )
+                SELECT \(QueryBuilder.itemColumns) FROM latest
+                JOIN item ON item.serverID = latest.serverID AND item.key = latest.grandparentKey
+                WHERE item.type = 'show'
+                ORDER BY latest.added DESC
+                LIMIT ?
+                """, arguments: [limit]))
+        }
+    }
+
     /// The same title on other servers: items of the same type sharing any catalogue ID.
     public func otherSources(of id: ItemID) async throws -> [MediaItem] {
         try await writer.read { db in

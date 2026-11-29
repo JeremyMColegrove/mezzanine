@@ -16,7 +16,11 @@ let package = Package(
         .package(path: "../DesignSystem"),
     ],
     targets: [
-        .target(name: "AppCore", dependencies: ["MediaCore", "PlexKit", "LibraryStore", "PlaybackKit", "DesignSystem"]),
+        .target(name: "AppCore", dependencies: ["MediaCore", "PlexKit", "LibraryStore", "PlaybackKit", "DesignSystem"],
+            // UIWindow.avDisplayManager (Dolby Vision / frame-rate switching) is an AVKit category:
+            // no AVKit symbol is referenced, so auto-linking leaves the framework out and the call
+            // crashes with "unrecognized selector". Link it explicitly.
+            linkerSettings: [.linkedFramework("AVKit", .when(platforms: [.tvOS]))]),
         // The tests may name concrete backends (the live sync integration test uses PlexKit).
         .testTarget(name: "AppCoreTests", dependencies: ["AppCore", "MediaCore", "PlexKit", "LibraryStore", "PlaybackKit"]),
     ]

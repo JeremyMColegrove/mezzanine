@@ -43,7 +43,11 @@ public protocol MediaServerBackend: Sendable {
     /// How many items of `type` (nil: the library's own type) the library holds, without listing them.
     /// Sync compares it with the cache to notice deletions.
     func itemCount(in library: Library, type: ItemType?) async throws -> Int
+    /// Lean: what playing needs (markers, chapters, streams).
     func item(_ id: ItemID) async throws -> MediaItemDetail
+    /// For the detail screen: also extras (trailers, featurettes) and reviews, when the backend
+    /// has them. Defaults to `item(_:)`.
+    func itemWithExtras(_ id: ItemID) async throws -> MediaItemDetail
     /// Seasons of a show, episodes of a season, albums of an artist, tracks of an album.
     func children(of id: ItemID) async throws -> [MediaItem]
     /// A resized image. May carry a credential in the query: never log it.
@@ -77,4 +81,8 @@ public extension MediaServerBackend {
     func items(in library: Library, updatedSince: Date?) -> AsyncThrowingStream<[MediaItem], Error> {
         items(in: library, type: nil, updatedSince: updatedSince)
     }
+}
+
+public extension MediaServerBackend {
+    func itemWithExtras(_ id: ItemID) async throws -> MediaItemDetail { try await item(id) }
 }

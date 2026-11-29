@@ -67,8 +67,33 @@
       "start" : 5953.91
     }
   ],
+  "extras" : [
+
+  ],
   "item" : {
     "addedAt" : "2026-08-12T22:47:50Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.12941176470588237,
+        "green" : 0.13333333333333333,
+        "red" : 0.33725490196078434
+      },
+      "bottomRight" : {
+        "blue" : 0.1803921568627451,
+        "green" : 0.24705882352941178,
+        "red" : 0.5843137254901961
+      },
+      "topLeft" : {
+        "blue" : 0.06666666666666667,
+        "green" : 0.09411764705882353,
+        "red" : 0.3176470588235294
+      },
+      "topRight" : {
+        "blue" : 0.28627450980392155,
+        "green" : 0.2196078431372549,
+        "red" : 0.08235294117647059
+      }
+    },
     "audienceRating" : 8.1,
     "backdrop" : "/library/metadata/3079/art/1794560865",
     "cast" : [
@@ -364,6 +389,7 @@
       "serverID" : "machine-1"
     },
     "lastPlayedAt" : "2026-08-28T21:36:05Z",
+    "logo" : "/library/metadata/3079/clearLogo/1794560865",
     "media" : [
       {
         "aspectRatio" : 1.78,
@@ -385,6 +411,7 @@
             "container" : "mkv",
             "duration" : 6398.24,
             "file" : "REDACTED-file-1",
+            "hasPreviewThumbnails" : false,
             "id" : "59",
             "key" : "/library/parts/4928/1774371550/file.mkv",
             "size" : 55850710135,
@@ -1475,10 +1502,35 @@
       }
     ],
     "primaryImage" : "REDACTED-thumb-12",
+    "ratings" : [
+      {
+        "kind" : "audience",
+        "provider" : "imdb",
+        "value" : 7.8
+      },
+      {
+        "isPositive" : true,
+        "kind" : "critic",
+        "provider" : "rottenTomatoes",
+        "value" : 9.2
+      },
+      {
+        "isPositive" : true,
+        "kind" : "audience",
+        "provider" : "rottenTomatoes",
+        "value" : 8.1
+      },
+      {
+        "kind" : "audience",
+        "provider" : "tmdb",
+        "value" : 7.5
+      }
+    ],
     "releaseDate" : "2017-07-19",
     "resumePosition" : 2420.273,
     "studio" : "Warner Bros. Pictures",
     "summary" : "The story of the miraculous evacuation of Allied soldiers from Belgium, Britain, Canada and France, who were cut off and surrounded by the German army from the beaches and harbour of Dunkirk between May 26th and June 4th 1940 during World War II.",
+    "tagline" : "When 400,000 men couldn't get home, home came for them.",
     "title" : "REDACTED-title-4",
     "type" : "movie",
     "updatedAt" : "2026-11-13T09:07:45Z",
@@ -1494,5 +1546,8 @@
       "kind" : "credits",
       "start" : 5958.416
     }
+  ],
+  "reviews" : [
+
   ]
 }

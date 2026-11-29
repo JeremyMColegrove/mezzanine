@@ -10,7 +10,8 @@ struct PlexPin: Sendable, Equatable, Decodable {
     let authToken: String?
 
     var linkCode: LinkCode {
-        LinkCode(code: code, expiresAt: expiresAt, url: PlexAccountAPI.linkURL, displayText: PlexAccountAPI.linkDisplayText)
+        LinkCode(code: code, expiresAt: expiresAt, url: PlexAccountAPI.linkURL, displayText: PlexAccountAPI.linkDisplayText,
+                 prefilledURL: PlexAccountAPI.prefilledLinkURL(code: code))
     }
 }
 

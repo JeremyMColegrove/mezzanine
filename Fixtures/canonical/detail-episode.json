@@ -2,8 +2,33 @@
   "chapters" : [
 
   ],
+  "extras" : [
+
+  ],
   "item" : {
     "addedAt" : "2026-10-04T19:08:06Z",
+    "ambientColors" : {
+      "bottomLeft" : {
+        "blue" : 0.1607843137254902,
+        "green" : 0.21176470588235294,
+        "red" : 0.4549019607843137
+      },
+      "bottomRight" : {
+        "blue" : 0.20784313725490197,
+        "green" : 0.21176470588235294,
+        "red" : 0.592156862745098
+      },
+      "topLeft" : {
+        "blue" : 0.08235294117647059,
+        "green" : 0.10980392156862745,
+        "red" : 0.27058823529411763
+      },
+      "topRight" : {
+        "blue" : 0.12549019607843137,
+        "green" : 0.1607843137254902,
+        "red" : 0.403921568627451
+      }
+    },
     "audienceRating" : 8,
     "backdrop" : "/library/metadata/3847/art/1793786818",
     "cast" : [
@@ -48,6 +73,7 @@
     },
     "index" : 1,
     "lastPlayedAt" : "2026-10-27T00:38:16Z",
+    "logo" : "/library/metadata/3847/clearLogo/1793786818",
     "media" : [
       {
         "aspectRatio" : 1.78,
@@ -69,6 +95,7 @@
             "container" : "mkv",
             "duration" : 2611.168,
             "file" : "REDACTED-file-1",
+            "hasPreviewThumbnails" : false,
             "id" : "30",
             "key" : "/library/parts/5924/1791140837/file.mkv",
             "size" : 513776697,
@@ -722,6 +749,13 @@
     "parentTitle" : "Season 1",
     "playCount" : 1,
     "primaryImage" : "REDACTED-thumb-1",
+    "ratings" : [
+      {
+        "kind" : "audience",
+        "provider" : "tmdb",
+        "value" : 8
+      }
+    ],
     "releaseDate" : "2026-05-29",
     "summary" : "Three siblings seek to discover who their parents were and why they abandoned them in 1984.",
     "title" : "REDACTED-title-1",
@@ -739,5 +773,8 @@
       "kind" : "credits",
       "start" : 2570.051
     }
+  ],
+  "reviews" : [
+
   ]
 }

@@ -28,10 +28,25 @@ final class FakePlayer: PlayerAdapter {
     var loadError: PlaybackError?
     private(set) var calls: [String] = []
     private let embeddedSubtitles: Int
+    private let continuation: AsyncStream<PlayerEvent>.Continuation
+    /// Sends an event as the engine would.
+    func emit(_ event: PlayerEvent) { continuation.yield(event) }
+    /// Takes catch-up rates (`setCatchUpRate`); each one moves the clock as 100 ms at that rate
+    /// would, relative to normal speed.
+    var catchesUp = false
+    private(set) var catchUpRates: [Double] = []
+    func setCatchUpRate(_ rate: Double) -> Bool {
+        guard catchesUp else { return false }
+        catchUpRates.append(rate)
+        currentTime += (rate - 1) * 0.1
+        return true
+    }
+    private(set) var handoverMuted = false
+    func setHandoverMuted(_ muted: Bool) { handoverMuted = muted }
 
     init(engine: EngineChoice, audioTracks: Int = 3, embeddedSubtitles: Int = 2) {
         self.engine = engine
-        events = AsyncStream { _ in }
+        (events, continuation) = AsyncStream.makeStream()
         availableAudioTracks = (0..<audioTracks).map { Track(id: TrackID(rawValue: "a\($0)"), kind: .audio) }
         self.embeddedSubtitles = embeddedSubtitles
     }
@@ -48,7 +63,9 @@ final class FakePlayer: PlayerAdapter {
     func play() { calls.append("play"); state = .playing }
     func playImmediately() { calls.append("play immediately"); state = .playing }
     func pause() { calls.append("pause"); state = .paused }
-    func seek(to time: TimeInterval) async { calls.append("seek \(time)"); currentTime = time }
+    /// Runs during each seek, before it lands (another player moving on meanwhile, say).
+    var whileSeeking: (() -> Void)?
+    func seek(to time: TimeInterval) async { calls.append("seek \(time)"); whileSeeking?(); currentTime = time }
     func stop() { calls.append("stop"); state = .idle }
     func selectAudioTrack(_ id: TrackID?) { selectedAudioTrack = id }
     func selectSubtitleTrack(_ id: TrackID?) async throws { selectedSubtitleTrack = id }
@@ -58,6 +75,15 @@ final class FakePlayer: PlayerAdapter {
     func holdReadAhead(_ held: Bool) { readAheadHeld = held }
     private(set) var forwardBuffer: TimeInterval?
     func setForwardBuffer(_ seconds: TimeInterval?) { forwardBuffer = seconds }
+}
+
+/// Plays to a prepared switch point and waits for the handover: the new stream starts underneath,
+/// gets in step, then takes over.
+@MainActor
+func reachSwitchPoint(_ session: PlaybackSession, _ time: TimeInterval) async throws {
+    let standby = session.standbyPlayer
+    await session.handle(.time(time))
+    try await waitUntil("the new stream takes over", timeout: 2) { standby == nil || session.player === standby }
 }
 
 final class FakeServer: MediaServerBackend, @unchecked Sendable {
@@ -172,12 +198,14 @@ enum Episode {
     private(set) var created: [FakePlayer] = []
 
     /// - Parameter failing: engines whose `load` throws that error.
-    func session(failing: [EngineChoice: PlaybackError] = [:]) -> (PlaybackSession, () -> [FakePlayer]) {
+    func session(failing: [EngineChoice: PlaybackError] = [:],
+                 configure: @escaping @MainActor (FakePlayer) -> Void = { _ in }) -> (PlaybackSession, () -> [FakePlayer]) {
         var players: [FakePlayer] = []
         let clock = clock
         let session = PlaybackSession(backend: server, now: { clock.time }) { engine in
             let player = FakePlayer(engine: engine)
             player.loadError = failing[engine]
+            configure(player)
             players.append(player)
             return player
         }
@@ -680,13 +708,49 @@ enum Episode {
         #expect(session.player === old)
         await session.handle(.time(319.5))
         #expect(session.player === old)
-        await session.handle(.time(320))
+        try await reachSwitchPoint(session, 320)
         #expect(session.player === standby)
         #expect(standby.calls.contains("play immediately"), "no wait to judge a buffer it loaded ahead")
-        #expect(old.calls.last == "stop")
+        #expect(!old.calls.contains("stop"), "plays on, muted, until its layer is off screen")
+        try await waitUntil("the old stream stops", timeout: 2) { old.calls.last == "stop" }
         #expect(session.quality == StreamQuality(maxBitrate: 4_000, maxHeight: 720))
         #expect(session.standbyPlayer == nil)
         #expect(players().count == 2)
+    }
+
+    @Test func theStandbysOwnLoadingNeverReachesTheSession() async throws {
+        // Replayed at the handover, its `.loading` would flash the spinner and its seek move the timeline.
+        let (session, _) = try await autoSession()
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        await session.switcher.preparedSwitch()
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        standby.emit(.state(.loading))
+        standby.emit(.seeked(5))
+        standby.emit(.state(.paused))
+        try await Task.sleep(for: .milliseconds(20))
+        try await reachSwitchPoint(session, 320)
+        #expect(session.player === standby)
+        #expect(session.state == .playing)
+        #expect(session.currentTime == 320)
+        standby.emit(.state(.buffering))
+        try await waitUntil("its events count once it has taken over", timeout: 1) { session.state == .buffering }
+    }
+
+    @Test func theNewStreamCatchesUpUnderneathBeforeTakingOver() async throws {
+        let (session, _) = try await autoSession()
+        let old = try player(session)
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        await session.switcher.preparedSwitch()
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        standby.catchesUp = true
+        old.currentTime = 320 - 0.08   // it started 80 ms early: ahead of the old stream
+        try await reachSwitchPoint(session, 320)
+        #expect(session.player === standby)
+        #expect(standby.catchUpRates.first.map { $0 < 1 } == true, "slowed down to let the old one catch up")
+        #expect(abs(standby.currentTime - old.currentTime) <= QualitySwitcher.inStep)
+        #expect(standby.catchUpRates.last == 1)
+        #expect(!standby.handoverMuted, "its sound comes on as it takes over")
+        #expect(old.handoverMuted, "the old one's goes off")
     }
 
     @Test func autoWithAnEmptyBufferSwitchesAtOnce() async throws {
@@ -726,15 +790,16 @@ enum Episode {
             try tick(session, times: 21, speed: 40, buffer: 20)
             await session.switcher.preparedSwitch()
             if let at = session.switcher.pendingSwitchPoint {
-                await session.handle(.time(at))
+                try await reachSwitchPoint(session, at)
                 rungs.append(session.quality)
             }
             if session.quality == .original { break }
         }
         #expect(rungs == [.original], "in one jump")
         #expect(session.plan != nil, "the original is planned again")
-        try await Task.sleep(for: .milliseconds(20))
-        #expect(server.stoppedTranscodes.count == server.transcodes.count, "every conversion stopped")
+        try await waitUntil("every conversion stopped", timeout: 2) {
+            server.stoppedTranscodes.count == server.transcodes.count
+        }
     }
 
     @Test func aStreamAutoLoweredBuffersShortSoItCanClimbBackSoon() async throws {
@@ -838,6 +903,133 @@ enum Episode {
         #expect(server.stoppedTranscodes.isEmpty, "the conversion is still in use")
     }
 
+    @Test func aSwitchCarriesOnFromWherePlaybackIsNotWhereItBegan() async throws {
+        let (session, players) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        let original = try player(session)
+        #expect(original.state == .playing)
+        server.transcodeDelay = 0.1
+        let switching = Task { try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720)) }
+        try await waitUntil("the original holds its read-ahead", timeout: 1) { original.readAheadHeld }
+        // The original plays on while the conversion opens.
+        original.currentTime = 306
+        try await waitUntil("the conversion is open", timeout: 2) { players().count == 2 }
+        let converted = players()[1]
+        try await waitUntil("the conversion meets the original ahead", timeout: 2) {
+            converted.calls.contains("seek \(306 + QualitySwitcher.catchUpLead)")
+        }
+        #expect(session.player === original, "the swap waits for the original to get there")
+        #expect(!original.calls.contains("stop"))
+        original.currentTime = 306 + QualitySwitcher.catchUpLead
+        try await switching.value
+        #expect(session.player === converted)
+        #expect(converted.currentTime == 306 + QualitySwitcher.catchUpLead)
+        #expect(original.calls.last == "stop")
+    }
+
+    @Test func aSlowSeekAimsFurtherAheadUntilTheNewStreamIsAhead() async throws {
+        // The conversion's first seek takes long enough for the original to pass where it lands;
+        // later ones don't. (The original's own seek on opening doesn't count.)
+        var seeks = 0
+        var original: FakePlayer?
+        let (session, players) = session { player in
+            guard let first = original else { original = player; return }
+            player.whileSeeking = {
+                seeks += 1
+                if seeks == 1 { first.currentTime = 313 }
+            }
+        }
+        try await session.start(Episode.detail(), startAt: 300)
+        let originalPlayer = try player(session)
+        server.transcodeDelay = 0.1
+        let switching = Task { try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720)) }
+        try await waitUntil("the original holds its read-ahead", timeout: 1) { originalPlayer.readAheadHeld }
+        originalPlayer.currentTime = 306
+        try await waitUntil("the conversion is open", timeout: 2) { players().count == 2 }
+        let converted = players()[1]
+        try await waitUntil("a second, further seek", timeout: 2) { seeks == 2 }
+        let landed = converted.currentTime
+        #expect(landed > 313, "met the original ahead of where it is now")
+        #expect(session.player === originalPlayer)
+        originalPlayer.currentTime = landed
+        try await switching.value
+        #expect(session.player === converted)
+        #expect(converted.currentTime == landed)
+    }
+
+    @Test func aQualityChosenByHandSwitchesSeamlesslyAtTheEndOfTheBuffer() async throws {
+        let (session, players) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        await session.handle(.state(.playing))
+        let original = try player(session)
+        original.bufferedAhead = 30
+        let quality = StreamQuality(maxBitrate: 4_000, maxHeight: 720)
+        try await session.selectQuality(quality)
+        // Ready, paused at the switch point; the original plays on until then.
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        #expect(standby === players().last)
+        #expect(standby.loaded?.startAt == 300 + QualitySwitcher.maximumSeamlessLead)
+        #expect(server.transcodes.last?.offset == 320)
+        #expect(session.player === original)
+        #expect(session.switchingToQuality == quality)
+        #expect(session.quality == .original)
+        #expect(!session.isAutoQuality)
+        try await reachSwitchPoint(session, 320)
+        #expect(session.player === standby)
+        #expect(session.quality == quality)
+        #expect(session.switchingToQuality == nil)
+        try await waitUntil("the original stops", timeout: 2) { original.calls.last == "stop" }
+    }
+
+    @Test func aSeekBeforeAChosenQualityTakesOverSwitchesFromTheSeek() async throws {
+        let (session, players) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        await session.handle(.state(.playing))
+        let original = try player(session)
+        original.bufferedAhead = 30
+        let quality = StreamQuality(maxBitrate: 4_000, maxHeight: 720)
+        try await session.selectQuality(quality)
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        await session.seek(to: 500)
+        await session.switcher.finishedSwitch()
+        #expect(standby.calls.last == "stop", "the stream waiting at the old point goes")
+        #expect(server.transcodes.last?.offset == 500)
+        #expect(session.player === players().last)
+        #expect(session.player !== standby)
+        #expect(session.quality == quality)
+        #expect(session.switchingToQuality == nil)
+    }
+
+    @Test func turningAutoOnDropsAQualityStillToCome() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        await session.handle(.state(.playing))
+        let original = try player(session)
+        original.bufferedAhead = 30
+        try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        session.setAutoQuality(true)
+        #expect(standby.calls.last == "stop")
+        #expect(session.switchingToQuality == nil)
+        await session.handle(.time(320))
+        #expect(session.player === original)
+        #expect(session.quality == .original)
+    }
+
+    @Test func aSwitchWhilePausedOpensWherePlaybackIs() async throws {
+        let (session, players) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        let original = try player(session)
+        server.transcodeDelay = 0.1
+        let switching = Task { try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720)) }
+        try await waitUntil("the original holds its read-ahead", timeout: 1) { original.readAheadHeld }
+        original.pause()
+        original.currentTime = 280   // sought back while it opened
+        try await switching.value
+        #expect(session.player === players()[1])
+        #expect(players()[1].currentTime == 280)
+    }
+
     @Test func aCancelledConversionLeavesTheOriginalReadingAhead() async throws {
         let (session, _) = session()
         try await session.start(Episode.detail(), startAt: 300)
@@ -891,10 +1083,10 @@ enum Episode {
         let (session, _) = try await autoSession()
         session.switcher.prepareSeamlessSwitch(to: StreamQuality(maxBitrate: 4_000, maxHeight: 720), lead: 20)
         await session.switcher.preparedSwitch()
-        await session.handle(.time(try #require(session.switcher.pendingSwitchPoint)))
+        try await reachSwitchPoint(session, try #require(session.switcher.pendingSwitchPoint))
         session.switcher.prepareSeamlessSwitch(to: .original, lead: 20)
         await session.switcher.preparedSwitch()
-        await session.handle(.time(try #require(session.switcher.pendingSwitchPoint)))
+        try await reachSwitchPoint(session, try #require(session.switcher.pendingSwitchPoint))
         #expect(session.quality == .original)
         await session.handle(.state(.paused))
         #expect(server.progress.last?.playSessionID == "session-1")

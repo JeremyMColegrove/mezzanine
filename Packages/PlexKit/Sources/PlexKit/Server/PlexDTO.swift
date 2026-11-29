@@ -46,6 +46,42 @@ struct GuidDTO: Decodable {
     let id: String?
 }
 
+/// `Image[]`: `coverPoster`, `background`, `clearLogo`, `backgroundSquare`, `snapshot` (verified, PMS 1.43.6).
+struct ImageDTO: Decodable {
+    let type: String?
+    let url: String?
+}
+
+/// `Rating[]`: `image` names the provider (`imdb://image.rating`, `rottentomatoes://image.rating.ripe`,
+/// `themoviedb://image.rating`), `type` is `critic` or `audience`, `value` is 0–10 (verified).
+struct RatingDTO: Decodable {
+    let image: String?
+    let value: Double?
+    let type: String?
+}
+
+/// `Review[]` (detail with `includeReviews=1`; Rotten Tomatoes critics on movies, verified).
+struct ReviewDTO: Decodable {
+    let tag: String?
+    let text: String?
+    let image: String?
+    let link: String?
+    let source: String?
+}
+
+/// `UltraBlurColors`: four hex colours without `#` (verified).
+struct UltraBlurColorsDTO: Decodable {
+    let topLeft: String?
+    let topRight: String?
+    let bottomLeft: String?
+    let bottomRight: String?
+}
+
+/// `Extras` (detail with `includeExtras=1`): clips with `subtype` such as `trailer`.
+struct ExtrasDTO: Decodable {
+    let Metadata: [Failable<MetadataDTO>]?
+}
+
 struct MarkerDTO: Decodable {
     let type: String?
     let startTimeOffset: Int?
@@ -183,6 +219,13 @@ struct MetadataDTO: Decodable {
     let Marker: [Failable<MarkerDTO>]?
     let Chapter: [Failable<ChapterDTO>]?
     let Guid: [Failable<GuidDTO>]?
+    let tagline: String?
+    let subtype: String?
+    let Image: [Failable<ImageDTO>]?
+    let Rating: [Failable<RatingDTO>]?
+    let Review: [Failable<ReviewDTO>]?
+    let UltraBlurColors: UltraBlurColorsDTO?
+    let Extras: ExtrasDTO?
 }
 
 // MARK: - Mapping to MediaCore
@@ -293,6 +336,12 @@ extension MetadataDTO {
             role.tag.map { Person(name: $0, role: role.role, image: image(role.thumb)) }
         }
         item.media = (Media ?? []).compactValues().map(\.version)
+        item.logo = image((Image ?? []).compactValues().first { $0.type == "clearLogo" }?.url)
+        item.tagline = tagline.flatMap { $0.isEmpty ? nil : $0 }
+        let ratings = (Rating ?? []).compactValues().compactMap(\.rating)
+        item.ratings = ratings.isEmpty ? nil : ratings
+        item.ambientColors = UltraBlurColors?.colors
+        item.extraKind = type == "clip" ? ExtraKind(plexSubtype: subtype) : nil
         return item
     }
 
@@ -302,8 +351,63 @@ extension MetadataDTO {
             markers: (Marker ?? []).compactValues().compactMap(\.marker),
             chapters: (Chapter ?? []).compactValues().enumerated().compactMap { offset, chapter in
                 chapter.chapter(fallbackIndex: offset + 1)
-            }
+            },
+            reviews: (Review ?? []).compactValues().compactMap(\.review),
+            extras: (Extras?.Metadata ?? []).compactValues().map { $0.item(serverID: serverID) }
         )
+    }
+}
+
+extension RatingDTO {
+    var rating: MediaCore.Rating? {
+        guard let value, let image else { return nil }
+        let provider: MediaCore.Rating.Provider
+        var positive: Bool?
+        if image.hasPrefix("imdb://") {
+            provider = .imdb
+        } else if image.hasPrefix("rottentomatoes://") {
+            provider = .rottenTomatoes
+            // ripe/fresh/certified and upright are positive; rotten and spilled are not.
+            if image.hasSuffix(".rotten") || image.hasSuffix(".spilled") { positive = false }
+            else if image.hasSuffix(".ripe") || image.hasSuffix(".fresh") || image.hasSuffix(".upright") || image.hasSuffix(".certified") { positive = true }
+        } else if image.hasPrefix("themoviedb://") || image.hasPrefix("tmdb://") {
+            provider = .tmdb
+        } else {
+            provider = .other
+        }
+        return MediaCore.Rating(provider: provider, kind: type == "critic" ? .critic : .audience, value: value, isPositive: positive)
+    }
+}
+
+extension ReviewDTO {
+    var review: MediaCore.Review? {
+        guard let text, !text.isEmpty else { return nil }
+        let positive: Bool? = image.map { $0.hasSuffix(".fresh") ? true : $0.hasSuffix(".rotten") ? false : nil } ?? nil
+        return MediaCore.Review(author: tag, source: source, text: text, link: link.flatMap(URL.init(string:)), isPositive: positive)
+    }
+}
+
+extension UltraBlurColorsDTO {
+    var colors: AmbientColors? {
+        guard let topLeft = topLeft.flatMap(RGBColor.init(hex:)), let topRight = topRight.flatMap(RGBColor.init(hex:)),
+              let bottomLeft = bottomLeft.flatMap(RGBColor.init(hex:)), let bottomRight = bottomRight.flatMap(RGBColor.init(hex:))
+        else { return nil }
+        return AmbientColors(topLeft: topLeft, topRight: topRight, bottomLeft: bottomLeft, bottomRight: bottomRight)
+    }
+}
+
+extension ExtraKind {
+    init(plexSubtype: String?) {
+        switch plexSubtype {
+        case "trailer": self = .trailer
+        case "behindTheScenes": self = .behindTheScenes
+        case "deletedScene": self = .deletedScene
+        case "featurette": self = .featurette
+        case "interview": self = .interview
+        case "sceneOrSample": self = .sceneOrSample
+        case "short": self = .short
+        default: self = .other
+        }
     }
 }
 

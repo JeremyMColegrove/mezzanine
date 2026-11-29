@@ -170,7 +170,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         // any. Loaded before the check below, so a stop() or newer load during the wait is noticed.
         let criteria = source.plan?.display != nil ? try? await asset.load(.preferredDisplayCriteria) : nil
         #endif
-        guard self.item === item else { throw PlaybackError.engine("replaced while loading") }
+        guard self.item === item else { throw CancellationError() }   // replaced while loading: not an engine failure
         if let duration { continuation.yield(.duration(duration)) }
         #if os(tvOS)
         displayCriteria = criteria
@@ -268,6 +268,34 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         player.playImmediately(atRate: 1)
     }
 
+    public var preciseTime: TimeInterval {
+        let time = player.currentTime().seconds
+        return item != nil && time.isFinite ? time : currentTime
+    }
+
+    /// Prerolls: the pipeline is primed, so playing starts without its usual start-up wait.
+    public func prepareToPlay() async {
+        guard let item, item.status == .readyToPlay, player.rate == 0 else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            // Called with false when interrupted (played, stopped, replaced): fine either way.
+            player.preroll(atRate: 1) { _ in done.resume() }
+        }
+    }
+
+    public func setHandoverMuted(_ muted: Bool) {
+        player.volume = muted ? 0 : 1
+    }
+
+    /// Going back to 1 while not playing needs nothing: `play()` starts at the default rate, and
+    /// setting `rate` here would start playback.
+    public func setCatchUpRate(_ rate: Double) -> Bool {
+        guard item != nil else { return false }
+        if rate == 1, state != .playing { return true }
+        guard state == .playing else { return false }
+        player.rate = Float(rate)
+        return true
+    }
+
     public func pause() {
         player.pause()
         // Exactly where it stopped: the periodic time can be a few frames behind the picture.
@@ -287,6 +315,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
 
     public func stop() {
         player.pause()
+        player.volume = 1
         #if os(tvOS)
         displayCriteria = nil
         #endif

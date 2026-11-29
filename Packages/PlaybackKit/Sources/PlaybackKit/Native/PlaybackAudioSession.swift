@@ -9,17 +9,37 @@ import os
 enum PlaybackAudioSession {
     private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.AudioSession")
 
-    @MainActor
-    static func activate() {
+    /// Off the main thread: `setActive` and the channel request wait on the audio server (and on
+    /// tvOS the HDMI route), which froze the player's fade-in when run on the main thread.
+    static func activate() async {
         #if os(iOS) || os(tvOS)
+        await Task.detached(priority: .userInitiated) { configure() }.value
+        #endif
+    }
+
+    #if os(iOS) || os(tvOS)
+    /// Also done at launch (`PlaybackWarmUp`); setting it again is cheap.
+    static func setCategory() {
+        do {
+            try applyCategory(AVAudioSession.sharedInstance())
+        } catch {
+            logger.error("Audio session category failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private static func applyCategory(_ session: AVAudioSession) throws {
+        #if os(iOS)
+        try session.setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
+        #else
+        // tvOS has no route-sharing choice: it is a long-form video device already.
+        try session.setCategory(.playback, mode: .moviePlayback)
+        #endif
+    }
+
+    private static func configure() {
         let session = AVAudioSession.sharedInstance()
         do {
-            #if os(iOS)
-            try session.setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
-            #else
-            // tvOS has no route-sharing choice: it is a long-form video device already.
-            try session.setCategory(.playback, mode: .moviePlayback)
-            #endif
+            try applyCategory(session)
             try session.setActive(true)
             try session.setSupportsMultichannelContent(true)
             let channels = min(session.maximumOutputNumberOfChannels, 8)
@@ -27,6 +47,6 @@ enum PlaybackAudioSession {
         } catch {
             logger.error("Audio session setup failed: \(String(describing: error), privacy: .public)")
         }
-        #endif
     }
+    #endif
 }

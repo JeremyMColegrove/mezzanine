@@ -43,7 +43,7 @@ struct PlexServerIntegrationTests {
             let detail = try await api.item(first.id)
             #expect(detail.item.id == first.id)
             #expect(!(detail.item.media.first?.parts.first?.streams.isEmpty ?? true), "detail should include streams")
-            try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: first.id.key), as: "movie-detail.json")
+            try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: first.id.key, extras: true), as: "movie-detail.json")
             try await checkMediaURLs(api, detail)
         }
 
@@ -61,7 +61,7 @@ struct PlexServerIntegrationTests {
             try await record(api, PlexServerAPI.Endpoint.children(api, ratingKey: season.id.key), as: "season-children.json")
             if let episode = episodes.first {
                 _ = try await api.item(episode.id)
-                try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: episode.id.key), as: "episode-detail.json")
+                try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: episode.id.key, extras: true), as: "episode-detail.json")
             }
         }
     }
@@ -114,7 +114,7 @@ struct PlexServerIntegrationTests {
             let parts = pair.split(separator: "=").map(String.init)
             guard parts.count == 2 else { continue }
             _ = try await api.item(ItemID(serverID: api.serverID, key: parts[1]))
-            try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: parts[1]), as: "detail-\(parts[0]).json")
+            try await record(api, PlexServerAPI.Endpoint.metadata(api, ratingKey: parts[1], extras: true), as: "detail-\(parts[0]).json")
         }
     }
 

@@ -68,7 +68,9 @@ public final class SyncCoordinator {
         }
         states[serverID] = .syncing
         let started = now()
-        running[serverID] = Task { [librarySync] in
+        // Below the UI's priority: a first sync decodes and writes thousands of titles, and on
+        // Apple TV it would otherwise compete with scrolling and transitions for the CPU.
+        running[serverID] = Task(priority: .utility) { [librarySync] in
             let result: Result<SyncReport, Error>
             do {
                 result = .success(try await librarySync.sync(backend, options: LibrarySync.Options(forceFull: force)))

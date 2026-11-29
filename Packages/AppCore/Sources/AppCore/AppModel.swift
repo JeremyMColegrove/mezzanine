@@ -22,6 +22,8 @@ public final class AppModel {
     public var alert: AlertContent?
     /// The household-user picker is showing (Account → Switch User…).
     public var showsUserSwitcher = false
+    /// Set to open the Settings page (Mac: Streamarr → Settings…, ⌘,); the shell pushes it and clears this.
+    public var showsSettings = false
 
     /// The signed-in account's servers and library; nil while signed out.
     public private(set) var library: LibraryModel?
@@ -35,16 +37,19 @@ public final class AppModel {
     private let accounts: AccountStore
     /// Where to share the session with integration tests (Debug macOS builds only); nil disables it.
     private let developerSessionDirectory: URL?
-    private let makeStore: () -> LibraryStore?
+    private let makeStore: @Sendable () -> LibraryStore?
     private let playback: PlaybackFactory
     private var store: LibraryStore?
+    private var storeOpening: Task<LibraryStore?, Never>?
+    /// The last account's cache being erased; the next library waits for it.
+    private var storeErasing: Task<Void, Never>?
 
-    static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore")
+    nonisolated static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore")
 
     /// - Parameters:
     ///   - makeStore: opens the library cache (on first sign-in); nil or a failure uses one in memory.
     public init(provider: any AccountProvider, accounts: AccountStore, developerSessionDirectory: URL? = nil,
-                settings: AppSettings? = nil, makeStore: @escaping () -> LibraryStore? = { nil },
+                settings: AppSettings? = nil, makeStore: @escaping @Sendable () -> LibraryStore? = { nil },
                 playback: PlaybackFactory = .live) {
         self.provider = provider
         self.accounts = accounts
@@ -55,32 +60,60 @@ public final class AppModel {
     }
 
     /// Creates the library for `session` (replacing any other) and starts it in the background.
-    private func openLibrary(_ session: AccountSession) {
+    /// The cache is opened off the main thread (SQLite, migrations, maybe a rebuild), so the
+    /// launch logo keeps animating meanwhile.
+    private func openLibrary(_ session: AccountSession) async {
         if let library, library.session == session { return }
         library?.shutDown()
-        let store: LibraryStore
-        if let existing = self.store {
-            store = existing
-        } else if let opened = makeStore() ?? (try? LibraryStore.inMemory()) {
-            store = opened
-            self.store = opened
-        } else {
+        library = nil
+        guard let store = await openStore() else {
             Self.logger.error("No library cache available")
             return
         }
+        await storeErasing?.value
+        // Signed out, or in as someone else, while the cache opened (a refreshed account keeps its token).
+        guard self.session?.token == session.token, library == nil else { return }
         let library = LibraryModel(session: session, provider: provider, store: store, settings: settings, playback: playback)
         library.onUnauthorized = { [weak self] in self?.signOut() }
         self.library = library
         Task { await library.start() }
     }
 
+    /// The cache, opened once; concurrent callers share the one open.
+    private func openStore() async -> LibraryStore? {
+        if let store { return store }
+        if let opening = storeOpening { return await opening.value }
+        let makeStore = makeStore
+        let task = Task.detached(priority: .userInitiated) { makeStore() ?? (try? LibraryStore.inMemory()) }
+        storeOpening = task
+        let opened = await task.value
+        storeOpening = nil
+        if store == nil { store = opened }
+        return store
+    }
+
     private func closeLibrary() {
-        guard let library else { return }
-        library.shutDown()
-        self.library = nil
+        library?.shutDown()
+        library = nil
         settings.clearAccountData()
         // The next account must not see this one's titles.
-        if let store { Task { try? await store.erase() } }
+        eraseStore()
+    }
+
+    /// Erases the cache once it's open: also one still opening (signed out during the open),
+    /// which would otherwise land afterwards with this account's data. Nothing when it was never
+    /// opened.
+    @discardableResult
+    private func eraseStore() -> Task<Void, Never>? {
+        guard store != nil || storeOpening != nil else { return nil }
+        let previous = storeErasing
+        let task = Task { [weak self] in
+            await previous?.value
+            guard let store = await self?.openStore() else { return }
+            try? await store.erase()
+        }
+        storeErasing = task
+        return task
     }
 
     /// Restores the saved account, then re-checks it with the service in the background.
@@ -88,7 +121,9 @@ public final class AppModel {
         guard phase == .launching else { return }  // one restore, even with several windows
         let saved: AccountSession?
         do {
-            saved = try accounts.load()
+            // Keychain reads can take a while on Apple TV: off the main thread.
+            let accounts = accounts
+            saved = try await Task.detached(priority: .userInitiated) { try accounts.load() }.value
         } catch {
             Self.logger.error("Couldn't read the saved account: \(String(describing: error), privacy: .public)")
             saved = nil
@@ -99,7 +134,8 @@ public final class AppModel {
         }
         session = saved
         phase = .signedIn(saved.account)
-        openLibrary(saved)
+        // The library opens alongside the account check (which may take a while, or time out offline).
+        Task { await openLibrary(saved) }
         do {
             let account = try await provider.refresh(saved)
             // The user may have signed out, or in as someone else, while we waited.
@@ -167,7 +203,7 @@ public final class AppModel {
         library?.shutDown()
         library = nil
         settings.clearAccountData()
-        if let store { try? await store.erase() }
+        await eraseStore()?.value
         session = switched
         do {
             try accounts.save(switched)
@@ -177,7 +213,7 @@ public final class AppModel {
         }
         exportDeveloperSession(switched)
         phase = .signedIn(switched.account)
-        openLibrary(switched)
+        await openLibrary(switched)
     }
 
     private func completeSignIn(_ session: AccountSession) {
@@ -192,7 +228,7 @@ public final class AppModel {
         exportDeveloperSession(session)
         signIn = nil
         phase = .signedIn(session.account)
-        openLibrary(session)
+        Task { await openLibrary(session) }
     }
 
     private func exportDeveloperSession(_ session: AccountSession) {

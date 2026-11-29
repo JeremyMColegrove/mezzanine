@@ -1,3 +1,6 @@
+#if os(tvOS)
+import AVFoundation
+#endif
 import DesignSystem
 import Foundation
 import ImageIO
@@ -97,6 +100,12 @@ public final class PlayerModel: Identifiable {
     /// The picture's width ÷ height once the file is open: the Mac window locks to it.
     public var videoAspectRatio: Double? { phase == .ready ? session?.videoAspectRatio : nil }
 
+    #if os(tvOS)
+    /// The TV mode this video wants (dynamic range such as Dolby Vision, and frame rate), for the
+    /// window's `avDisplayManager`; nil when nothing is playing or the display should be left alone.
+    public var displayCriteria: AVDisplayCriteria? { phase == .ready ? session?.player?.displayCriteria : nil }
+    #endif
+
     /// Text to draw over the video, for engines that leave subtitles to the app.
     public var subtitleText: AttributedString? {
         guard let player = session?.player, !player.drawsSubtitles,
@@ -180,8 +189,10 @@ public final class PlayerModel: Identifiable {
 
     /// The quality picker: Auto, Original, then the server's conversions below the file's bitrate.
     public var qualityOptions: [QualityOption] { [.auto] + (session?.qualityChoices ?? [.original]).map { .fixed($0) } }
+    /// A quality chosen by hand shows as chosen at once, while it waits to take over.
     public var selectedQualityOption: QualityOption {
-        session?.isAutoQuality ?? true ? .auto : .fixed(selectedQuality)
+        if let chosen = session?.switchingToQuality { return .fixed(chosen) }
+        return session?.isAutoQuality ?? true ? .auto : .fixed(selectedQuality)
     }
     /// What is playing now (in Auto, what Auto picked).
     public var selectedQuality: StreamQuality { session?.quality ?? .original }
@@ -255,6 +266,8 @@ public final class PlayerModel: Identifiable {
         Task {
             do {
                 try await session.selectQuality(quality)
+            } catch is CancellationError {
+                // Replaced by a newer choice (Auto, another quality, a track change): not a failure.
             } catch {
                 Self.logger.error("Quality change failed: \(String(describing: error), privacy: .public)")
                 library.alert = AlertContent(title: "Couldn't Change Quality",
@@ -279,17 +292,25 @@ public final class PlayerModel: Identifiable {
         self.request = request
         phase = .loading
         pendingStart = nil
+        let signposter = StreamarrLog.signposter
+        let opening = signposter.beginInterval("Open player", id: signposter.makeSignpostID())
+        defer { signposter.endInterval("Open player", opening) }
         do {
-            let backend = try await library.backend(for: request.item.serverID)
+            let backend = try await signposter.interval("Backend") {
+                try await library.backend(for: request.item.serverID)
+            }
             self.backend = backend
-            let detail = try await backend.item(request.item)
+            let detail = try await signposter.interval("Item detail") {
+                try await backend.item(request.item)
+            }
             guard !closed else { return }
             item = detail.item
             chapters = detail.chapters
             pendingStart = request.startAt ?? PlaybackSession.resumePosition(for: detail.item)
             let version = request.versionID.flatMap { id in detail.item.media.first { $0.id == id } }
-            let next = await nextEpisode(after: detail.item)
-            let session = library.playback.makeSession(backend)
+            let next = await signposter.interval("Next episode") { await nextEpisode(after: detail.item) }
+            let session = await signposter.interval("Make session") { await library.playback.makeSession(backend) }
+            guard !closed else { return }
             self.session = session
             let settings = library.settings
             let item = detail.item
@@ -299,19 +320,23 @@ public final class PlayerModel: Identifiable {
             session.onTrackChoice = { choice in settings.remember(choice, for: item) }
             session.onAutoplayNext = { [weak self] _ in self?.playNext() }
             var preferences = settings.playbackPreferences(for: item)
-            preferences.startQuality = await startQuality(for: version ?? detail.item.media.first, preferences: preferences,
-                                                          backend: backend)
+            preferences.startQuality = await signposter.interval("Start quality") {
+                await startQuality(for: version ?? detail.item.media.first, preferences: preferences, backend: backend)
+            }
             guard !closed else { return }
             // From here the session shows the position and takes seeks (also while it opens the file).
             let startAt = pendingStart
             pendingStart = nil
-            try await session.start(detail, version: version, startAt: startAt, next: next, preferences: preferences)
+            try await signposter.interval("Session start") {
+                try await session.start(detail, version: version, startAt: startAt, next: next, preferences: preferences)
+            }
             guard !closed else {
                 await session.stop()
                 return
             }
             audioDelay = 0
             phase = .ready
+            signposter.emitEvent("Player ready")
             loadThumbnails(backend: backend, part: session.part)
             watchSpeed(of: session, server: request.item.serverID)
         } catch {
