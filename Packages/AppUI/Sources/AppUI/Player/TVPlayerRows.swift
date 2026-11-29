@@ -7,11 +7,11 @@ import SwiftUI
 /// (and the menus in it) isn't rebuilt on every clock tick.
 struct TVTimesRow: View {
     let model: PlayerModel
-    let scrubTime: TimeInterval?
+    let scrub: ScrubPosition
     @Environment(\.metrics) private var metrics
 
     var body: some View {
-        let position = scrubTime ?? model.currentTime
+        let position = scrub.time ?? model.currentTime
         HStack(spacing: metrics.cardSpacing) {
             Text(ItemText.clock(position)).fontWeight(.semibold)
             if let chapter = model.chapters.last(where: { $0.start <= position })?.title, !chapter.isEmpty {
@@ -24,6 +24,30 @@ struct TVTimesRow: View {
             Text("−" + ItemText.clock(max(0, model.duration - position))).fontWeight(.semibold)
         }
         .font(.system(size: metrics.captionSize).monospacedDigit())
+    }
+}
+
+/// Mac and iPhone: one piece of the position as text (elapsed, time left, or chapter and "Ends
+/// at"), each its own view for the same reason as `TVTimesRow`.
+struct PositionText: View {
+    enum Kind { case elapsed, remaining, details }
+
+    let model: PlayerModel
+    let scrub: ScrubPosition
+    let kind: Kind
+
+    var body: some View {
+        let position = scrub.time ?? model.currentTime
+        switch kind {
+        case .elapsed:
+            Text(ItemText.clock(position))
+        case .remaining:
+            Text("−" + ItemText.clock(max(0, model.duration - position)))
+        case .details:
+            let chapter = model.chapters.last { $0.start <= position }?.title
+            Text([chapter?.isEmpty == false ? chapter : nil, ItemText.endsAt(position: position, duration: model.duration)]
+                .compactMap(\.self).joined(separator: "  ·  "))
+        }
     }
 }
 

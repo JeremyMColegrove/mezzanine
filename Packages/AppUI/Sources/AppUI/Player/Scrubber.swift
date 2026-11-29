@@ -3,10 +3,30 @@ import DesignSystem
 import MediaCore
 import SwiftUI
 
+/// Where the scrub head is while the user scrubs (a swipe, a drag, a paused click), kept apart
+/// from the player screen's own state: it moves up to 60 times a second, and only the views that
+/// show the position (the timeline, the times) may be redrawn that often, never the whole player
+/// with its menus and glass. The screen itself reads `isActive`, which changes only when a scrub
+/// starts or ends.
+@MainActor
+@Observable
+final class ScrubPosition {
+    /// The scrub head's time; nil when not scrubbing.
+    private(set) var time: TimeInterval?
+    /// A scrub is in progress.
+    private(set) var isActive = false
+
+    func move(to time: TimeInterval?) {
+        if self.time != time { self.time = time }
+        let active = time != nil
+        if isActive != active { isActive = active }
+    }
+}
+
 /// The timeline: progress, buffered range, chapter marks, a preview picture while scrubbing.
 struct Scrubber: View {
     let model: PlayerModel
-    @Binding var scrubTime: TimeInterval?
+    let scrub: ScrubPosition
     let activity: () -> Void
     @State private var hoverTime: TimeInterval?
     @Environment(\.metrics) private var metrics
@@ -15,23 +35,19 @@ struct Scrubber: View {
         GeometryReader { geometry in
             let width = geometry.size.width
             let duration = max(model.duration, 1)
+            let scrubTime = scrub.time
             let time = scrubTime ?? model.currentTime
             let fraction = min(1, max(0, time / duration))
             let bar = metrics.layout == .tv ? 10.0 : 5.0
             ZStack(alignment: .leading) {
-                // Chapters split the bar into segments with small gaps; hovering or scrubbing names them.
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Palette.text.opacity(0.3)).frame(height: bar)
-                    Capsule().fill(Palette.text).frame(width: max(bar, width * fraction), height: bar)
-                    ForEach(model.chapters.dropFirst(), id: \.index) { chapter in
-                        let gap: CGFloat = metrics.layout == .tv ? 4 : 3
-                        Rectangle()
-                            .frame(width: gap, height: bar + 2)
-                            .offset(x: width * min(1, chapter.start / duration) - gap / 2)
-                            .blendMode(.destinationOut)
-                    }
-                }
-                .compositingGroup()
+                // Chapters split the bar into segments with small gaps; hovering or scrubbing names
+                // them. One path filled twice (the played part clipped to the position): no
+                // offscreen compositing pass, since this redraws on every clock tick.
+                let segments = ChapterSegments(starts: model.chapters.dropFirst().map { $0.start / duration },
+                                               gap: metrics.layout == .tv ? 4 : 3)
+                segments.fill(Palette.text.opacity(0.3)).frame(height: bar)
+                segments.fill(Palette.text).frame(height: bar)
+                    .clipShape(LeadingFraction(fraction: fraction, minimum: bar))
                 Circle()
                     .fill(Palette.text)
                     .frame(width: bar * (scrubTime == nil ? 2.4 : 3), height: bar * (scrubTime == nil ? 2.4 : 3))
@@ -56,13 +72,13 @@ struct Scrubber: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         activity()
-                        scrubTime = min(1, max(0, value.location.x / width)) * duration
+                        scrub.move(to: min(1, max(0, value.location.x / width)) * duration)
                     }
                     .onEnded { value in
                         model.seek(to: min(1, max(0, value.location.x / width)) * duration)
                         // After the seek has started (main-actor tasks run in order), which shows its
                         // target at once: dropping the drag position now would flash the old time.
-                        Task { scrubTime = nil }
+                        Task { scrub.move(to: nil) }
                     }
             )
             #endif
@@ -123,5 +139,48 @@ struct Scrubber: View {
         }
         let name = chapter.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Chapter \(chapter.index)"
         return "\(name) · \(ItemText.clock(time))"
+    }
+}
+
+/// The timeline bar cut into chapter segments: capsule ends, split by small gaps at each chapter
+/// start (fractions of the bar's width).
+private struct ChapterSegments: Shape {
+    let starts: [Double]
+    let gap: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var edges: [Double] = []
+        for edge in [0] + starts.map({ min(1, max(0, $0)) }).sorted() + [1] where edges.last != edge {
+            edges.append(edge)
+        }
+        let radius = rect.height / 2
+        var path = Path()
+        for (start, end) in zip(edges, edges.dropFirst()) {
+            let left = rect.minX + rect.width * start + (start > 0 ? gap / 2 : 0)
+            let right = rect.minX + rect.width * end - (end < 1 ? gap / 2 : 0)
+            guard right > left else { continue }
+            // Rounded only at the bar's two ends, as the capsule it replaces.
+            let segment = CGRect(x: left, y: rect.minY, width: right - left, height: rect.height)
+            let corner = min(radius, segment.width / 2)
+            path.addRoundedRect(in: segment, cornerRadii: RectangleCornerRadii(
+                topLeading: start == 0 ? corner : 0, bottomLeading: start == 0 ? corner : 0,
+                bottomTrailing: end == 1 ? corner : 0, topTrailing: end == 1 ? corner : 0))
+        }
+        return path
+    }
+}
+
+/// The leading `fraction` of a rect's width (at least `minimum`): the played part of the bar.
+private struct LeadingFraction: Shape {
+    var fraction: Double
+    let minimum: CGFloat
+
+    var animatableData: Double {
+        get { fraction }
+        set { fraction = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: max(minimum, rect.width * fraction), height: rect.height))
     }
 }

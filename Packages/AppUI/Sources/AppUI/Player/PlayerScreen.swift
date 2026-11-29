@@ -22,7 +22,7 @@ struct PlayerScreen: View {
     /// Any input brings them back.
     @State private var chromeDismissed = false
     @State private var lastActivity = Date()
-    @State private var scrubTime: TimeInterval?
+    @State private var scrub = ScrubPosition()
     @State private var showsSpinner = false
     @State private var panel: PlayerPanel.Tab?
     /// A small window (Mac): only back 10, play/pause, forward 10, like Picture in Picture.
@@ -65,17 +65,7 @@ struct PlayerScreen: View {
                 .accessibilityHidden(true)
             #endif
 
-            // Always there, even with nothing showing: it reports the canvas size, so the first
-            // ASS line and the one after a resize are drawn at the right size.
-            SubtitleImagesOverlay(images: model.subtitlePictures, aspectRatio: model.videoAspectRatio, onCanvas: model.setSubtitleCanvas)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-            if let text = model.subtitleText {
-                SubtitleOverlay(text: text, style: model.subtitleStyle, aspectRatio: model.videoAspectRatio,
-                                controlsVisible: chromeVisible && panel == nil)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
+            PlayerSubtitles(model: model, controlsVisible: chromeVisible && panel == nil)
             if model.hidesPicture {
                 Palette.videoBackground.ignoresSafeArea().allowsHitTesting(false)
             }
@@ -105,7 +95,7 @@ struct PlayerScreen: View {
             }
 
             if chromeShown {
-                PlayerChrome(model: model, scrubTime: $scrubTime, isMini: isMini, focus: $focus, activity: noteActivity, openPanel: { panel = $0 }, leaveOptions: leaveOptions)
+                PlayerChrome(model: model, scrub: scrub, isMini: isMini, focus: $focus, activity: noteActivity, openPanel: { panel = $0 }, leaveOptions: leaveOptions)
                     .transition(.opacity)
             }
 
@@ -161,7 +151,7 @@ struct PlayerScreen: View {
         }
         .task(id: lastActivity) {
             try? await Task.sleep(for: model.controlsHideDelay)
-            guard !Task.isCancelled, model.isPlaying, panel == nil, scrubTime == nil else { return }
+            guard !Task.isCancelled, model.isPlaying, panel == nil, !scrub.isActive else { return }
             #if os(tvOS)
             // Never while the option buttons (or a menu, or the sync control) have focus: hiding
             // them would take the menu away mid-choice.
@@ -173,7 +163,7 @@ struct PlayerScreen: View {
     }
 
     private var chromeShown: Bool {
-        (chromeVisible || (!model.isPlaying && !chromeDismissed) || scrubTime != nil) && panel == nil && !model.isFailed
+        (chromeVisible || (!model.isPlaying && !chromeDismissed) || scrub.isActive) && panel == nil && !model.isFailed
     }
 
     private var inputLayer: some View {
@@ -205,7 +195,7 @@ struct PlayerScreen: View {
     private func surfaceTapped() {
         if Date().timeIntervalSince(lastCommit) < 0.5 { return }
         if panel != nil { return closePanel() }
-        if let scrubTime { return commitScrub(scrubTime) }
+        if let time = scrub.time { return commitScrub(time) }
         #if os(iOS)
         // Touch: the first tap shows the controls; tapping again hides them.
         if chromeVisible { chromeVisible = false } else { noteActivity() }
@@ -233,7 +223,7 @@ struct PlayerScreen: View {
         lastCommit = Date()
         glide?.cancel()
         model.seek(to: time)
-        Task { scrubTime = nil }
+        Task { scrub.move(to: nil) }
         if !model.isPlaying { model.togglePlayPause() }
         noteActivity()
     }
@@ -266,7 +256,7 @@ struct PlayerScreen: View {
 
     private func exit() {
         if panel != nil { return closePanel() }
-        if scrubTime != nil { glide?.cancel(); scrubTime = nil; return }
+        if scrub.isActive { glide?.cancel(); scrub.move(to: nil); return }
         // Controls showing: Back hides them; with nothing showing, it leaves the player.
         if chromeShown {
             chromeVisible = false
@@ -285,7 +275,7 @@ struct PlayerScreen: View {
         glide?.cancel()
         noteActivity()
         let step: TimeInterval = direction < 0 ? -10 : 10
-        if model.isPlaying && scrubTime == nil {
+        if model.isPlaying && !scrub.isActive {
             model.seek(by: step)
         } else {
             // Paused: move the scrub head with the thumbnail; click jumps there.
@@ -300,8 +290,8 @@ struct PlayerScreen: View {
 
     /// A click while scrubbing jumps there (SwiftUI's tap does the same; `commitScrub` takes the first).
     private func remoteSelect() {
-        guard surfaceHasFocus, let scrubTime else { return }
-        commitScrub(scrubTime)
+        guard surfaceHasFocus, let time = scrub.time else { return }
+        commitScrub(time)
     }
 
     private func remotePan(_ event: RemoteSwipeInput.Pan) {
@@ -309,7 +299,7 @@ struct PlayerScreen: View {
         case .began:
             glide?.cancel()
             noteActivity()
-            if scrubTime == nil { scrubTime = model.currentTime }
+            if !scrub.isActive { scrub.move(to: model.currentTime) }
         case let .changed(dx, velocity):
             moveScrub(by: scrubSeconds(points: dx, speed: abs(velocity)))
         case let .ended(velocity):
@@ -328,7 +318,7 @@ struct PlayerScreen: View {
     }
 
     private func moveScrub(by seconds: TimeInterval) {
-        scrubTime = min(max(0, (scrubTime ?? model.currentTime) + seconds), model.duration)
+        scrub.move(to: min(max(0, (scrub.time ?? model.currentTime) + seconds), model.duration))
     }
 
     /// After a swipe the scrub head keeps going at the finger's last speed and slows like a puck
@@ -339,7 +329,7 @@ struct PlayerScreen: View {
         guard abs(speed) > max(5, model.duration / 2_000) else { return }
         glide = Task {
             var last = Date()
-            while !Task.isCancelled, abs(speed) > 1, let time = scrubTime {
+            while !Task.isCancelled, abs(speed) > 1, let time = scrub.time {
                 try? await Task.sleep(for: .milliseconds(16))
                 guard !Task.isCancelled else { return }
                 let now = Date()
@@ -348,7 +338,7 @@ struct PlayerScreen: View {
                 // Keeps 8% of its speed each second.
                 speed *= pow(0.08, elapsed)
                 let next = min(max(0, time + speed * elapsed), model.duration)
-                scrubTime = next
+                scrub.move(to: next)
                 if next == 0 || next == model.duration { return }
             }
         }

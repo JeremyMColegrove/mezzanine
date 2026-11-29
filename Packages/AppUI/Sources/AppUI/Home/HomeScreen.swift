@@ -126,11 +126,13 @@ private struct HeroCarousel: View {
         .frame(maxWidth: .infinity)
         .clipped()
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.heroCrossfade, value: index)
-        .task(id: focusedButton == nil) {
-            guard items.count > 1 else { return }
+        // Never under the player: a full-screen crossfade (and the next title's pictures loading)
+        // every few seconds there takes GPU time from the video and the player's controls.
+        .task(id: focusedButton == nil && library.nowPlaying == nil) {
+            guard items.count > 1, library.nowPlaying == nil else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: Motion.heroInterval)
-                guard !Task.isCancelled, focusedButton == nil else { return }
+                guard !Task.isCancelled, focusedButton == nil, library.nowPlaying == nil else { return }
                 index = (index + 1) % items.count
             }
         }

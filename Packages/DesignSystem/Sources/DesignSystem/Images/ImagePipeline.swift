@@ -13,8 +13,15 @@ public actor ImagePipeline {
 
     private let session: URLSession
     // NSCache is thread-safe.
-    private nonisolated(unsafe) let memory = NSCache<NSURL, CGImageBox>()
-    private var inFlight: [URL: Task<CGImage?, Never>] = [:]
+    private nonisolated(unsafe) let memory = NSCache<NSString, CGImageBox>()
+    /// A download and decode, shared by everyone asking for the same image. Cancelled when the
+    /// last of them stops waiting (a poster scrolled away), so a fast scroll through a grid doesn't
+    /// leave a queue of loads ahead of the posters now on screen.
+    private struct Load {
+        let task: Task<CGImage?, Never>
+        var waiters: Int
+    }
+    private var inFlight: [String: Load] = [:]
     private static let logger = Logger(subsystem: "app.streamarr", category: "DesignSystem.Images")
 
     public init(diskCapacity: Int = 512 * 1024 * 1024, memoryCostLimit: Int = 256 * 1024 * 1024) {
@@ -30,40 +37,66 @@ public actor ImagePipeline {
 
     /// The image at `url`, scaled so its longer side is at most `maxPixelSize`; nil if it can't be loaded.
     public func image(for url: URL, maxPixelSize: Int) async -> CGImage? {
+        await image(for: url, maxPixelSize: maxPixelSize, priority: .userInitiated)
+    }
+
+    private func image(for url: URL, maxPixelSize: Int, priority: TaskPriority) async -> CGImage? {
         let key = Self.key(url, maxPixelSize)
-        if let cached = memory.object(forKey: key as NSURL) { return cached.image }
-        if let task = inFlight[key] { return await task.value }
-        let session = session
-        let task = Task.detached(priority: .userInitiated) { () -> CGImage? in
-            do {
-                let (data, response) = try await session.data(from: url)
-                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
-                return Self.decode(data, maxPixelSize: maxPixelSize)
-            } catch {
-                return nil
+        if let cached = memory.object(forKey: key as NSString) { return cached.image }
+        let task: Task<CGImage?, Never>
+        if var load = inFlight[key] {
+            load.waiters += 1
+            inFlight[key] = load
+            task = load.task
+        } else {
+            let session = session
+            // Waiting on it from a higher priority (a poster on screen after its prefetch) raises it.
+            task = Task.detached(priority: priority) { () -> CGImage? in
+                do {
+                    let (data, response) = try await session.data(from: url)
+                    if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
+                    try Task.checkCancellation()
+                    return Self.decode(data, maxPixelSize: maxPixelSize)
+                } catch {
+                    return nil
+                }
             }
+            inFlight[key] = Load(task: task, waiters: 1)
         }
-        inFlight[key] = task
-        let image = await task.value
-        inFlight[key] = nil
-        if let image { memory.setObject(CGImageBox(image), forKey: key as NSURL, cost: image.bytesPerRow * image.height) }
+        let image = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { await self.stopWaiting(key, task) }
+        }
+        if inFlight[key]?.task == task { inFlight[key] = nil }
+        if let image { memory.setObject(CGImageBox(image), forKey: key as NSString, cost: image.bytesPerRow * image.height) }
         return image
+    }
+
+    /// One waiter for `task` was cancelled; the last one cancels the load.
+    private func stopWaiting(_ key: String, _ task: Task<CGImage?, Never>) {
+        guard var load = inFlight[key], load.task == task else { return }
+        load.waiters -= 1
+        if load.waiters > 0 { return inFlight[key] = load }
+        inFlight[key] = nil
+        task.cancel()
     }
 
     /// Starts loading `url` into the memory cache (hero artwork before it shows). Low priority: it
     /// never holds up an image that is on screen.
     public nonisolated func prefetch(_ url: URL, maxPixelSize: Int) {
         guard cachedImage(for: url, maxPixelSize: maxPixelSize) == nil else { return }
-        Task(priority: .utility) { _ = await self.image(for: url, maxPixelSize: maxPixelSize) }
+        Task(priority: .utility) { _ = await self.image(for: url, maxPixelSize: maxPixelSize, priority: .utility) }
     }
 
     /// The memory-cached image, without waiting (to draw a cached poster in the first frame).
     public nonisolated func cachedImage(for url: URL, maxPixelSize: Int) -> CGImage? {
-        memory.object(forKey: Self.key(url, maxPixelSize) as NSURL)?.image
+        memory.object(forKey: Self.key(url, maxPixelSize) as NSString)?.image
     }
 
-    private static func key(_ url: URL, _ maxPixelSize: Int) -> URL {
-        url.appending(queryItems: [URLQueryItem(name: "_px", value: String(maxPixelSize))])
+    /// Cheap enough for view bodies, which ask for cached images on every redraw.
+    private nonisolated static func key(_ url: URL, _ maxPixelSize: Int) -> String {
+        "\(maxPixelSize)|\(url.absoluteString)"
     }
 
     static func decode(_ data: Data, maxPixelSize: Int) -> CGImage? {
