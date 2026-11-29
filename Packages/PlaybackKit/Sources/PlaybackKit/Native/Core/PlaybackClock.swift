@@ -1,0 +1,52 @@
+import AVFoundation
+import CoreMedia
+import Foundation
+
+/// The clock the transport drives (`PlaybackCore`). A protocol so the core's rules are testable
+/// with a fake clock, without renderers.
+protocol TransportClock: AnyObject {
+    /// The position on the clock now; may be non-finite before anything has played.
+    var time: TimeInterval { get }
+    var rate: Float { get set }
+    /// Stops the clock at `time`.
+    func hold(at time: TimeInterval)
+    /// Starts the clock from `time` at `rate`.
+    func run(at time: TimeInterval, rate: Float)
+}
+
+/// The one clock the native engine's video and audio renderers follow
+/// (`AVSampleBufferRenderSynchronizer`). The only code that touches the synchronizer: everything
+/// else reads it through this, from any thread (`reader`).
+final class PlaybackClock: TransportClock, @unchecked Sendable {   // The synchronizer is thread-safe.
+    private let synchronizer = AVSampleBufferRenderSynchronizer()
+
+    init(renderers: [any AVQueuedSampleBufferRendering]) {
+        renderers.forEach(synchronizer.addRenderer)
+    }
+
+    var time: TimeInterval { synchronizer.currentTime().seconds }
+
+    var rate: Float {
+        get { synchronizer.rate }
+        set { synchronizer.rate = newValue }
+    }
+
+    func hold(at time: TimeInterval) {
+        synchronizer.setRate(0, time: CMTime(seconds: time, preferredTimescale: 90_000))
+    }
+
+    func run(at time: TimeInterval, rate: Float) {
+        synchronizer.setRate(rate, time: CMTime(seconds: time, preferredTimescale: 90_000))
+    }
+
+    /// A read-only view for the feeds (late-frame checks, the decode lead).
+    var reader: NativePipeline.Clock { NativePipeline.Clock(clock: self) }
+
+    /// Calls `handler` on the main queue whenever the rate changes (the playback trace).
+    func observeRateChanges(_ handler: @escaping @MainActor () -> Void) -> NSObjectProtocol {
+        NotificationCenter.default.addObserver(forName: AVSampleBufferRenderSynchronizer.rateDidChangeNotification,
+                                               object: synchronizer, queue: .main) { _ in
+            MainActor.assumeIsolated { handler() }
+        }
+    }
+}

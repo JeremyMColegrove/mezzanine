@@ -332,3 +332,30 @@ These change the brief; later milestones follow them.
 
 - **Sleep timer** (`PlayerModel.SleepTimer`): a moon button in the player (Mac and iPhone: beside Audio and Subtitles; Apple TV: after Quality in the swipe-up row) opens a menu with Off, 15/30/45 minutes, 1 hour, 1 h 30 min, 2 hours, and End of Episode / End of Movie. The moon fills while a timer is set, and the menu's header gives the time it stops. It counts clock time (pausing doesn't stop it) and carries over when autoplay starts the next episode. In its last minute (for End of Episode: from the final credits or the last minute) a Sleep Timer card replaces the next-up card, with a countdown and Keep Watching, which turns the timer off; on Apple TV the card takes focus from the video, so one click keeps watching. When the timer ends the video pauses and the player closes, reporting the position as Back does. End of Episode stops autoplay: the player closes instead of starting the next episode.
 - **Hide controls after** (Settings → Playback → Player): 2, 4 (default, as before), 8 or 15 seconds without input while a video plays. Paused, the controls still stay up (Apple TV behaviour); Back still hides them. Replaces `Motion.chromeIdle`.
+
+## Playback architecture split (owner request, 2026-11-29)
+
+Owner: organise the engine around a "brain" and a frame pipeline that upscaling, sharpening,
+smoothing and ML stages can join later. Behaviour is unchanged; details in
+docs/native-engine-plan.md ("Engine structure") and docs/playback-architecture.md §6.
+
+- **Native engine:** `PlaybackCore` (transport state, seeks, buffering via the pure `BufferPolicy`,
+  on `PlaybackClock`) is the brain; `NativeEngine` only translates `PlayerAdapter` calls.
+  `NativePipeline` is five parts around one locked value (`PipelineState`). A newer seek now
+  supersedes one still waiting (scrubbing).
+- **Frame stages:** protocol `FrameStage` (Swift has no abstract classes; a protocol with default
+  methods does the job) run by `FrameChain` after VideoToolbox decoding. A failing stage is left
+  out, never fatal. The planner decides which run (`VideoPlan.processing`), never at the cost of
+  Dolby Vision, with a note for each step left out. No real stage yet.
+  **To verify on hardware before the first real stage on DV-adjacent files:** that a stage's output
+  keeps HDR10 metadata on the TV (attachments propagated); Dolby Vision pictures are kept out of
+  processing until then.
+- **Session:** `MarkerPrompts` (skip/next-up/auto-skip/autoplay as a pure value returning actions),
+  `SeekTracker` (stale time reports, seeks while opening or reopening), `ProgressReporter`, and
+  `EngineAttempts`, the one engine-fallback loop (it was written three times: start, conversion,
+  standby). Track selection stays in `PlaybackSession`: it needs the session's player, plan and
+  reopen at every step, so a separate class would only be the session behind a protocol.
+- **App:** `PlayerModel` hands Now Playing/interruptions (`SystemPlayback`), the sleep timer's clock,
+  scrubber pictures and the diagnostics report to their own types; `PlayerScreen.swift` is split
+  into one file per component (Chrome, TV rows, Scrubber, Prompts, Overlays).
+- **Lint:** only `PlaybackClock` (and the launch warm-up) may use `AVSampleBufferRenderSynchronizer`.

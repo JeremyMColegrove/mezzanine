@@ -62,6 +62,13 @@ hits=$(grep -rnE --include='*.swift' 'Color\((hex:|red:|white:|\.sRGB)|Color\.(o
   | grep -v 'DesignSystem/Theme/Palette.swift' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
 [[ -n "$hits" ]] && fail "a colour outside Palette.swift" "$hits"
 
+# The native engine's clock: only PlaybackClock drives the renderers' synchronizer, so every rate
+# and position change goes through PlaybackCore (the transport's one place of decision). The
+# launch warm-up only connects to the media server, and never plays.
+hits=$(grep -rnE --include='*.swift' 'AVSampleBufferRenderSynchronizer' Packages/*/Sources Apps 2>/dev/null \
+  | grep -vE 'PlaybackKit/Native/(Core/PlaybackClock|PlaybackWarmUp).swift' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+[[ -n "$hits" ]] && fail "the render synchronizer used outside PlaybackClock" "$hits"
+
 # Rule 6: no tokens committed in fixtures.
 hits=$(grep -rnE 'X-Plex-Token=[A-Za-z0-9_-]{8,}|"(authToken|accessToken)"\s*:\s*"[A-Za-z0-9_-]{8,}"' Fixtures/plex 2>/dev/null | grep -v 'REDACTED' || true)
 [[ -n "$hits" ]] && fail "unscrubbed Plex token in fixtures" "$hits"

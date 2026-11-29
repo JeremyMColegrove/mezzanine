@@ -292,3 +292,38 @@ Vision metadata survives (`DolbyVisionRPUData` on the frames, live integration t
 **Testing trap:** a foreground tool run keeps the terminal redrawing, which hides the drops. Measure
 smoothness in an idle Mac (background run after a delay, nothing else animating) with the renderer's
 counts in the `d` trace (`renderer: … dropped, … direct to display`).
+
+## Engine structure (2026-11-29)
+
+The engine was split by responsibility; behaviour is unchanged (same tests, same golden plans).
+
+```
+NativeEngine (PlayerAdapter: translates calls, sends events)
+ ├─ PlaybackCore        the brain: transport state + intent, seeks, buffering rules, catch-up rate
+ │   ├─ PlaybackClock   the only code that touches AVSampleBufferRenderSynchronizer (lint)
+ │   └─ BufferPolicy    pure: stall / resume / end, and "may the clock start after this seek"
+ ├─ NativeTracks        stream index ↔ TrackID
+ ├─ SubtitleController  the subtitle to draw now; ASSRenderScheduler (one libass render at a time)
+ ├─ PlaybackTracer      the Debug trace (engineLog); only watches
+ └─ NativePipeline      coordinator below the main actor
+     ├─ SampleQueues    the one lock, around PipelineState (a plain, tested value)
+     ├─ DemuxLoop       the demux thread: open, seek, audio resync, read, route packets
+     ├─ SubtitleSinks   text / bitmap / libass decoders
+     ├─ AudioFeed       queue → audio renderer
+     └─ VideoFeed       queue → VideoDecoder → FrameChain → RendererSink → video renderer
+```
+
+- **One seek path.** The opening seek, `seek(to:)`, redisplay and play-after-end are all a
+  `SeekRequest` through `PlaybackCore.seek`. A newer seek supersedes one still waiting for its
+  preroll: the older returns at once and leaves the clock alone, so scrubbing ends where the last
+  seek went (before, every seek waited for its own preroll and set the clock on the way out).
+- **Frame stages** (`Native/Frames/`): `FrameStage` is the interface for every step after decoding
+  (upscaling, sharpening, interpolation, learned filters). Pictures in, any number out (2× for
+  interpolation, none while a lookahead fills), `flush` on seeks, `drain` at the end, `configure`
+  per file (may change size or frame rate). `FrameChain` runs them in order, times each, and leaves
+  out a stage that fails, without stopping playback; what's left out shows in the stats overlay
+  ("Processing Off"). The decoder now hands out `VideoFrame` (pixel buffer + timing; colour, HDR and
+  Dolby Vision metadata ride as attachments, kept by `replacingPixels`), and `RendererSink` wraps
+  each picture for the renderer at the last moment. tvOS display criteria use the chain's *output*
+  frame rate. Only `PassthroughStage` exists (tests); a real stage is added with its
+  `NativeFeature` in `NativeFeature.built`.

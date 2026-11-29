@@ -32,6 +32,8 @@ public enum NativeFeature: String, Sendable, Equatable, CaseIterable {
     case styledASS
     /// Annex B streams: MPEG-TS/M2TS (hardening).
     case transportStreams
+    /// Picture steps (`FrameProcessing`), one feature each: a plan asks only for stages that exist.
+    case upscaling, sharpening, frameInterpolation
 
     /// In this build.
     public static let built: Set<NativeFeature> = [.passthrough, .profile7Conversion, .bitmapSubtitles, .styledASS]
@@ -151,14 +153,18 @@ public struct PlaybackPreferences: Sendable, Equatable {
     /// Bitstream AC3/EAC3 to a receiver when the route accepts it.
     public var allowsPassthrough: Bool
     public var profile7: Profile7Handling
+    /// Picture steps wanted for every file, in order (`VideoPlan.processing` keeps those that fit).
+    public var frameProcessing: [FrameProcessing]
 
     public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, subtitleMode: SubtitleMode = .always,
-                allowsPassthrough: Bool = true, profile7: Profile7Handling = .convertToProfile8) {
+                allowsPassthrough: Bool = true, profile7: Profile7Handling = .convertToProfile8,
+                frameProcessing: [FrameProcessing] = []) {
         self.audioLanguage = audioLanguage
         self.subtitleLanguage = subtitleLanguage
         self.subtitleMode = subtitleMode
         self.allowsPassthrough = allowsPassthrough
         self.profile7 = profile7
+        self.frameProcessing = frameProcessing
     }
 }
 

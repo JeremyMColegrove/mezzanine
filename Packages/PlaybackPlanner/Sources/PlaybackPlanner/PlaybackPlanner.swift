@@ -187,7 +187,28 @@ public enum PlaybackPlanner {
             nil
         }
 
-        return (VideoPlan(streamID: stream.id, dolbyVision: handling, output: output, toneMapping: toneMapping), notes)
+        let (processing, processingNotes) = planProcessing(preferences.frameProcessing, engine: engine, dolbyVision: handling,
+                                                           features: environment.device.nativeFeatures)
+        notes += processingNotes
+        return (VideoPlan(streamID: stream.id, dolbyVision: handling, output: output, toneMapping: toneMapping,
+                          processing: processing), notes)
+    }
+
+    /// The picture steps that apply: only the native engine processes pictures, only with a stage
+    /// in this build, and never a picture it sends as Dolby Vision (the metadata would be lost).
+    /// Every step left out gets a note. Processing never changes the engine choice (`Quality` ignores it).
+    static func planProcessing(_ wanted: [FrameProcessing], engine: EngineChoice, dolbyVision: DolbyVisionHandling,
+                               features: Set<NativeFeature>) -> ([FrameProcessing], [PlanNote]) {
+        guard !wanted.isEmpty else { return ([], []) }
+        let skipAll: PlanNote.ProcessingSkip? = switch (engine, dolbyVision) {
+        case (.mpv, _), (.avPlayer, _): .engineCannotProcess
+        case (.native, .native), (.native, .convertToProfile8): .keepsDolbyVision
+        case (.native, _): nil
+        }
+        if let skipAll { return ([], wanted.map { .frameProcessingSkipped($0, skipAll) }) }
+        let kept = wanted.filter { features.contains($0.feature) }
+        let notes = wanted.filter { !features.contains($0.feature) }.map { PlanNote.frameProcessingSkipped($0, .notBuilt) }
+        return (kept, notes)
     }
 
     /// The handling for a Dolby Vision stream on the native engine or AVPlayer, and why Dolby Vision

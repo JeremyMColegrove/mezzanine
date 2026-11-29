@@ -3,7 +3,6 @@ import AVFoundation
 #endif
 import DesignSystem
 import Foundation
-import ImageIO
 import MediaCore
 import Observation
 import os
@@ -45,18 +44,11 @@ public final class PlayerModel: Identifiable {
 
     private(set) var session: PlaybackSession?
     /// The server's scrubber pictures for the current file, once downloaded.
-    private var thumbnails: PreviewThumbnails?
-    @ObservationIgnored private var thumbnailCache: [Int: CGImage] = [:]
-    @ObservationIgnored private var thumbnailTask: Task<Void, Never>?
+    private let thumbnails = ScrubThumbnails()
     @ObservationIgnored private var speedTask: Task<Void, Never>?
     /// Control Center's Now Playing and its commands; the screen kept awake while playing.
-    @ObservationIgnored private let nowPlaying = NowPlayingCenter()
-    @ObservationIgnored private var systemTask: Task<Void, Never>?
-    @ObservationIgnored private var interruptionTasks: [Task<Void, Never>] = []
-    @ObservationIgnored private var artworkTask: Task<Void, Never>?
-    /// When play/pause last toggled: one press can arrive both as the remote's command (Control
-    /// Center's) and as the app's own press handler, and must toggle once.
-    @ObservationIgnored private var lastToggle = Date.distantPast
+    @ObservationIgnored private let system = SystemPlayback()
+    private let sleep = SleepTimerClock()
     private unowned let library: LibraryModel
     private var backend: (any MediaServerBackend)?
     private var closed = false
@@ -317,7 +309,8 @@ public final class PlayerModel: Identifiable {
             guard !closed else { return }
             item = detail.item
             chapters = detail.chapters
-            loadArtwork(for: detail.item)
+            let artwork = detail.item.primaryImage ?? detail.item.backdrop
+            system.loadArtwork(library.imageURL(artwork, serverID: detail.item.id.serverID, width: 600, height: 900))
             pendingStart = request.startAt ?? PlaybackSession.resumePosition(for: detail.item)
             let version = request.versionID.flatMap { id in detail.item.media.first { $0.id == id } }
             let next = await signposter.interval("Next episode") { await nextEpisode(after: detail.item) }
@@ -353,7 +346,7 @@ public final class PlayerModel: Identifiable {
             audioDelay = 0
             phase = .ready
             signposter.emitEvent("Player ready")
-            loadThumbnails(backend: backend, part: session.part)
+            thumbnails.load(backend: backend, part: session.part)
             watchSpeed(of: session, server: request.item.serverID)
             watchSystemState()
         } catch {
@@ -420,42 +413,18 @@ public final class PlayerModel: Identifiable {
     // MARK: Scrubber pictures
 
     /// The server has scrubber pictures for this file and they have arrived.
-    public var hasPreviewThumbnails: Bool { thumbnails != nil }
+    public var hasPreviewThumbnails: Bool { thumbnails.isReady }
 
     /// The scrubber picture for `time`, when the server made them.
     public func previewImage(at time: TimeInterval) -> CGImage? {
-        guard let thumbnails, let index = thumbnails.frameIndex(at: time) else { return nil }
-        if let cached = thumbnailCache[index] { return cached }
-        guard let data = thumbnails.imageData(at: index),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        if thumbnailCache.count > 120 { thumbnailCache.removeAll(keepingCapacity: true) }
-        thumbnailCache[index] = image
-        return image
-    }
-
-    /// Downloads the file's scrubber pictures in the background; playback never waits for them.
-    private func loadThumbnails(backend: any MediaServerBackend, part: MediaPart?) {
-        thumbnailTask?.cancel()
-        thumbnails = nil
-        thumbnailCache = [:]
-        guard let part, part.hasPreviewThumbnails else { return }
-        thumbnailTask = Task { [weak self] in
-            do {
-                let thumbnails = try await backend.previewThumbnails(for: part)
-                guard !Task.isCancelled else { return }
-                self?.thumbnails = thumbnails
-            } catch {
-                Self.logger.info("No preview thumbnails: \(String(describing: error), privacy: .public)")
-            }
-        }
+        thumbnails.image(at: time)
     }
 
     // MARK: Transport
 
     public func togglePlayPause() {
         guard let session else { return }
-        lastToggle = Date()
+        system.noteToggle()
         if session.state == .playing || session.state == .buffering { session.pause() } else { session.play() }
     }
 
@@ -474,84 +443,17 @@ public final class PlayerModel: Identifiable {
 
     /// While open: Now Playing follows the player, and the screen stays on while it plays.
     private func watchSystemState() {
-        nowPlaying.activate(.init(
-            play: { [weak self] in self?.play() },
-            pause: { [weak self] in self?.pause() },
-            toggle: { [weak self] in
-                guard let self, Date().timeIntervalSince(self.lastToggle) > 0.4 else { return }
-                self.togglePlayPause()
-            },
-            seek: { [weak self] time in self?.seek(to: time) },
-            skip: { [weak self] seconds in self?.seek(by: seconds) }
-        ))
-        guard systemTask == nil else { return }
-        systemTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self else { return }
-                self.publishSystemState()
-                try? await Task.sleep(for: .milliseconds(500))
-            }
-        }
-        #if os(iOS) || os(tvOS)
-        watchAudioInterruptions()
-        #endif
-    }
-
-    #if os(iOS) || os(tvOS)
-    /// Another app's audio (a call, Siri), or on iPhone the output disappearing (headphones
-    /// unplugged): pause rather than play on silently or out of the TV's speakers.
-    private func watchAudioInterruptions() {
-        interruptionTasks = [Task { [weak self] in
-            for await note in NotificationCenter.default.notifications(named: AVAudioSession.interruptionNotification) {
-                let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-                guard raw.flatMap(AVAudioSession.InterruptionType.init) == .began else { continue }
-                Self.logger.info("Paused: audio interrupted")
-                self?.pause()
-            }
-        }]
-        #if os(iOS)
-        // Not on Apple TV: the HDMI route is rebuilt when the TV switches mode (Dolby Vision,
-        // frame rate) as a film starts, and that must not pause it.
-        interruptionTasks.append(Task { [weak self] in
-            for await note in NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification) {
-                let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-                guard raw.flatMap(AVAudioSession.RouteChangeReason.init) == .oldDeviceUnavailable else { continue }
-                Self.logger.info("Paused: the audio output went away")
-                self?.pause()
-            }
-        })
-        #endif
-    }
-    #endif
-
-    private func publishSystemState() {
-        if sleepTimer == .endOfItem, session?.state == .ended { sleepTimerFired() }
-        let active = session.map { [.playing, .buffering, .loading].contains($0.state) } ?? false
-        ScreenAwake.hold(active)
-        guard item != nil else { return }
-        nowPlaying.update(.init(title: title, subtitle: subtitle, duration: duration,
-                                position: currentTime, playing: isPlaying))
-    }
-
-    private func stopSystemState() {
-        systemTask?.cancel()
-        systemTask = nil
-        interruptionTasks.forEach { $0.cancel() }
-        interruptionTasks = []
-        artworkTask?.cancel()
-        nowPlaying.clear()
-        ScreenAwake.hold(false)
-    }
-
-    /// The poster (the episode's still for an episode) for Control Center.
-    private func loadArtwork(for item: MediaItem) {
-        artworkTask?.cancel()
-        nowPlaying.setArtwork(nil)
-        guard let url = library.imageURL(item.primaryImage ?? item.backdrop, serverID: item.id.serverID, width: 600, height: 900) else { return }
-        artworkTask = Task { [weak self] in
-            let image = await ImagePipeline.shared.image(for: url, maxPixelSize: 900)
-            guard !Task.isCancelled else { return }
-            self?.nowPlaying.setArtwork(image)
+        system.start(.init(play: { [weak self] in self?.play() },
+                           pause: { [weak self] in self?.pause() },
+                           toggle: { [weak self] in self?.togglePlayPause() },
+                           seek: { [weak self] time in self?.seek(to: time) },
+                           skip: { [weak self] seconds in self?.seek(by: seconds) })) { [weak self] in
+            guard let self else { return SystemPlayback.State(active: false) }
+            if sleepTimer == .endOfItem, session?.state == .ended { sleepTimerFired() }
+            let active = session.map { [.playing, .buffering, .loading].contains($0.state) } ?? false
+            guard item != nil else { return SystemPlayback.State(active: active) }
+            return SystemPlayback.State(active: active, nowPlaying: .init(title: title, subtitle: subtitle, duration: duration,
+                                                                          position: currentTime, playing: isPlaying))
         }
     }
 
@@ -665,66 +567,9 @@ public final class PlayerModel: Identifiable {
     /// under `diagnosticsDirectory`. Returns the folder.
     public func saveDiagnostics(extraFiles: [String: Data] = [:]) throws -> URL? {
         guard let base = Self.diagnosticsDirectory else { return nil }
-        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let folder = base.appendingPathComponent(stamp, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        var report = "\(item?.title ?? request.item.key) at \(String(format: "%.1f", currentTime)) s, state \(String(describing: session?.state))\n\n"
-        report += stats.map { "\($0.label): \($0.value)" }.joined(separator: "\n")
-        if let layer = videoLayer {
-            report += "\n\nVideo layer: frame \(layer.frame) superlayer \(layer.superlayer != nil) hidden \(layer.isHidden) opacity \(layer.opacity)"
-            if let metal = layer as? CAMetalLayer {
-                report += " drawable \(metal.drawableSize) format \(metal.pixelFormat.rawValue)"
-                #if os(macOS)
-                report += " edr \(metal.wantsExtendedDynamicRangeContent)"
-                #endif
-                report += " colorspace \(metal.colorspace.flatMap { $0.name as String? } ?? "nil")"
-            }
-            report += " contentsScale \(layer.contentsScale)"
-            // What sits around the video: layers above it or effects on its ancestors keep the
-            // system from showing it directly (it is composited instead, where frames can drop).
-            report += "\nLayer tree (video first, then each ancestor; siblings drawn above it):"
-            var current: CALayer = layer
-            var depth = 0
-            while depth < 30 {
-                report += "\n  " + Self.describe(current)
-                if let parent = current.superlayer {
-                    let siblings = parent.sublayers ?? []
-                    if let index = siblings.firstIndex(where: { $0 === current }), index + 1 < siblings.count {
-                        for above in siblings[(index + 1)...] { report += "\n      above: " + Self.describe(above) }
-                    }
-                    current = parent
-                    depth += 1
-                } else {
-                    break
-                }
-            }
-        }
-        report += DisplayDiagnostics.report()
-        try Data(report.utf8).write(to: folder.appendingPathComponent("report.txt"))
-        try Data((session?.player?.engineLog ?? []).joined(separator: "\n").utf8).write(to: folder.appendingPathComponent("engine-log.txt"))
-        for (name, data) in extraFiles { try data.write(to: folder.appendingPathComponent(name)) }
-        return folder
-    }
-
-    /// One layer for the diagnostics layer tree: type, frame, and whatever affects compositing.
-    private static func describe(_ layer: CALayer) -> String {
-        var parts = ["\(type(of: layer))", "frame \(layer.frame)"]
-        if layer.isHidden { parts.append("HIDDEN") }
-        if layer.opacity < 1 { parts.append("opacity \(layer.opacity)") }
-        if !layer.isOpaque, layer.backgroundColor != nil { parts.append("background \(layer.backgroundColor.map { "\($0.components ?? [])" } ?? "")") }
-        if layer.masksToBounds { parts.append("masksToBounds") }
-        if layer.cornerRadius > 0 { parts.append("cornerRadius \(layer.cornerRadius)") }
-        if layer.mask != nil { parts.append("MASK") }
-        if layer.shadowOpacity > 0 { parts.append("shadow") }
-        if !CATransform3DIsIdentity(layer.transform) { parts.append("transform") }
-        if layer.compositingFilter != nil { parts.append("compositingFilter \(String(describing: layer.compositingFilter!))") }
-        #if os(macOS)
-        if let filters = layer.filters, !filters.isEmpty { parts.append("filters \(filters.count)") }
-        if let filters = layer.backgroundFilters, !filters.isEmpty { parts.append("backgroundFilters \(filters.count)") }
-        #endif
-        if layer.contents != nil { parts.append("has contents") }
-        if let count = layer.sublayers?.count, count > 0 { parts.append("\(count) sublayers") }
-        return parts.joined(separator: ", ")
+        let header = "\(item?.title ?? request.item.key) at \(String(format: "%.1f", currentTime)) s, state \(String(describing: session?.state))"
+        return try PlayerDiagnostics.save(to: base, header: header, stats: stats.map { ($0.label, $0.value) }, videoLayer: videoLayer,
+                                          engineLog: session?.player?.engineLog ?? [], extraFiles: extraFiles)
     }
 
     // MARK: Sleep timer
@@ -743,30 +588,12 @@ public final class PlayerModel: Identifiable {
     /// How long before the timer ends the "Sleep Timer" prompt appears, with Keep Watching.
     public static let sleepWarningLead: TimeInterval = 60
 
-    public private(set) var sleepTimer: SleepTimer?
+    public var sleepTimer: SleepTimer? { sleep.timer }
     /// When a timed sleep timer ends.
-    public private(set) var sleepDeadline: Date?
-    /// A timed sleep timer is in its last minute.
-    private var sleepWarningDue = false
-    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+    public var sleepDeadline: Date? { sleep.deadline }
 
     public func setSleepTimer(_ timer: SleepTimer?) {
-        sleepTask?.cancel()
-        sleepTask = nil
-        sleepTimer = timer
-        sleepWarningDue = false
-        guard case let .minutes(minutes) = timer else { return sleepDeadline = nil }
-        let length = TimeInterval(minutes * 60)
-        let deadline = Date().addingTimeInterval(length)
-        sleepDeadline = deadline
-        sleepTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(0, length - Self.sleepWarningLead)))
-            guard !Task.isCancelled else { return }
-            self?.sleepWarningDue = true
-            try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
-            guard !Task.isCancelled else { return }
-            self?.sleepTimerFired()
-        }
+        sleep.set(timer, warningLead: Self.sleepWarningLead) { [weak self] in self?.sleepTimerFired() }
     }
 
     /// The prompt shows: the last minute of a timed timer, or for "end of episode" from the next-up
@@ -774,7 +601,7 @@ public final class PlayerModel: Identifiable {
     public var showsSleepWarning: Bool {
         switch sleepTimer {
         case .none: false
-        case .minutes: sleepWarningDue
+        case .minutes: sleep.warningDue
         case .endOfItem: nextUp != nil || (duration > 0 && duration - currentTime <= Self.sleepWarningLead)
         }
     }
@@ -786,8 +613,7 @@ public final class PlayerModel: Identifiable {
     private func sleepTimerFired() {
         guard !closed else { return }
         Self.logger.info("Sleep timer ended: closing the player")
-        sleepTask?.cancel()
-        sleepTask = nil
+        sleep.cancel()
         session?.pause()
         close()
     }
@@ -798,10 +624,10 @@ public final class PlayerModel: Identifiable {
     public func close() {
         guard !closed else { return }
         closed = true
-        thumbnailTask?.cancel()
+        thumbnails.cancel()
         speedTask?.cancel()
-        sleepTask?.cancel()
-        stopSystemState()
+        sleep.cancel()
+        system.stop()
         library.playerDidClose(self)
         Task { await finishCurrent() }
     }
@@ -809,10 +635,10 @@ public final class PlayerModel: Identifiable {
     /// Stops without telling the server (sign-out, or another title replacing this one).
     func closeWithoutReporting() {
         closed = true
-        thumbnailTask?.cancel()
+        thumbnails.cancel()
         speedTask?.cancel()
-        sleepTask?.cancel()
-        stopSystemState()
+        sleep.cancel()
+        system.stop()
         session?.player?.stop()
     }
 

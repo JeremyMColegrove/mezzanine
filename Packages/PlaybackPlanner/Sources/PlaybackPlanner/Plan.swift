@@ -39,12 +39,67 @@ public struct VideoPlan: Sendable, Equatable, Codable {
     public var output: VideoSignal
     /// Who compresses the picture to fit the display, when `output` is below the content's format.
     public var toneMapping: ToneMapping?
+    /// Steps applied to each decoded picture, in order (native engine only). Empty: the decoder's
+    /// pictures go to the display as they are.
+    public var processing: [FrameProcessing]
 
-    public init(streamID: String, dolbyVision: DolbyVisionHandling = .none, output: VideoSignal, toneMapping: ToneMapping? = nil) {
+    public init(streamID: String, dolbyVision: DolbyVisionHandling = .none, output: VideoSignal, toneMapping: ToneMapping? = nil,
+                processing: [FrameProcessing] = []) {
         self.streamID = streamID
         self.dolbyVision = dolbyVision
         self.output = output
         self.toneMapping = toneMapping
+        self.processing = processing
+    }
+
+    private enum CodingKeys: String, CodingKey { case streamID, dolbyVision, output, toneMapping, processing }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        streamID = try container.decode(String.self, forKey: .streamID)
+        dolbyVision = try container.decode(DolbyVisionHandling.self, forKey: .dolbyVision)
+        output = try container.decode(VideoSignal.self, forKey: .output)
+        toneMapping = try container.decodeIfPresent(ToneMapping.self, forKey: .toneMapping)
+        processing = try container.decodeIfPresent([FrameProcessing].self, forKey: .processing) ?? []
+    }
+
+    /// `processing` is left out when empty, so plans without it read as before (golden files).
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(streamID, forKey: .streamID)
+        try container.encode(dolbyVision, forKey: .dolbyVision)
+        try container.encode(output, forKey: .output)
+        try container.encodeIfPresent(toneMapping, forKey: .toneMapping)
+        if !processing.isEmpty { try container.encode(processing, forKey: .processing) }
+    }
+}
+
+/// One step the native engine applies to every decoded picture before it's shown (upscaling,
+/// sharpening, frame interpolation…). Asked for in `PlaybackPreferences.frameProcessing`; the
+/// planner keeps the ones that fit the file and the engine (`VideoPlan.processing`).
+public enum FrameProcessing: Sendable, Equatable, Hashable, Codable {
+    /// Scale the picture up to this many lines before the display does.
+    case upscale(toHeight: Int)
+    /// 0…1.
+    case sharpen(strength: Double)
+    /// Make in-between pictures up to this frame rate (smoother motion).
+    case interpolate(toFrameRate: Double)
+
+    /// The native engine's stage for this step.
+    public var feature: NativeFeature {
+        switch self {
+        case .upscale: .upscaling
+        case .sharpen: .sharpening
+        case .interpolate: .frameInterpolation
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case let .upscale(height): "Upscaling to \(height)p"
+        case .sharpen: "Sharpening"
+        case let .interpolate(rate): "Motion smoothing to \(rate.formatted(.number.precision(.fractionLength(0...3)))) fps"
+        }
     }
 }
 
@@ -162,6 +217,17 @@ public enum PlanNote: Sendable, Equatable, Codable {
     case downmixed(from: Int, to: Int)
     /// No engine is known to play this file; it's tried anyway.
     case mayNotPlay(reason: String)
+    /// A picture step asked for in the settings isn't applied.
+    case frameProcessingSkipped(FrameProcessing, ProcessingSkip)
+
+    public enum ProcessingSkip: String, Sendable, Equatable, Codable {
+        /// Only the native engine processes pictures.
+        case engineCannotProcess
+        /// Processing would lose the Dolby Vision metadata, and Dolby Vision is the better picture.
+        case keepsDolbyVision
+        /// The native engine in this build has no stage for it yet (`NativeFeature`).
+        case notBuilt
+    }
 
     public var message: String {
         switch self {
@@ -197,6 +263,13 @@ public enum PlanNote: Sendable, Equatable, Codable {
             return "Audio downmixed from \(from) to \(to) channels."
         case let .mayNotPlay(reason):
             return "This file may not play: \(reason)."
+        case let .frameProcessingSkipped(step, reason):
+            let why = switch reason {
+            case .engineCannotProcess: "this file plays in a player engine that can't process pictures"
+            case .keepsDolbyVision: "it would lose Dolby Vision"
+            case .notBuilt: "it isn't available in this version yet"
+            }
+            return "\(step.displayName) is off for this file: \(why)."
         }
     }
 

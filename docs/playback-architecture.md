@@ -145,6 +145,12 @@ live here, not in the UI.
   so mpv's configuration is reviewed as data.
 - **Native applier:** plan → pipeline setup (RPU conversion mode, EL stripping, audio renderer format,
   subtitle decoders).
+- **Picture steps** (`VideoPlan.processing`, 2026-11-29): `PlaybackPreferences.frameProcessing`
+  asks for steps (upscale, sharpen, interpolate); the planner keeps them only on the native engine,
+  only with a stage in this build (`NativeFeature.upscaling`/`.sharpening`/`.frameInterpolation`),
+  and never for a picture sent as Dolby Vision (`.native`, `.convertToProfile8`). Each step left out
+  gets `PlanNote.frameProcessingSkipped`. Processing never changes the engine choice. Empty
+  `processing` is left out of the JSON, so the golden plans are unchanged.
 - **`CapabilityProbe`** (platform code, the only place that asks the OS): VideoToolbox decoder
   support, `AVPlayer.availableHDRModes`/`eligibleForHDRPlayback`, `AVDisplayManager`, `NSScreen` EDR
   headroom, `AVAudioSession` route channels and formats. It publishes changes as new

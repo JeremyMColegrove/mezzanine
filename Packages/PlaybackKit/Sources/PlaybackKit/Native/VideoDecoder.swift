@@ -14,13 +14,11 @@ import VideoToolbox
 ///
 /// Frames come out of the decoder in decode order; they're handed on in presentation order. A
 /// frame is released once a later decode timestamp has been fed (nothing earlier can follow, since
-/// a frame's decode time never exceeds its presentation time). Used only on the video feed queue.
+/// a frame's decode time never exceeds its presentation time). Frames come out as pictures
+/// (`VideoFrame`): the frame stages work on them, and `RendererSink` wraps them for the renderer.
+/// Used only on the video feed queue.
 final class VideoDecoder {
-    struct Frame {
-        let buffer: CMSampleBuffer
-        let start: TimeInterval
-        let end: TimeInterval
-    }
+    typealias Frame = VideoFrame
 
     enum DecodeError: Error, CustomStringConvertible {
         case cannotCreate(OSStatus)
@@ -38,7 +36,6 @@ final class VideoDecoder {
 
     private var session: VTDecompressionSession?
     private var sessionFormat: CMFormatDescription?
-    private var outputFormat: CMVideoFormatDescription?
     /// Decoded, not yet released, sorted by start.
     private var held: [Frame] = []
     /// The highest decode time fed since the last flush.
@@ -145,20 +142,7 @@ final class VideoDecoder {
 
     private func makeFrame(_ image: CVImageBuffer, presentation: CMTime, duration: CMTime) -> Frame? {
         guard presentation.isValid else { return nil }
-        if outputFormat == nil || !CMVideoFormatDescriptionMatchesImageBuffer(outputFormat!, imageBuffer: image) {
-            var format: CMVideoFormatDescription?
-            guard CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &format) == noErr
-            else { return nil }
-            outputFormat = format
-        }
-        guard let outputFormat else { return nil }
-        var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: presentation, decodeTimeStamp: .invalid)
-        var sample: CMSampleBuffer?
-        guard CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: image, formatDescription: outputFormat,
-                                                       sampleTiming: &timing, sampleBufferOut: &sample) == noErr,
-              let sample else { return nil }
-        let start = presentation.seconds
-        return Frame(buffer: sample, start: start, end: start + (duration.isValid ? duration.seconds : 0))
+        return VideoFrame(pixels: image, presentation: presentation, duration: duration)
     }
 
     private func insert(_ frame: Frame) {
