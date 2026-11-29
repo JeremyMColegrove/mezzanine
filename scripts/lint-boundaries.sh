@@ -32,7 +32,11 @@ hits=$(grep -rnE --include='*.swift' '^\s*(@testable\s+)?import\s+PlexKit\b' Pac
 check "backend-specific code in MediaCore" '[Pp]lex|[Jj]ellyfin' Packages/MediaCore/Sources
 
 # Rule 3: player engines stay behind PlayerAdapter.
-check "player engine imported outside PlaybackKit" '^\s*(@preconcurrency\s+)?import\s+(AVKit|Libmpv|MPVKit)\b' "${OUTSIDE_PLAYBACKKIT[@]}"
+check "player engine imported outside PlaybackKit" '^\s*(@preconcurrency\s+)?import\s+(Libmpv|MPVKit)\b' "${OUTSIDE_PLAYBACKKIT[@]}"
+# AVKit outside PlaybackKit only for the TV's display manager (`UIWindow.avDisplayManager`, Match
+# Content), in a Platform/ file; never its player UI.
+hits=$(grep -rnE --include='*.swift' '^\s*(@preconcurrency\s+)?import\s+AVKit\b' "${OUTSIDE_PLAYBACKKIT[@]}" 2>/dev/null | grep -v '/Platform/' || true)
+[[ -n "$hits" ]] && fail "AVKit imported outside PlaybackKit and Platform/" "$hits"
 
 # The playback planner is a pure function of value types: Foundation and MediaCore only, so every
 # decision is testable without a device (docs/playback-architecture.md).

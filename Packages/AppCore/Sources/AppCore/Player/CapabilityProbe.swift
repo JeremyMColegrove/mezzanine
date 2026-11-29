@@ -3,14 +3,16 @@ import Foundation
 import PlaybackKit
 import VideoToolbox
 
-/// The device as the planner needs it, measured at the start of each playback. A first version:
-/// the tvOS details (Dolby Vision TV, Match Content, HDMI channels and passthrough) come with M6.
+/// The device as the planner needs it, measured at the start of each playback: the engines and
+/// decoders, what the screen shows (on Apple TV, the TV's own HDR modes and Match Content), and
+/// where the sound goes (`AudioRouteProbe`: an HDMI receiver's channels and Dolby passthrough).
 enum CapabilityProbe {
     /// The slow queries (the TV's HDR modes ask the display over HDMI, which can take a good part of
     /// a second on Apple TV) run off the main thread, so the player's fade-in doesn't freeze.
     @MainActor
     static func environment() async -> PlaybackEnvironment {
         let platform = Platform.current
+        async let route = AudioRouteProbe.current()
         let (signals, decodesAV1) = await Task.detached(priority: .userInitiated) {
             (signals(platform), VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1))
         }.value
@@ -24,7 +26,7 @@ enum CapabilityProbe {
         #else
         let display = DisplayCapabilities(signals: signals)
         #endif
-        return PlaybackEnvironment(device: device, display: display, audio: AudioRoute(maxPCMChannels: 2))
+        return PlaybackEnvironment(device: device, display: display, audio: await route)
     }
 
     /// At launch, off the main thread: the media services and the display query start then, not on
@@ -35,11 +37,10 @@ enum CapabilityProbe {
         await services
     }
 
-    /// Bitmap subtitles and styled ASS (libass draws pictures too) need the app to draw
-    /// `PlayerModel.subtitlePictures`; only the Mac app does so far (the tvOS player comes with M6),
-    /// so elsewhere PGS/VobSub/ASS stay with MPV.
+    /// Everything built, on every platform: the shared player draws `PlayerModel.subtitlePictures`
+    /// (PGS, VobSub, DVB and libass's ASS) on Apple TV and iPhone as on the Mac.
     static func nativeFeatures(_ platform: Platform) -> Set<NativeFeature> {
-        platform == .macOS ? NativeFeature.built : NativeFeature.built.subtracting([.bitmapSubtitles, .styledASS])
+        NativeFeature.built
     }
 
     nonisolated static func signals(_ platform: Platform) -> Set<VideoSignal> {

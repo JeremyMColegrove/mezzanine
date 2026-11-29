@@ -27,6 +27,7 @@ import Testing
         #expect(settings.playbackPreferences(for: Self.movie).autoQuality)
         #expect(!settings.autoSkipIntro && !settings.autoSkipCredits)
         #expect(settings.subtitleStyle == .standard)
+        #expect(settings.controlsHideDelay == 4)
         let preferences = settings.playbackPreferences(for: Self.movie)
         #expect(preferences.autoSkip.isEmpty)
         #expect(preferences.subtitleOffset == 0)
@@ -38,6 +39,7 @@ import Testing
         settings.subtitleLanguage = nil
         settings.audioLanguage = "ja"
         settings.subtitleMode = .forcedOnly
+        settings.controlsHideDelay = 8
         settings.autoSkipIntro = true
         settings.autoplayNext = false
         let reopened = AppSettings(store: store)
@@ -45,6 +47,7 @@ import Testing
         #expect(reopened.subtitleLanguage == nil, "an explicit 'none' survives, not replaced by the system language")
         #expect(reopened.audioLanguage == "ja")
         #expect(reopened.subtitleMode == .forcedOnly)
+        #expect(reopened.controlsHideDelay == 8)
         #expect(reopened.autoSkipIntro)
         #expect(!reopened.autoplayNext)
         #expect(reopened.playbackPreferences(for: Self.movie).autoSkip == [.intro])
@@ -138,5 +141,22 @@ import Testing
         #expect(options.count > 100)
         #expect(options.first?.code == AppSettings.systemLanguage)
         #expect(Set(options.map(\.code)).count == options.count)
+    }
+
+    @Test func rememberedChoicesForgetTheLeastRecentlyPlayed() {
+        let settings = AppSettings(store: store)
+        let choice = PlaybackSession.TrackChoice(audioLanguage: "ja", subtitleLanguage: "en", subtitlesOn: true, subtitleOffset: 1.5)
+        let limit = AppSettings.rememberedItemLimit
+        let movies = (0..<limit).map { MediaItem(id: ItemID(serverID: "s1", key: "m\($0)"), type: .movie, title: "M\($0)") }
+        for movie in movies { settings.remember(choice, for: movie) }
+        // Playing the first again keeps it; the second is now the oldest and goes.
+        settings.remember(choice, for: movies[0])
+        settings.remember(choice, for: MediaItem(id: ItemID(serverID: "s1", key: "new"), type: .movie, title: "New"))
+        #expect(settings.itemChoice(for: movies[0].id) != nil)
+        #expect(settings.subtitleOffset(for: movies[0].id) == 1.5)
+        #expect(settings.itemChoice(for: movies[1].id) == nil, "the least recently played is forgotten")
+        #expect(settings.subtitleOffset(for: movies[1].id) == 0, "with its subtitle offset")
+        #expect(settings.itemChoice(for: movies[2].id) != nil)
+        #expect(store.value([String].self, forKey: AppSettings.Keys.recentItems)?.count == limit)
     }
 }

@@ -24,6 +24,20 @@ public final class AppModel {
     public var showsUserSwitcher = false
     /// Set to open the Settings page (Mac: Streamarr → Settings…, ⌘,); the shell pushes it and clears this.
     public var showsSettings = false
+    /// A link to act on (a Top Shelf tile: play a title or open its page). The shell takes it once
+    /// it is showing and sets this back to nil; until then (signing in, first sync) it waits.
+    public var pendingLink: AppLink?
+
+    /// Handles a `streamarr://` URL; false for anything else.
+    @discardableResult
+    public func open(_ url: URL) -> Bool {
+        guard let link = AppLink(url: url) else {
+            Self.logger.info("Ignored a link the app doesn't know")
+            return false
+        }
+        pendingLink = link
+        return true
+    }
 
     /// The signed-in account's servers and library; nil while signed out.
     public private(set) var library: LibraryModel?

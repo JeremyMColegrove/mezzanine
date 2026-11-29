@@ -39,7 +39,7 @@ struct PlayerScreen: View {
     @State private var lastCommit = Date.distantPast
     @Environment(\.metrics) private var metrics
 
-    enum PlayerFocus: Hashable { case surface, prompt, subtitles, audio, quality, earlier, later }
+    enum PlayerFocus: Hashable { case surface, prompt, subtitles, audio, quality, sleep, earlier, later }
 
     /// Below either size the window shows the Picture in Picture-style controls only.
     static let miniWidth: CGFloat = 520
@@ -147,7 +147,7 @@ struct PlayerScreen: View {
         .onExitCommand(perform: exit)
         // Moving between the surface and the buttons counts as activity (restarts the idle timer).
         .onChange(of: focus) { old, new in
-            let tracks: Set<PlayerFocus?> = [.subtitles, .audio, .quality, .earlier, .later]
+            let tracks: Set<PlayerFocus?> = [.subtitles, .audio, .quality, .sleep, .earlier, .later]
             if tracks.contains(old) || tracks.contains(new) { noteActivity() }
             // Out of the buttons some other way (up to a Skip prompt, say): the surface is back.
             if new == .surface || new == .prompt { inOptions = false }
@@ -160,7 +160,7 @@ struct PlayerScreen: View {
             if !Task.isCancelled, model.isBuffering { showsSpinner = true }
         }
         .task(id: lastActivity) {
-            try? await Task.sleep(for: Motion.chromeIdle)
+            try? await Task.sleep(for: model.controlsHideDelay)
             guard !Task.isCancelled, model.isPlaying, panel == nil, scrubTime == nil else { return }
             #if os(tvOS)
             // Never while the option buttons (or a menu, or the sync control) have focus: hiding
@@ -498,7 +498,7 @@ private struct PlayerChrome: View {
                 #endif
                 Scrubber(model: model, scrubTime: $scrubTime, activity: activity)
                 TVTimesRow(model: model, scrubTime: scrubTime)
-                Label("Swipe up for subtitles, audio and quality, down for info", systemImage: "chevron.up.chevron.down")
+                Label("Swipe up for subtitles, audio, quality and sleep timer, down for info", systemImage: "chevron.up.chevron.down")
                     .font(.system(size: metrics.captionSize - 3))
                     .foregroundStyle(Palette.textTertiary)
             }
@@ -592,6 +592,7 @@ private struct PlayerChrome: View {
                 .help("Episodes (↓)")
         }
         TracksMenu(model: model)
+        SleepTimerMenu(model: model)
         // Apple TV never shows these buttons (the panel has the same choices).
         #if !os(tvOS)
         PlaybackOptionsMenu(model: model, showsSync: $showsSync)
@@ -680,6 +681,8 @@ private struct TVTrackButtons: View {
                         QualityMenu(model: model)
                             .focused(focus, equals: .quality)
                     }
+                    SleepTimerMenu(model: model)
+                        .focused(focus, equals: .sleep)
                 }
             }
         }
@@ -880,7 +883,10 @@ private struct PlayerPrompts: View {
             HStack {
                 Spacer()
                 Group {
-                    if let lower = model.qualitySuggestion {
+                    if model.showsSleepWarning {
+                        SleepWarningCard(model: model)
+                            .focused(focus, equals: .prompt)
+                    } else if let lower = model.qualitySuggestion {
                         PromptCard {
                             Text("Playback keeps pausing to load").textRole(.headline)
                             Text("Switch to \(PlayerModel.qualityTitle(lower))? The server converts the file to fit your connection.")
@@ -933,6 +939,10 @@ private struct PlayerPrompts: View {
         .onChange(of: model.skipTitle ?? model.nextUp?.title) { _, title in
             if title != nil, focus.wrappedValue == .surface { focus.wrappedValue = .prompt }
         }
+        // The sleep prompt too, so one click keeps watching.
+        .onChange(of: model.showsSleepWarning) { _, shows in
+            if shows, focus.wrappedValue == .surface { focus.wrappedValue = .prompt }
+        }
         #endif
     }
 
@@ -941,6 +951,33 @@ private struct PlayerPrompts: View {
         metrics.layout == .tv
             ? metrics.rowSpacing * 4.4 + metrics.iconButtonSize * 1.4 + metrics.captionSize
             : metrics.rowSpacing * 4.2
+    }
+}
+
+/// The sleep timer's last minute: a countdown (or "when this episode ends") and Keep Watching,
+/// which turns the timer off.
+private struct SleepWarningCard: View {
+    let model: PlayerModel
+
+    var body: some View {
+        PromptCard {
+            Label("Sleep Timer", systemImage: "moon.zzz.fill").textRole(.headline)
+            Group {
+                if let deadline = model.sleepDeadline {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text("Stopping in \(ItemText.clock(max(0, deadline.timeIntervalSince(context.date)).rounded(.up)))")
+                    }
+                } else {
+                    Text(model.item?.type == .episode ? "Stopping when this episode ends" : "Stopping when the movie ends")
+                }
+            }
+            .textRole(.caption)
+            .monospacedDigit()
+            .foregroundStyle(Palette.textSecondary)
+            Button { model.setSleepTimer(nil) } label: { Label("Keep Watching", systemImage: "play.fill") }
+                .glassButton()
+                .defaultAction()
+        }
     }
 }
 

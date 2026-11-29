@@ -71,6 +71,8 @@ public final class LibraryModel {
     public let settings: AppSettings
     /// Connection speed per server, shared by every title played (Auto quality).
     let network: NetworkEstimates
+    /// Apple TV: Home's first rows on the Home Screen's top row.
+    let topShelf: TopShelfPublisher
 
     let session: AccountSession
     private let provider: any AccountProvider
@@ -86,7 +88,8 @@ public final class LibraryModel {
     static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Library")
 
     init(session: AccountSession, provider: any AccountProvider, store: LibraryStore, settings: AppSettings,
-         playback: PlaybackFactory, syncPolicy: SyncCoordinator.Policy = .init()) {
+         playback: PlaybackFactory, syncPolicy: SyncCoordinator.Policy = .init(),
+         topShelf: TopShelfPublisher = .shared) {
         self.session = session
         self.provider = provider
         self.store = store
@@ -95,6 +98,7 @@ public final class LibraryModel {
         network = NetworkEstimates(watchesNetwork: playback.watchesNetwork)
         sync = SyncCoordinator(store: store, policy: syncPolicy)
         home = HomeModel(store: store)
+        self.topShelf = topShelf
         sync.didChange = { [weak self] _ in self?.cacheChanged() }
     }
 
@@ -109,6 +113,7 @@ public final class LibraryModel {
         async let homeLoaded: Void = home.reload()
         await reloadLibraries()
         await homeLoaded
+        publishTopShelf()
         await refreshServers()
         sync.startPeriodic { [weak self] in self?.connectedBackends ?? [] }
     }
@@ -121,6 +126,8 @@ public final class LibraryModel {
         backends = [:]
         nowPlaying?.closeWithoutReporting()
         nowPlaying = nil
+        let topShelf = topShelf
+        Task { await topShelf.clear() }
     }
 
     /// Fetches the account's servers again and connects to any not yet connected.
@@ -200,6 +207,11 @@ public final class LibraryModel {
         sync.syncStale(connectedBackends)
     }
 
+    /// The app is no longer showing: a playing video pauses (and reports where it stopped).
+    public func appEnteredBackground() {
+        nowPlaying?.pauseForBackground()
+    }
+
     /// Deletes the cache and syncs everything again.
     public func rebuildCache() async {
         do {
@@ -232,7 +244,30 @@ public final class LibraryModel {
     func cacheChanged() {
         revision += 1
         Task { await reloadLibraries() }
-        Task { await home.reload() }
+        Task {
+            await home.reload()
+            publishTopShelf()
+        }
+    }
+
+    /// Continue Watching and Up Next, as Home shows them, for the Top Shelf. Artwork needs the
+    /// item's server connected; until then a tile has none, and the next cache change fills it in.
+    func publishTopShelf() {
+        guard topShelf.isAvailable else { return }
+        let kinds: [HomeModel.Row.Kind] = [.continueWatching, .upNext]
+        let sections = home.rows.filter { kinds.contains($0.kind) }.map { row in
+            TopShelfPublisher.Section(title: row.title, entries: row.items.prefix(TopShelfPublisher.itemsPerSection).map { item in
+                // 16:9 art: an episode's still, a movie's backdrop.
+                let art = item.type == .episode ? (item.primaryImage ?? item.backdrop) : (item.backdrop ?? item.primaryImage)
+                let title = item.type == .episode
+                    ? [item.grandparentTitle, ItemText.episodeLabel(item)].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+                    : item.title
+                return TopShelfPublisher.Entry(item: item, title: title.isEmpty ? item.title : title,
+                                               imageURL: imageURL(art, serverID: item.id.serverID, width: 1280, height: 720))
+            })
+        }
+        let topShelf = topShelf
+        Task { await topShelf.publish(sections) }
     }
 
     /// The grid for a library scope, kept for the session (`key` names the scope).

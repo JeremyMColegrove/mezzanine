@@ -3,8 +3,8 @@ import AppUI
 import SwiftUI
 import UIKit
 
-/// The Apple TV app: the shared screens (AppUI). tvOS-only extras (Top Shelf, display-criteria
-/// matching) come in M6.
+/// The Apple TV app: the shared screens (AppUI), plus the Top Shelf's links (`streamarr://`,
+/// from the TVTopShelf extension).
 @main
 struct StreamarrTVApp: App {
     @State private var model = AppModel.live(
@@ -17,6 +17,7 @@ struct StreamarrTVApp: App {
             StreamarrRoot()
                 .environment(model)
                 .task { await model.start() }
+                .onOpenURL { model.open($0) }
         }
     }
 }

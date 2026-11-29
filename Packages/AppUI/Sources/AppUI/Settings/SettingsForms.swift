@@ -307,7 +307,7 @@ private struct CentersShortContent: ViewModifier {
 /// `SettingsChoiceScreen`. The system's own tvOS picker page came up blank when pushed from a
 /// settings page (owner, 2026-11-29), so Apple TV uses a page of ours in the same style.
 enum SettingsChoice: Hashable {
-    case audioLanguage, subtitleMode, subtitleLanguage
+    case audioLanguage, subtitleMode, subtitleLanguage, hideControls
     case subtitleSize, subtitleColor, subtitleEdge, subtitleBackground
 
     struct Option: Identifiable {
@@ -318,6 +318,7 @@ enum SettingsChoice: Hashable {
     var title: String {
         switch self {
         case .audioLanguage: "Language"
+        case .hideControls: "Hide controls after"
         case .subtitleMode: "Show subtitles"
         case .subtitleLanguage: "Language"
         case .subtitleSize: "Size"
@@ -333,12 +334,13 @@ enum SettingsChoice: Hashable {
         case .audioLanguage: "Audio Language"
         case .subtitleLanguage: "Subtitle Language"
         case .subtitleMode: "Show Subtitles"
+        case .hideControls: "Hide Controls After"
         default: title
         }
     }
 
     var category: SettingsCategory {
-        self == .audioLanguage ? .playback : .subtitles
+        self == .audioLanguage || self == .hideControls ? .playback : .subtitles
     }
 
     /// Appearance choices show the live preview beside the list on Apple TV.
@@ -356,6 +358,7 @@ enum SettingsChoice: Hashable {
             [Option(id: "", title: "File default")] + Self.languages
         case .subtitleLanguage:
             [Option(id: "", title: "None")] + Self.languages
+        case .hideControls: AppSettings.controlsHideDelays.map { Option(id: "\($0)", title: "\($0) seconds") }
         case .subtitleMode: SubtitleMode.allCases.map { Option(id: $0.rawValue, title: $0.title) }
         case .subtitleSize: SubtitleStyle.Size.allCases.map { Option(id: $0.rawValue, title: $0.title) }
         case .subtitleColor: SubtitleStyle.Color.allCases.map { Option(id: $0.rawValue, title: $0.title) }
@@ -375,6 +378,7 @@ enum SettingsChoice: Hashable {
         case .audioLanguage: settings.audioLanguage ?? ""
         case .subtitleLanguage: settings.subtitleLanguage ?? ""
         case .subtitleMode: settings.subtitleMode.rawValue
+        case .hideControls: "\(settings.controlsHideDelay)"
         case .subtitleSize: settings.subtitleStyle.size.rawValue
         case .subtitleColor: settings.subtitleStyle.color.rawValue
         case .subtitleEdge: settings.subtitleStyle.edge.rawValue
@@ -388,6 +392,7 @@ enum SettingsChoice: Hashable {
         case .audioLanguage: settings.audioLanguage = id.isEmpty ? nil : id
         case .subtitleLanguage: settings.subtitleLanguage = id.isEmpty ? nil : id
         case .subtitleMode: if let value = SubtitleMode(rawValue: id) { settings.subtitleMode = value }
+        case .hideControls: if let value = Int(id) { settings.controlsHideDelay = value }
         case .subtitleSize: if let value = SubtitleStyle.Size(rawValue: id) { settings.subtitleStyle.size = value }
         case .subtitleColor: if let value = SubtitleStyle.Color(rawValue: id) { settings.subtitleStyle.color = value }
         case .subtitleEdge: if let value = SubtitleStyle.Edge(rawValue: id) { settings.subtitleStyle.edge = value }
@@ -647,6 +652,14 @@ struct PlaybackSettingsSections: View {
             Text("Skipping and autoplay")
         } footer: {
             SettingsFooter("Skipping needs intro and credit detection on the server. Final credits are never skipped.")
+        }
+
+        Section {
+            ChoiceRow(choice: .hideControls)
+        } header: {
+            Text("Player")
+        } footer: {
+            SettingsFooter("How long the controls stay on screen without input while a video plays. The sleep timer is in the player's controls.")
         }
     }
 }

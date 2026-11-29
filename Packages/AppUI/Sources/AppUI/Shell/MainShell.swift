@@ -71,10 +71,26 @@ struct MainShell: View {
                 }
             }
         }
+        .onChange(of: model.pendingLink, initial: true) { _, link in open(link) }
         #else
         stack(for: tab)
             .id(tab)
+            .onChange(of: model.pendingLink, initial: true) { _, link in open(link) }
         #endif
+    }
+
+    /// A Top Shelf tile (or another `streamarr://` link): play straight away, or open the page on Home.
+    private func open(_ link: AppLink?) {
+        guard let link else { return }
+        model.pendingLink = nil
+        switch link {
+        case let .play(id):
+            library.play(PlayRequest(item: id))
+        case let .show(id):
+            library.nowPlaying?.close()
+            tab = .home
+            paths[.home] = [.item(id)]
+        }
     }
 
     private var tabs: [MainTab] {

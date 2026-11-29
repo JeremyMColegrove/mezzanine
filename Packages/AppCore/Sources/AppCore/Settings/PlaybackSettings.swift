@@ -55,6 +55,7 @@ extension AppSettings {
 
     func remember(_ choice: SeriesTrackChoice, for series: ItemID) {
         store.setValue(choice, forKey: Keys.series(series))
+        keepRecent([Keys.series(series)], list: Keys.recentSeries)
     }
 
     func itemChoice(for item: ItemID) -> SeriesTrackChoice? {
@@ -103,7 +104,33 @@ extension AppSettings {
                                        subtitlesOn: choice.subtitlesOn, subtitleForced: choice.subtitleForced,
                                        audio: choice.audio, subtitle: choice.subtitle)
         store.setValue(tracks, forKey: Keys.item(item.id))
+        keepRecent([Keys.item(item.id), Keys.offset(item.id)], list: Keys.recentItems)
         guard item.type == .episode, let series = item.grandparentID else { return }
         remember(tracks, for: series)
+    }
+
+    // MARK: Keeping the memory small
+
+    /// How many items and series keep their remembered choices. Apple TV keeps app settings in a
+    /// small store (UserDefaults has a hard size budget there), and a choice per title played would
+    /// otherwise grow forever; the least recently played are forgotten first.
+    static let rememberedItemLimit = 400
+    static let rememberedSeriesLimit = 200
+
+    /// Moves `keys` (one entry) to the front of `list`, and removes the stored values of entries
+    /// that fall off its end. Each entry holds every key of one item, joined by newlines.
+    private func keepRecent(_ keys: [String], list: String) {
+        let entry = keys.joined(separator: "\n")
+        let limit = list == Keys.recentSeries ? Self.rememberedSeriesLimit : Self.rememberedItemLimit
+        var recent = store.value([String].self, forKey: list) ?? []
+        recent.removeAll { $0 == entry }
+        recent.insert(entry, at: 0)
+        if recent.count > limit {
+            for dropped in recent[limit...] {
+                for key in dropped.split(separator: "\n") { store.set(nil, forKey: String(key)) }
+            }
+            recent.removeLast(recent.count - limit)
+        }
+        store.setValue(recent, forKey: list)
     }
 }

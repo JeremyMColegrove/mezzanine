@@ -31,8 +31,6 @@ public enum Motion {
     public static let heroInterval: Duration = .seconds(9)
     /// Player chrome fading in and out.
     public static let chromeFade = Animation.easeInOut(duration: 0.3)
-    /// Player chrome hides after this long without input.
-    public static let chromeIdle: Duration = .seconds(4)
     /// The launch logo.
     public static let logoDuration: Duration = .seconds(2)
     /// Images appearing once loaded.

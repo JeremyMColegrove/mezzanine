@@ -8,5 +8,20 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- streamarr://play?… and streamarr://item?… (AppLink): what Top Shelf tiles open. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>streamarr</string>
+			</array>
+		</dict>
+	</array>
+	<!-- The app group shared with the Top Shelf extension (TopShelfSnapshot). -->
+	<key>StreamarrAppGroup</key>
+	<string>group.$(BUNDLE_ID_PREFIX)</string>
 </dict>
 </plist>

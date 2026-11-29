@@ -1,4 +1,4 @@
-#if os(tvOS)
+#if os(iOS) || os(tvOS)
 import AVFoundation
 #endif
 import DesignSystem
@@ -49,6 +49,14 @@ public final class PlayerModel: Identifiable {
     @ObservationIgnored private var thumbnailCache: [Int: CGImage] = [:]
     @ObservationIgnored private var thumbnailTask: Task<Void, Never>?
     @ObservationIgnored private var speedTask: Task<Void, Never>?
+    /// Control Center's Now Playing and its commands; the screen kept awake while playing.
+    @ObservationIgnored private let nowPlaying = NowPlayingCenter()
+    @ObservationIgnored private var systemTask: Task<Void, Never>?
+    @ObservationIgnored private var interruptionTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var artworkTask: Task<Void, Never>?
+    /// When play/pause last toggled: one press can arrive both as the remote's command (Control
+    /// Center's) and as the app's own press handler, and must toggle once.
+    @ObservationIgnored private var lastToggle = Date.distantPast
     private unowned let library: LibraryModel
     private var backend: (any MediaServerBackend)?
     private var closed = false
@@ -173,6 +181,9 @@ public final class PlayerModel: Identifiable {
 
     /// How the app draws text subtitles (and MPV draws its own).
     public var subtitleStyle: SubtitleStyle { library.settings.subtitleStyle }
+
+    /// How long the controls stay up without input while a video plays (Settings → Playback).
+    public var controlsHideDelay: Duration { .seconds(library.settings.controlsHideDelay) }
 
     /// Hands a changed subtitle style (Settings) to the playing engine.
     public func subtitleStyleChanged() {
@@ -306,6 +317,7 @@ public final class PlayerModel: Identifiable {
             guard !closed else { return }
             item = detail.item
             chapters = detail.chapters
+            loadArtwork(for: detail.item)
             pendingStart = request.startAt ?? PlaybackSession.resumePosition(for: detail.item)
             let version = request.versionID.flatMap { id in detail.item.media.first { $0.id == id } }
             let next = await signposter.interval("Next episode") { await nextEpisode(after: detail.item) }
@@ -318,7 +330,11 @@ public final class PlayerModel: Identifiable {
             session.subtitleCanvasSize = subtitleCanvasSize
             session.outputRate = settings.matchSampleRate ? SystemOutputSampleRate.shared : nil
             session.onTrackChoice = { choice in settings.remember(choice, for: item) }
-            session.onAutoplayNext = { [weak self] _ in self?.playNext() }
+            session.onAutoplayNext = { [weak self] _ in
+                guard let self else { return }
+                // The sleep timer was set to stop here: the next episode doesn't start.
+                if self.sleepTimer == .endOfItem { self.sleepTimerFired() } else { self.playNext() }
+            }
             var preferences = settings.playbackPreferences(for: item)
             preferences.startQuality = await signposter.interval("Start quality") {
                 await startQuality(for: version ?? detail.item.media.first, preferences: preferences, backend: backend)
@@ -339,6 +355,7 @@ public final class PlayerModel: Identifiable {
             signposter.emitEvent("Player ready")
             loadThumbnails(backend: backend, part: session.part)
             watchSpeed(of: session, server: request.item.serverID)
+            watchSystemState()
         } catch {
             guard !closed else { return }
             Self.logger.error("Couldn't start playback: \(String(describing: error), privacy: .public)")
@@ -438,7 +455,104 @@ public final class PlayerModel: Identifiable {
 
     public func togglePlayPause() {
         guard let session else { return }
+        lastToggle = Date()
         if session.state == .playing || session.state == .buffering { session.pause() } else { session.play() }
+    }
+
+    public func play() { session?.play() }
+    public func pause() { session?.pause() }
+
+    /// The app went to the background (the TV button, another app): pause, so the position is
+    /// reported and the film waits where it was. An app that isn't showing never keeps playing video.
+    public func pauseForBackground() {
+        guard let session, session.state == .playing || session.state == .buffering else { return }
+        Self.logger.info("Paused: the app went to the background")
+        session.pause()
+    }
+
+    // MARK: The system (Now Playing, screen saver)
+
+    /// While open: Now Playing follows the player, and the screen stays on while it plays.
+    private func watchSystemState() {
+        nowPlaying.activate(.init(
+            play: { [weak self] in self?.play() },
+            pause: { [weak self] in self?.pause() },
+            toggle: { [weak self] in
+                guard let self, Date().timeIntervalSince(self.lastToggle) > 0.4 else { return }
+                self.togglePlayPause()
+            },
+            seek: { [weak self] time in self?.seek(to: time) },
+            skip: { [weak self] seconds in self?.seek(by: seconds) }
+        ))
+        guard systemTask == nil else { return }
+        systemTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.publishSystemState()
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+        #if os(iOS) || os(tvOS)
+        watchAudioInterruptions()
+        #endif
+    }
+
+    #if os(iOS) || os(tvOS)
+    /// Another app's audio (a call, Siri), or on iPhone the output disappearing (headphones
+    /// unplugged): pause rather than play on silently or out of the TV's speakers.
+    private func watchAudioInterruptions() {
+        interruptionTasks = [Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: AVAudioSession.interruptionNotification) {
+                let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                guard raw.flatMap(AVAudioSession.InterruptionType.init) == .began else { continue }
+                Self.logger.info("Paused: audio interrupted")
+                self?.pause()
+            }
+        }]
+        #if os(iOS)
+        // Not on Apple TV: the HDMI route is rebuilt when the TV switches mode (Dolby Vision,
+        // frame rate) as a film starts, and that must not pause it.
+        interruptionTasks.append(Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification) {
+                let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                guard raw.flatMap(AVAudioSession.RouteChangeReason.init) == .oldDeviceUnavailable else { continue }
+                Self.logger.info("Paused: the audio output went away")
+                self?.pause()
+            }
+        })
+        #endif
+    }
+    #endif
+
+    private func publishSystemState() {
+        if sleepTimer == .endOfItem, session?.state == .ended { sleepTimerFired() }
+        let active = session.map { [.playing, .buffering, .loading].contains($0.state) } ?? false
+        ScreenAwake.hold(active)
+        guard item != nil else { return }
+        nowPlaying.update(.init(title: title, subtitle: subtitle, duration: duration,
+                                position: currentTime, playing: isPlaying))
+    }
+
+    private func stopSystemState() {
+        systemTask?.cancel()
+        systemTask = nil
+        interruptionTasks.forEach { $0.cancel() }
+        interruptionTasks = []
+        artworkTask?.cancel()
+        nowPlaying.clear()
+        ScreenAwake.hold(false)
+    }
+
+    /// The poster (the episode's still for an episode) for Control Center.
+    private func loadArtwork(for item: MediaItem) {
+        artworkTask?.cancel()
+        nowPlaying.setArtwork(nil)
+        guard let url = library.imageURL(item.primaryImage ?? item.backdrop, serverID: item.id.serverID, width: 600, height: 900) else { return }
+        artworkTask = Task { [weak self] in
+            let image = await ImagePipeline.shared.image(for: url, maxPixelSize: 900)
+            guard !Task.isCancelled else { return }
+            self?.nowPlaying.setArtwork(image)
+        }
     }
 
     public func seek(to time: TimeInterval) {
@@ -613,6 +727,71 @@ public final class PlayerModel: Identifiable {
         return parts.joined(separator: ", ")
     }
 
+    // MARK: Sleep timer
+
+    /// Stops playback and leaves the player after a while, or when the current title ends. Wall-clock
+    /// time (pausing doesn't stop it); it carries over to the next episode when autoplay plays one.
+    public enum SleepTimer: Hashable, Sendable, Identifiable {
+        case minutes(Int)
+        /// At the end of the current episode or film: autoplay doesn't start the next one.
+        case endOfItem
+
+        public var id: String { if case let .minutes(minutes) = self { "\(minutes)" } else { "end" } }
+        public static let choices: [SleepTimer] = [.minutes(15), .minutes(30), .minutes(45), .minutes(60), .minutes(90), .minutes(120), .endOfItem]
+    }
+
+    /// How long before the timer ends the "Sleep Timer" prompt appears, with Keep Watching.
+    public static let sleepWarningLead: TimeInterval = 60
+
+    public private(set) var sleepTimer: SleepTimer?
+    /// When a timed sleep timer ends.
+    public private(set) var sleepDeadline: Date?
+    /// A timed sleep timer is in its last minute.
+    private var sleepWarningDue = false
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+
+    public func setSleepTimer(_ timer: SleepTimer?) {
+        sleepTask?.cancel()
+        sleepTask = nil
+        sleepTimer = timer
+        sleepWarningDue = false
+        guard case let .minutes(minutes) = timer else { return sleepDeadline = nil }
+        let length = TimeInterval(minutes * 60)
+        let deadline = Date().addingTimeInterval(length)
+        sleepDeadline = deadline
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, length - Self.sleepWarningLead)))
+            guard !Task.isCancelled else { return }
+            self?.sleepWarningDue = true
+            try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            self?.sleepTimerFired()
+        }
+    }
+
+    /// The prompt shows: the last minute of a timed timer, or for "end of episode" from the next-up
+    /// point (final credits) or the last minute.
+    public var showsSleepWarning: Bool {
+        switch sleepTimer {
+        case .none: false
+        case .minutes: sleepWarningDue
+        case .endOfItem: nextUp != nil || (duration > 0 && duration - currentTime <= Self.sleepWarningLead)
+        }
+    }
+
+    /// "End of Episode" or "End of Movie", for the menu and the prompt.
+    public var endOfItemTitle: String { item?.type == .episode ? "End of Episode" : "End of Movie" }
+
+    /// Time's up: pause, then leave the player (reporting the position, as Back would).
+    private func sleepTimerFired() {
+        guard !closed else { return }
+        Self.logger.info("Sleep timer ended: closing the player")
+        sleepTask?.cancel()
+        sleepTask = nil
+        session?.pause()
+        close()
+    }
+
     // MARK: Closing
 
     /// Reports the final position, updates the cache's watch state, and dismisses the player.
@@ -621,6 +800,8 @@ public final class PlayerModel: Identifiable {
         closed = true
         thumbnailTask?.cancel()
         speedTask?.cancel()
+        sleepTask?.cancel()
+        stopSystemState()
         library.playerDidClose(self)
         Task { await finishCurrent() }
     }
@@ -630,6 +811,8 @@ public final class PlayerModel: Identifiable {
         closed = true
         thumbnailTask?.cancel()
         speedTask?.cancel()
+        sleepTask?.cancel()
+        stopSystemState()
         session?.player?.stop()
     }
 

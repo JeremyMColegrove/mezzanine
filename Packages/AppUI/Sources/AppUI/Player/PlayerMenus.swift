@@ -210,3 +210,46 @@ struct SyncRow: View {
         }
     }
 }
+
+/// The sleep timer: Off, a length, or the end of this episode or film. The moon fills while one is
+/// set, and the menu says when it ends.
+struct SleepTimerMenu: View {
+    let model: PlayerModel
+
+    var body: some View {
+        Menu {
+            Section {
+                Picker("Sleep Timer", selection: Binding(get: { model.sleepTimer }, set: { model.setSleepTimer($0) })) {
+                    Text("Off").tag(PlayerModel.SleepTimer?.none)
+                    ForEach(PlayerModel.SleepTimer.choices) { Text(title(for: $0)).tag(Optional($0)) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text(header)
+            }
+        } label: {
+            GlassIcon("Sleep timer", systemImage: model.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .glassIconButton()
+        .help("Sleep Timer")
+    }
+
+    private var header: String {
+        if let deadline = model.sleepDeadline {
+            return "Sleep Timer · Stops at \(deadline.formatted(date: .omitted, time: .shortened))"
+        }
+        return "Sleep Timer"
+    }
+
+    private func title(for timer: PlayerModel.SleepTimer) -> String {
+        switch timer {
+        case let .minutes(minutes) where minutes >= 60 && minutes % 60 == 0: minutes == 60 ? "1 Hour" : "\(minutes / 60) Hours"
+        case let .minutes(minutes) where minutes > 60: "\(minutes / 60) h \(minutes % 60) min"
+        case let .minutes(minutes): "\(minutes) Minutes"
+        case .endOfItem: model.endOfItemTitle
+        }
+    }
+}

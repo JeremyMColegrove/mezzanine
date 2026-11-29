@@ -107,7 +107,11 @@ struct SignedInRoot: View {
             library.prefetchHero(item, metrics: metrics)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { library.appBecameActive() }
+            switch phase {
+            case .active: library.appBecameActive()
+            case .background: library.appEnteredBackground()
+            default: break
+            }
         }
     }
 

@@ -55,6 +55,8 @@ enum PlaybackStats {
                 add("Audio Output", "Decoded to PCM, \(ItemText.channels(channels) ?? "\(channels) channels")")
             }
         }
+        // What the system made of it (Apple TV, iPhone): Dolby Atmos, Dolby Audio, multichannel PCM…
+        add("System Audio", AudioRouteProbe.renderingModeName)
         add("Subtitles", session.selectedSubtitle.map(ItemText.trackTitle) ?? "Off")
         if session.selectedSubtitle != nil, let renderer = plan?.subtitles.renderer {
             let name = switch renderer {

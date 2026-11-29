@@ -63,6 +63,8 @@ public final class AppSettings {
         autoplayNext = store.value(Bool.self, forKey: Keys.autoplayNext) ?? true
         matchSampleRate = store.value(Bool.self, forKey: Keys.matchSampleRate) ?? true
         autoQuality = store.value(Bool.self, forKey: Keys.autoQuality) ?? true
+        controlsHideDelay = store.value(Int.self, forKey: Keys.controlsHideDelay)
+            .flatMap { Self.controlsHideDelays.contains($0) ? $0 : nil } ?? Self.defaultControlsHideDelay
     }
 
     // MARK: Playback
@@ -114,6 +116,14 @@ public final class AppSettings {
         didSet { store.setValue(autoQuality, forKey: Keys.autoQuality) }
     }
 
+    /// Seconds without input before the player's controls fade away while a video plays.
+    public var controlsHideDelay: Int {
+        didSet { store.setValue(controlsHideDelay, forKey: Keys.controlsHideDelay) }
+    }
+
+    public static let controlsHideDelays = [2, 4, 8, 15]
+    public static let defaultControlsHideDelay = 4
+
     /// Also try plain-HTTP server addresses. Off by default: over HTTP the server's credential crosses
     /// the network unencrypted. Takes effect the next time the app opens.
     public var allowInsecureConnections: Bool {
@@ -143,9 +153,13 @@ public final class AppSettings {
         static let autoplayNext = "playback.autoplayNext"
         static let matchSampleRate = "playback.matchSampleRate"
         static let autoQuality = "playback.autoQuality"
+        static let controlsHideDelay = "playback.controlsHideDelay"
         static func series(_ id: ItemID) -> String { "playback.series.\(id)" }
         static func offset(_ id: ItemID) -> String { "playback.subtitleOffset.\(id)" }
         static func item(_ id: ItemID) -> String { "playback.item.\(id)" }
+        /// The items and series with remembered choices, most recently played first.
+        static let recentItems = "playback.recentItems"
+        static let recentSeries = "playback.recentSeries"
     }
 }
 
