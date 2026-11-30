@@ -90,7 +90,9 @@ final class NowPlayingCenter {
         published = nil
         artwork = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        #if os(macOS)
         MPNowPlayingInfoCenter.default().playbackState = .stopped
+        #endif
     }
 
     private func publish() {
@@ -107,6 +109,11 @@ final class NowPlayingCenter {
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = info
+        // Only the Mac reads `playbackState`; Apple TV and iPhone take it from the playback rate
+        // above, and log "Ignoring setPlaybackState … entitlement" for every set (an entitlement
+        // reserved for Apple's own apps).
+        #if os(macOS)
         center.playbackState = published.playing ? .playing : .paused
+        #endif
     }
 }

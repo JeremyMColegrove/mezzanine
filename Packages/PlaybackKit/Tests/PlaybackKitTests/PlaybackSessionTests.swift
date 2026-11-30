@@ -771,6 +771,26 @@ enum Episode {
         #expect(old.handoverMuted, "the old one's goes off")
     }
 
+    @Test func runningDryLongBeforeTheSwitchPointSwitchesAtOnce() async throws {
+        // Its read-ahead held for the standby, the playing stream stalled 15 s short of the
+        // point, and stayed frozen: nothing handed over or released it (seen on Apple TV).
+        let (session, players) = try await autoSession()
+        let old = try player(session)
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        try await prepared(session)
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        #expect(old.readAheadHeld)
+        old.currentTime = 305
+        old.state = .buffering
+        await session.handle(.state(.buffering))
+        try await waitUntil("a new stream opens from where it stopped", timeout: 2) {
+            players().count == 3 && session.player === players().last
+        }
+        #expect(players().last?.loaded?.startAt == 305)
+        #expect(standby.calls.last == "stop", "the standby at 320 is dropped")
+        #expect(session.quality == StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+    }
+
     @Test func autoWithAnEmptyBufferSwitchesAtOnce() async throws {
         let (session, _) = try await autoSession()
         let old = try player(session)
