@@ -10,7 +10,7 @@ Mezzanine is a third option. It's for anyone with Apple devices and a Plex serve
 high-quality experience without compromise. Plex is first; more servers are coming.
 
 ## What makes it good
-
+- **Auto quality switching** It can automatically adjust your quality on the fly (transcoding enabled servers only) to avoid buffering even when network conditions change.
 - **Highest-quality playback.** It plays the original file by default. Dolby Vision (including profile 7,
   converted on the device), HDR10 and HLG are supported, audio is decoded losslessly, and the TV switches to
   the film's frame rate and dynamic range.
