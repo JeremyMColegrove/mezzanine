@@ -18,6 +18,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "AppUI", dependencies: ["MediaCore", "LibraryStore", "AppCore", "DesignSystem"],
+            // Licence texts, the acknowledgements list and the terms of use (Settings > About).
+            resources: [.copy("Resources/Legal")],
             // UIWindow.avDisplayManager (Dolby Vision / frame-rate switching) is an AVKit category:
             // no AVKit symbol is referenced, so auto-linking leaves the framework out and the call
             // crashes with "unrecognized selector". Link it explicitly.

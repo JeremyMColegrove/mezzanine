@@ -3,8 +3,9 @@ import DesignSystem
 import MediaCore
 import SwiftUI
 
-/// Home: a full-bleed hero cycling through a few new titles, then Continue Watching, Up Next and
-/// Recently Added. Continue Watching and Up Next tiles play straight away; posters open their page.
+/// Home: a full-bleed hero cycling through a few new titles, then Continue Watching (in progress and
+/// next episodes), Recently Added and the planned rows (`HomeRowPlanner`). Continue Watching tiles
+/// play straight away; posters and album covers open their page.
 ///
 /// The rows live on `LibraryModel.home`, which loads them while the launch logo shows and on every
 /// cache change, so Home appears with its content (and keeps it across tabs). Until the first read
@@ -31,6 +32,12 @@ struct HomeScreen: View {
                     }
                     ForEach(model.rows) { row in
                         HomeRow(row: row)
+                            // Planned rows are read a page at a time, as the end comes into view.
+                            .onAppear {
+                                if row.id == model.rows.last?.id, model.hasMoreRows {
+                                    Task { await model.loadMoreRows() }
+                                }
+                            }
                     }
                     if model.hasLoaded && model.rows.isEmpty {
                         StatusPanel(systemImage: "sparkles.tv", title: "Nothing Here Yet",
@@ -184,11 +191,16 @@ private struct HomeRow: View {
             Shelf(row.title, data: row.items, cardWidth: metrics.posterWidth) { item in
                 PosterLink(item: item)
             }
+        case .square:
+            // A little wider than a poster, so a cover's height stays near a poster row's.
+            Shelf(row.title, data: row.items, cardWidth: metrics.posterWidth * 1.25) { item in
+                PosterLink(item: item)
+            }
         }
     }
 }
 
-/// Continue Watching / Up Next: plays at once (resuming). Its page and other actions are in the
+/// Continue Watching: plays at once (resuming). Its page and other actions are in the
 /// context menu (long press on TV and iPhone, right-click or Control-click on the Mac).
 struct ResumeTile: View {
     let item: MediaItem

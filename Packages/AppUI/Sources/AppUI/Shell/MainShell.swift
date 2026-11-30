@@ -13,6 +13,8 @@ enum Route: Hashable {
     case settingsCategory(SettingsCategory)
     /// Apple TV: the list of values for one setting.
     case settingsChoice(SettingsChoice)
+    /// Settings > About: the app's licence, its terms of use, the acknowledgements and each component's licence.
+    case legal(LegalPage)
     /// The search page, scoped to the tab it was opened from.
     case search(SearchScope)
 }
@@ -144,6 +146,10 @@ struct MainShell: View {
             SettingsCategoryScreen(category: category)
         case let .settingsChoice(choice):
             SettingsChoiceScreen(choice: choice)
+        case .legal(.acknowledgements):
+            AcknowledgementsScreen()
+        case let .legal(page):
+            LegalTextScreen(page: page)
         case let .search(scope):
             SearchScreen(library: library, scope: scope)
         }

@@ -120,8 +120,14 @@ public final class LibraryStore: Sendable {
     /// episode in progress are left out: that episode is in Continue Watching. Most recently
     /// played show first.
     public func upNext(since: Date, limit: Int = 20) async throws -> [MediaItem] {
+        try await upNextEntries(since: since, limit: limit).map(\.item)
+    }
+
+    /// `upNext`, each episode with when its show was last played (for ordering it among titles in progress).
+    public func upNextEntries(since: Date, limit: Int = 20) async throws -> [(item: MediaItem, playedAt: Date)] {
         try await writer.read { db in
-            try Self.decodeItems(Row.fetchCursor(db, sql: """
+            let decoder = JSONDecoder()
+            return try Row.fetchAll(db, sql: """
                 WITH latest AS (
                     SELECT serverID, grandparentKey, MAX(lastPlayedAt) AS played FROM item
                     WHERE type = 'episode' AND grandparentKey IS NOT NULL AND lastPlayedAt >= ?
@@ -143,11 +149,13 @@ public final class LibraryStore: Sendable {
                             SELECT 1 FROM item busy WHERE busy.serverID = item.serverID AND busy.grandparentKey = item.grandparentKey
                                 AND busy.type = 'episode' AND coalesce(busy.resumePosition, 0) > 0 AND coalesce(busy.playCount, 0) = 0)
                 )
-                SELECT \(QueryBuilder.itemColumns) FROM candidates JOIN item ON item.id = candidates.id
+                SELECT \(QueryBuilder.itemColumns), candidates.played AS showPlayedAt FROM candidates JOIN item ON item.id = candidates.id
                 WHERE candidates.rank = 1
                 ORDER BY candidates.played DESC
                 LIMIT ?
-                """, arguments: [since, limit]))
+                """, arguments: [since, limit]).map { row in
+                (item: try Self.decodeItem(row, decoder: decoder), playedAt: row["showPlayedAt"] as Date)
+            }
         }
     }
 
@@ -206,14 +214,19 @@ public final class LibraryStore: Sendable {
         let decoder = JSONDecoder()
         var items: [MediaItem] = []
         while let row = try rows.next() {
-            var item = try decoder.decode(MediaItem.self, from: row["payload"] as Data)
-            item.playCount = row["playCount"]
-            item.resumePosition = row["resumePosition"]
-            item.lastPlayedAt = row["lastPlayedAt"]
-            item.viewedLeafCount = row["viewedLeafCount"]
-            items.append(item)
+            items.append(try decodeItem(row, decoder: decoder))
         }
         return items
+    }
+
+    /// One row of `QueryBuilder.itemColumns`: the payload with the watch-state columns over it.
+    static func decodeItem(_ row: Row, decoder: JSONDecoder) throws -> MediaItem {
+        var item = try decoder.decode(MediaItem.self, from: row["payload"] as Data)
+        item.playCount = row["playCount"]
+        item.resumePosition = row["resumePosition"]
+        item.lastPlayedAt = row["lastPlayedAt"]
+        item.viewedLeafCount = row["viewedLeafCount"]
+        return item
     }
 
     // MARK: Writing (used by LibrarySync)

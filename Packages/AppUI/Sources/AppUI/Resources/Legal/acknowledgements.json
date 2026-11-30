@@ -1,0 +1,212 @@
+{
+  "comment": "Every third-party component in the shipped app (docs/licenses.md). Versions are the upstream sources MPVKit 1.1.0-n9.0.2 builds. sourceArchives (LGPL components) are attached to each GitHub release by .github/workflows/release.yml. AcknowledgementTests keep the MPVKit and GRDB versions in step with the package manifests.",
+  "components": [
+    {
+      "id": "ffmpeg", "name": "FFmpeg", "version": "9.0.2",
+      "license": "LGPL-3.0-or-later",
+      "copyright": "Copyright © the FFmpeg developers",
+      "usedFor": "Reading video files and decoding audio and subtitles. Built without GPL or non-free parts (--enable-version3 makes this build LGPL 3).",
+      "homepage": "https://ffmpeg.org",
+      "licenseFiles": ["FFmpeg-LICENSE.md", "LGPL-3.0.txt", "GPL-3.0.txt"],
+      "sourceArchives": ["https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.0.2.tar.gz"]
+    },
+    {
+      "id": "mpv", "name": "mpv (libmpv)", "version": "0.41.0",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright © the mpv developers",
+      "usedFor": "The fallback player engine. Built with -Dgpl=false.",
+      "homepage": "https://mpv.io",
+      "licenseFiles": ["mpv-Copyright.txt", "LGPL-2.1.txt"],
+      "sourceArchives": ["https://github.com/mpv-player/mpv/archive/refs/tags/v0.41.0.tar.gz"]
+    },
+    {
+      "id": "mpvkit", "name": "MPVKit", "version": "1.1.0-n9.0.2",
+      "license": "LGPL-3.0",
+      "copyright": "Copyright © the MPVKit contributors",
+      "usedFor": "Builds mpv, FFmpeg and their libraries for Apple platforms (build scripts and patches).",
+      "homepage": "https://github.com/mpvkit/MPVKit",
+      "licenseFiles": ["LGPL-3.0.txt", "GPL-3.0.txt"],
+      "sourceArchives": ["https://github.com/mpvkit/MPVKit/archive/refs/tags/1.1.0-n9.0.2.tar.gz"]
+    },
+    {
+      "id": "libplacebo", "name": "libplacebo", "version": "7.360.1",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright © Niklas Haas and the libplacebo contributors",
+      "usedFor": "Video output and tone mapping in the mpv engine.",
+      "homepage": "https://code.videolan.org/videolan/libplacebo",
+      "licenseFiles": ["LGPL-2.1.txt"],
+      "sourceArchives": ["https://github.com/haasn/libplacebo/archive/refs/tags/v7.360.1.tar.gz",
+                         "https://github.com/mpvkit/libplacebo-build/archive/refs/tags/7.360.1.tar.gz"]
+    },
+    {
+      "id": "fribidi", "name": "GNU FriBidi", "version": "1.0.16",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright © the FriBidi authors",
+      "usedFor": "Right-to-left text in styled subtitles.",
+      "homepage": "https://github.com/fribidi/fribidi",
+      "licenseFiles": ["FriBidi-AUTHORS.txt", "LGPL-2.1.txt"],
+      "sourceArchives": ["https://github.com/fribidi/fribidi/archive/refs/tags/v1.0.16.tar.gz",
+                         "https://github.com/mpvkit/libass-build/archive/refs/tags/0.17.5.tar.gz"]
+    },
+    {
+      "id": "gnutls", "name": "GnuTLS", "version": "3.8.11",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright © the Free Software Foundation, Inc. and the GnuTLS contributors",
+      "usedFor": "Secure connections for files the mpv engine opens.",
+      "homepage": "https://gnutls.org",
+      "licenseFiles": ["LGPL-2.1.txt"],
+      "sourceArchives": ["https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.11.tar.xz",
+                         "https://github.com/mpvkit/gnutls-build/archive/refs/tags/3.8.11.tar.gz"]
+    },
+    {
+      "id": "nettle", "name": "Nettle (with Hogweed)", "version": "3.10",
+      "license": "LGPL-3.0-or-later",
+      "copyright": "Copyright © Niels Möller and the Nettle contributors",
+      "usedFor": "Cryptography for GnuTLS. Offered under LGPL 3 or GPL 2; used under LGPL 3.",
+      "homepage": "https://www.lysator.liu.se/~nisse/nettle/",
+      "licenseFiles": ["LGPL-3.0.txt", "GPL-3.0.txt"],
+      "sourceArchives": ["https://ftp.gnu.org/gnu/nettle/nettle-3.10.tar.gz"]
+    },
+    {
+      "id": "gmp", "name": "GNU MP", "version": "6.2.1",
+      "license": "LGPL-3.0-or-later",
+      "copyright": "Copyright © the Free Software Foundation, Inc.",
+      "usedFor": "Big-number arithmetic for Nettle. Offered under LGPL 3 or GPL 2; used under LGPL 3.",
+      "homepage": "https://gmplib.org",
+      "licenseFiles": ["LGPL-3.0.txt", "GPL-3.0.txt"],
+      "sourceArchives": ["https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz"]
+    },
+    {
+      "id": "libbluray", "name": "libbluray", "version": "1.4.0",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Copyright © the libbluray authors",
+      "usedFor": "Blu-ray folders in the mpv engine.",
+      "homepage": "https://www.videolan.org/developers/libbluray.html",
+      "licenseFiles": ["LGPL-2.1.txt"],
+      "sourceArchives": ["https://download.videolan.org/pub/videolan/libbluray/1.4.0/libbluray-1.4.0.tar.xz",
+                         "https://github.com/mpvkit/libbluray-build/archive/refs/tags/1.4.0.tar.gz"]
+    },
+    {
+      "id": "uchardet", "name": "uchardet", "version": "0.0.8",
+      "license": "LGPL-2.1-or-later",
+      "copyright": "Portions copyright © 2001 Netscape Communications Corporation and the uchardet contributors",
+      "usedFor": "Guessing the text encoding of subtitles in the mpv engine. Offered under MPL 1.1, GPL 2 or LGPL 2.1; used under LGPL 2.1.",
+      "homepage": "https://www.freedesktop.org/wiki/Software/uchardet/",
+      "licenseFiles": ["LGPL-2.1.txt"],
+      "sourceArchives": ["https://www.freedesktop.org/software/uchardet/releases/uchardet-0.0.8.tar.xz",
+                         "https://github.com/mpvkit/libuchardet-build/archive/refs/tags/0.0.8.tar.gz"]
+    },
+    {
+      "id": "libass", "name": "libass", "version": "0.17.5",
+      "license": "ISC",
+      "copyright": "Copyright © 2006-2016 libass contributors",
+      "usedFor": "Styled (ASS/SSA) subtitles.",
+      "homepage": "https://github.com/libass/libass",
+      "licenseFiles": ["libass.txt"]
+    },
+    {
+      "id": "freetype", "name": "FreeType", "version": "2.14.3",
+      "license": "FTL",
+      "copyright": "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.",
+      "usedFor": "Drawing subtitle text.",
+      "homepage": "https://freetype.org",
+      "licenseFiles": ["FreeType-FTL.txt"]
+    },
+    {
+      "id": "harfbuzz", "name": "HarfBuzz", "version": "14.2.0",
+      "license": "MIT (Old MIT)",
+      "copyright": "Copyright © the HarfBuzz authors",
+      "usedFor": "Shaping subtitle text.",
+      "homepage": "https://harfbuzz.github.io",
+      "licenseFiles": ["HarfBuzz.txt"]
+    },
+    {
+      "id": "libunibreak", "name": "libunibreak", "version": "6.1",
+      "license": "Zlib",
+      "copyright": "Copyright © Wu Yongwei and the libunibreak contributors",
+      "usedFor": "Line breaking in styled subtitles.",
+      "homepage": "https://github.com/adah1972/libunibreak",
+      "licenseFiles": ["libunibreak.txt"]
+    },
+    {
+      "id": "dav1d", "name": "dav1d", "version": "1.5.3",
+      "license": "BSD-2-Clause",
+      "copyright": "Copyright © 2018-2025, VideoLAN and dav1d authors",
+      "usedFor": "AV1 video decoding.",
+      "homepage": "https://code.videolan.org/videolan/dav1d",
+      "licenseFiles": ["dav1d.txt"]
+    },
+    {
+      "id": "uavs3d", "name": "uavs3d", "version": "1.2.1",
+      "license": "BSD-3-Clause",
+      "copyright": "Copyright © 2018-2022 Peking University Shenzhen Graduate School, Peng Cheng Laboratory and Guangdong Bohua UHD Innovation Corporation",
+      "usedFor": "AVS3 video decoding in FFmpeg.",
+      "homepage": "https://github.com/uavs3/uavs3d",
+      "licenseFiles": ["uavs3d.txt"]
+    },
+    {
+      "id": "lcms2", "name": "Little CMS", "version": "2.17",
+      "license": "MIT",
+      "copyright": "Copyright © 2023 Marti Maria Saguer",
+      "usedFor": "Colour management in the mpv engine.",
+      "homepage": "https://www.littlecms.com",
+      "licenseFiles": ["LittleCMS.txt"]
+    },
+    {
+      "id": "libdovi", "name": "dolby_vision (libdovi)", "version": "3.3.2",
+      "license": "MIT",
+      "copyright": "Copyright © 2026 quietvoid",
+      "usedFor": "Dolby Vision metadata in the mpv engine. Streamarr's profile 7 to 8.1 conversion is a Swift port of its code.",
+      "homepage": "https://github.com/quietvoid/dovi_tool",
+      "licenseFiles": ["libdovi.txt"]
+    },
+    {
+      "id": "moltenvk", "name": "MoltenVK", "version": "1.4.2",
+      "license": "Apache-2.0",
+      "copyright": "Copyright © The Brenwill Workshop Ltd. and The Khronos Group Inc.",
+      "usedFor": "Vulkan video output for the mpv engine, on Metal.",
+      "homepage": "https://github.com/KhronosGroup/MoltenVK",
+      "licenseFiles": ["Apache-2.0.txt"]
+    },
+    {
+      "id": "spirv-cross", "name": "SPIRV-Cross", "version": "vulkan-sdk-1.4.309.0",
+      "license": "Apache-2.0",
+      "copyright": "Copyright © Arm Limited and The Khronos Group Inc.",
+      "usedFor": "Shader translation in MoltenVK and libplacebo.",
+      "homepage": "https://github.com/KhronosGroup/SPIRV-Cross",
+      "licenseFiles": ["Apache-2.0.txt"]
+    },
+    {
+      "id": "shaderc", "name": "shaderc", "version": "2025.5",
+      "license": "Apache-2.0",
+      "copyright": "Copyright © The Shaderc Authors",
+      "usedFor": "Shader compiling for libplacebo.",
+      "homepage": "https://github.com/google/shaderc",
+      "licenseFiles": ["Apache-2.0.txt"]
+    },
+    {
+      "id": "glslang", "name": "glslang", "version": "from shaderc 2025.5",
+      "license": "BSD-3-Clause and others",
+      "copyright": "Copyright © The Khronos Group Inc. and others",
+      "usedFor": "Shader compiling inside shaderc.",
+      "homepage": "https://github.com/KhronosGroup/glslang",
+      "licenseFiles": ["glslang.txt"]
+    },
+    {
+      "id": "spirv-tools", "name": "SPIRV-Tools", "version": "from shaderc 2025.5",
+      "license": "Apache-2.0",
+      "copyright": "Copyright © The Khronos Group Inc.",
+      "usedFor": "Shader optimising inside shaderc.",
+      "homepage": "https://github.com/KhronosGroup/SPIRV-Tools",
+      "licenseFiles": ["SPIRV-Tools.txt"]
+    },
+    {
+      "id": "grdb", "name": "GRDB.swift", "version": "7.12.0",
+      "license": "MIT",
+      "copyright": "Copyright © 2015-2025 Gwendal Roué",
+      "usedFor": "The on-device library database.",
+      "homepage": "https://github.com/groue/GRDB.swift",
+      "licenseFiles": ["GRDB.txt"]
+    }
+  ]
+}

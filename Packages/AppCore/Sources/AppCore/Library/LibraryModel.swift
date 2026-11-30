@@ -262,11 +262,11 @@ public final class LibraryModel {
         }
     }
 
-    /// Continue Watching and Up Next, as Home shows them, for the Top Shelf. Artwork needs the
+    /// Continue Watching (with next episodes), as Home shows it, for the Top Shelf. Artwork needs the
     /// item's server connected; until then a tile has none, and the next cache change fills it in.
     func publishTopShelf() {
         guard topShelf.isAvailable else { return }
-        let kinds: [HomeModel.Row.Kind] = [.continueWatching, .upNext]
+        let kinds: [HomeModel.Row.Kind] = [.continueWatching]
         let sections = home.rows.filter { kinds.contains($0.kind) }.map { row in
             TopShelfPublisher.Section(title: row.title, entries: row.items.prefix(TopShelfPublisher.itemsPerSection).map { item in
                 // 16:9 art: an episode's still, a movie's backdrop.

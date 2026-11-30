@@ -108,7 +108,7 @@ public extension ItemText {
         return "Ends at \(end.formatted(date: .omitted, time: .shortened))"
     }
 
-    /// What a Continue Watching / Up Next tile says under its title.
+    /// What a Continue Watching tile says under its title.
     static func tileCaption(_ item: MediaItem) -> String? {
         let remaining = remaining(item)
         if item.type == .episode {

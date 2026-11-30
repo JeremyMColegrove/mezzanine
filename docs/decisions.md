@@ -534,3 +534,73 @@ Playing, display-criteria matching (TV mode on the click, kept during conversion
 leaving), audio route, cache-purge resilience. Not done in M6, carried to later work if wanted:
 extra Siri Remote gestures beyond the player's current swipe/click/glide handling, and the app
 icon and static Top Shelf image assets. Next milestone: M7 (Netflix-style home).
+
+## M7: Netflix-style home rows, first pass (2026-11-29)
+
+Owner: no TMDB (no API key; nothing beyond what Plex gives). Show collections, and more categories
+picked intelligently, Netflix-style, without rows repeating the same few titles on a small server.
+
+- **No TMDB artwork in M7** (owner). Home uses only what Plex provides (backdrops, clearLogo, UltraBlurColors).
+- **`HomeRowPlanner`** (AppCore, pure) picks the rows below Continue Watching, Up Next, Recently
+  Added Movies and New Episodes, from `LibraryStore.titleFacts()`: per movie/show its genres,
+  collections, directors, first 5 cast, year, ratings, watch state, Dolby Vision/4K, read with a few
+  small queries and no JSON decoding. Home then reads only the chosen titles (`items(ids:)`).
+  Planning runs off the main thread.
+- **Kinds of row:** Because You Watched (up to 3 titles played in the last 60 days; unwatched titles
+  scored by shared collection 5, director 3, cast 1 each up to 3, genre 1.5 each, decade 0.5; 3 or
+  more), collections (release order; ones the user has started first), genre blends with a name of
+  their own (Crime Dramas, Romantic Comedies, Sci-Fi Thrillers…; a fixed table, a blend is offered
+  for shows only where it has a TV name), single genres (Comedies, Action Movies, TV Dramas,
+  Docuseries…), decades (1970s on, Classic Movies before), Directed by / Starring (4+ / 5+ titles),
+  Critically Acclaimed (critic 8.5+ or audience 8+), New Releases (this year and last), In Dolby
+  Vision, Watch It Again (finished over a month ago). Categories take turns in a fixed pattern.
+- **Genres read through `GenreTaxonomy`** (owner: titles with similar genres belong in one row,
+  e.g. a period piece and a historical film). Synonyms first: each tag becomes canonical genres
+  (Sci-Fi / Science Fiction / TV's Sci-Fi & Fantasy → Science Fiction (+ Fantasy); Suspense →
+  Thriller; Period Piece / Historical → History; Action & Adventure → Action + Adventure; TV Movie
+  dropped); unknown tags stay as they are. Then families, broader rows over several genres:
+  Historical & Period (History, War, Western), Sci-Fi & Fantasy, Action & Adventure, Thrillers &
+  Mysteries, Family, True Stories (Documentary, Biography), Music & Musicals. A family gets a row
+  only with at least 1.2× its biggest member genre's titles (else that genre's row says the same).
+  Blends, Because You Watched and taste all use the canonical genres. Fixed tables, predictable.
+  **Later (owner):** grouping by what a title is about, with on-device sentence embeddings
+  (NaturalLanguage) over summaries, for period pieces tagged only Drama and for mood rows.
+- **Only rows worth a row** (owner, 2026-11-29: plenty of genres when there are enough titles to
+  fill them, never a mess of rows repeating the same movies): at least 6 titles (collections 3,
+  directors 4, actors 5); not more than 70% of that type's titles; **at least 20% different from
+  every row above** (owner's rule: at most 8 of its first 10 in the first 10 of any one row above,
+  fixed rows included); **new faces first** (titles shown up front least often lead each row;
+  collections keep release order); **no worn-out titles** (a row whose first 10 would be mostly
+  titles already up front in 3 rows is left out). A row turned down stays down.
+- **Rows scale with the library** (owner): one row per 8 distinct titles, no other cap, so 10 titles
+  in 4 groupings get at most one row and 10,000 titles can show every grouping that passes the rules
+  (1,250 rows planned in a 10,000-title test, 158 ms on the M4 Pro, off the main thread). Home
+  reads the planned rows' titles 12 rows at a time as the last row comes into view
+  (`HomeModel.loadMoreRows`); a reload keeps as many rows read as before.
+- **More groupings** for big libraries: decade × genre (1980s Action Movies, Classic Westerns),
+  decades for shows (1990s TV), countries (British Movies, Korean TV) and country × genre (Korean
+  Thrillers, British TV Comedies; a table of country adjectives, else "Dramas from Peru"), studios
+  and networks (From A24, From HBO), Under 90 Minutes, and Because You Watched for more recent
+  titles (one per 400 titles, 3 to 10). Countries and studio are read from the payload JSON
+  (`json_extract`), no schema change.
+- **Leans to what the user watches** (genres and people of titles played in the last year) with a
+  jitter that changes once a day (FNV hash of day + key; Swift's `Hasher` differs per launch): Home
+  differs day to day but doesn't reshuffle while it's being used. Within a row: unwatched first, then
+  rating with the same daily jitter.
+- **Copies on two servers** count as one title (shared catalogue ID), with either copy's watch state.
+- **Collections come from the items' `Collection` tags** already synced (no new Plex endpoint). Smart
+  collections and collections Plex hides from Home are not told apart; to verify on the owner's server.
+- **No Up Next row** (owner: unclear what it was). Each recently played show's next episode is in
+  Continue Watching instead, as on Netflix, ordered by when the show was last played
+  (`LibraryStore.upNextEntries`); the Top Shelf has the one Continue Watching section.
+- **Music is not on Home** (owner, after trying the idea: Home is for watching; music gets its own
+  home in the Music tab, laid out for music, with M9 so its rows can play). The planner's music
+  rows stay, behind `includesMusic` (off for Home; albums are then left out of rows, the budget and
+  collections), for that Music home. What they do when on:
+- **Music rows** (planner, `includesMusic`): albums are titles for the planner too (`TitleFacts` reads album rows,
+  with the artist's name). A music category takes its turn in the pattern (every 5 or 6 rows, never
+  two music rows in a row): Recently Added Albums first, then album genres (Rock Albums,
+  Soundtracks…), album decades (1990s Albums), More from an artist (4+ albums), all held to the same
+  size, broadness and freshness rules. Music collections join the collections. Album rows use square
+  covers (`Row.Style.square`); a cover opens the album's page (music plays from M9).
+- **Not yet:** a See All page per row, the owner's visual pass on Apple TV with the real library.

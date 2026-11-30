@@ -9,7 +9,7 @@ import TVServices
 #endif
 import UniformTypeIdentifiers
 
-/// Keeps the Apple TV Top Shelf in step with Home: Continue Watching and Up Next, written to the
+/// Keeps the Apple TV Top Shelf in step with Home: Continue Watching (with next episodes), written to the
 /// app group as `TopShelfSnapshot` with their 16:9 artwork as JPEG files, then the system is told
 /// to ask the extension again. Does nothing in a build without the app group (Mac, iPhone,
 /// unsigned builds).

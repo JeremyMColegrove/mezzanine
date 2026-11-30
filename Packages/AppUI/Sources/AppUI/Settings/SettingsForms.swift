@@ -15,7 +15,7 @@ import SwiftUI
 
 /// The settings categories, in order.
 enum SettingsCategory: String, CaseIterable, Identifiable {
-    case general, playback, subtitles
+    case general, playback, subtitles, about
 
     var id: Self { self }
 
@@ -24,6 +24,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .general: "General"
         case .playback: "Playback"
         case .subtitles: "Subtitles"
+        case .about: "About"
         }
     }
 
@@ -32,6 +33,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .playback: "play.rectangle"
         case .subtitles: "captions.bubble"
+        case .about: "info.circle"
         }
     }
 }
@@ -90,13 +92,14 @@ struct SettingsSections: View {
         case .general: GeneralSettingsSections()
         case .playback: PlaybackSettingsSections()
         case .subtitles: SubtitleSettingsSections(showsPreview: inlinePreview)
+        case .about: AboutSettingsSections()
         }
     }
 }
 
 /// The page title, centred: on the Mac in the back button's row (measured from the window's top
 /// edge), on Apple TV at the top margin. Drawn above the back button's shade so it stays bright.
-private struct SettingsTitleRow: View {
+struct SettingsTitleRow: View {
     let title: String
     @Environment(\.metrics) private var metrics
 
@@ -167,7 +170,7 @@ private struct SettingsSidebarPage: View {
 #endif
 
 /// What fills the left side of a wide settings page.
-private enum SettingsSide {
+enum SettingsSide {
     case symbol(String)
     case subtitlePreview
 }
@@ -175,7 +178,7 @@ private enum SettingsSide {
 /// A settings page. Wide (Apple TV, Mac): the title centred at the top, the symbol or preview on the
 /// left and the list on the right, both centred vertically. Compact (iPhone): a large title over a
 /// grouped list.
-private struct SettingsPage<Content: View>: View {
+struct SettingsPage<Content: View>: View {
     let title: String
     let side: SettingsSide
     @ViewBuilder var content: Content
@@ -460,7 +463,7 @@ struct SettingsChoiceScreen: View {
 }
 
 /// A section's footnote, in the system's secondary text colour.
-private struct SettingsFooter: View {
+struct SettingsFooter: View {
     let text: String
 
     init(_ text: String) { self.text = text }

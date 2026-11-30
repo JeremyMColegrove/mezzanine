@@ -3,7 +3,7 @@ import MediaCore
 import TVServices
 
 /// The Top Shelf: what the Home Screen shows above Streamarr's icon when it is in the top row.
-/// Continue Watching and Up Next, as the app last wrote them (`TopShelfSnapshot` in the app
+/// Continue Watching (with next episodes), as the app last wrote them (`TopShelfSnapshot` in the app
 /// group). Selecting a tile opens its page; Play plays it. With nothing written (signed out, a
 /// fresh install) the system shows the app's static Top Shelf image.
 final class ContentProvider: TVTopShelfContentProvider {
