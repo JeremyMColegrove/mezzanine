@@ -635,10 +635,12 @@ struct PlaybackSettingsSections: View {
         @Bindable var settings = model.settings
         Section {
             Toggle("Auto quality", isOn: $settings.autoQuality)
+            Toggle("Offer lower quality", isOn: $settings.offerLowerQuality)
+                .disabled(settings.autoQuality)
         } header: {
             Text("Quality")
         } footer: {
-            SettingsFooter("Adjusts to your connection so playback doesn't pause. Off always plays the original file.")
+            SettingsFooter("Auto adjusts to your connection so playback doesn't pause. Without it, the original file plays, and when it keeps pausing to load a lower quality can be offered. Both need a server that converts files; on one that doesn't, the original always plays and nothing is offered.")
         }
 
         Section {

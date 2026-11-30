@@ -64,6 +64,9 @@ public protocol MediaServerBackend: Sendable {
     /// A stream the server converts to `request.quality` (HLS, H.264), from the start of the file.
     /// Throws `MediaError.unsupported` when the backend can't convert.
     func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource
+    /// Whether the server converts video at all: false when it is known not to (no transcoder, or
+    /// it's turned off), nil when it can't tell. A refused conversion teaches the session too.
+    func convertsVideo() async -> Bool?
     /// Tells the server it can stop converting (best effort).
     func stopTranscode(_ source: PlaybackSource) async
 }
@@ -72,6 +75,7 @@ public extension MediaServerBackend {
     var connectionKind: ServerConnection.Kind? { nil }
     func previewThumbnails(for part: MediaPart) async throws -> PreviewThumbnails? { nil }
     func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource { throw MediaError.unsupported }
+    func convertsVideo() async -> Bool? { nil }
     func stopTranscode(_ source: PlaybackSource) async {}
 
     func items(in library: Library) -> AsyncThrowingStream<[MediaItem], Error> {

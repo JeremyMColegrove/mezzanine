@@ -63,6 +63,7 @@ public final class AppSettings {
         autoplayNext = store.value(Bool.self, forKey: Keys.autoplayNext) ?? true
         matchSampleRate = store.value(Bool.self, forKey: Keys.matchSampleRate) ?? true
         autoQuality = store.value(Bool.self, forKey: Keys.autoQuality) ?? true
+        offerLowerQuality = store.value(Bool.self, forKey: Keys.offerLowerQuality) ?? true
         controlsHideDelay = store.value(Int.self, forKey: Keys.controlsHideDelay)
             .flatMap { Self.controlsHideDelays.contains($0) ? $0 : nil } ?? Self.defaultControlsHideDelay
     }
@@ -116,6 +117,13 @@ public final class AppSettings {
         didSet { store.setValue(autoQuality, forKey: Keys.autoQuality) }
     }
 
+    /// With Auto quality off, offer a server conversion when playback keeps pausing to load
+    /// (on by default). "Keep Original" on the offer turns this off, so it isn't asked again;
+    /// servers that can't convert files have no use for it.
+    public var offerLowerQuality: Bool {
+        didSet { store.setValue(offerLowerQuality, forKey: Keys.offerLowerQuality) }
+    }
+
     /// Seconds without input before the player's controls fade away while a video plays.
     public var controlsHideDelay: Int {
         didSet { store.setValue(controlsHideDelay, forKey: Keys.controlsHideDelay) }
@@ -156,6 +164,7 @@ public final class AppSettings {
         static let autoplayNext = "playback.autoplayNext"
         static let matchSampleRate = "playback.matchSampleRate"
         static let autoQuality = "playback.autoQuality"
+        static let offerLowerQuality = "playback.offerLowerQuality"
         static let controlsHideDelay = "playback.controlsHideDelay"
         static func series(_ id: ItemID) -> String { "playback.series.\(id)" }
         static func offset(_ id: ItemID) -> String { "playback.subtitleOffset.\(id)" }

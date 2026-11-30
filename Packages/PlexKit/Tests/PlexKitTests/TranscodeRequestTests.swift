@@ -9,6 +9,16 @@ import Testing
             .map { ($0.name, $0.value ?? "") })
     }
 
+    @Test func serverRootSaysWhetherItConverts() throws {
+        func decode(_ json: String) throws -> Bool? {
+            try JSONDecoder().decode(ContainerResponse<ServerRootDTO>.self, from: Data(json.utf8)).MediaContainer.transcoderVideo
+        }
+        #expect(try decode(#"{"MediaContainer":{"transcoderVideo":true}}"#) == true)
+        #expect(try decode(#"{"MediaContainer":{"transcoderVideo":false}}"#) == false)
+        #expect(try decode(#"{"MediaContainer":{"transcoderVideo":0}}"#) == false)
+        #expect(try decode(#"{"MediaContainer":{}}"#) == nil, "not said: unknown")
+    }
+
     @Test func eightMegabits1080p() {
         let request = TranscodeRequest(item: ItemID(serverID: "m", key: "3688"), versionIndex: 1,
                                        quality: StreamQuality(maxBitrate: 8_000, maxHeight: 1080), audioStreamID: "77", subtitleStreamID: nil)

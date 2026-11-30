@@ -149,6 +149,10 @@ public final class PlaybackSession {
     public var quality: StreamQuality { switcher.quality }
     /// Offered after repeated stalls: switch to this lower quality (not in Auto, which switches itself).
     public var suggestedQuality: StreamQuality? { switcher.suggestedQuality }
+    /// The server converts files. False once the backend says it doesn't (`MediaServerBackend.convertsVideo`)
+    /// or it refuses a conversion: the original is then the only choice, so nothing is offered after
+    /// stalls and Auto has nothing to switch to.
+    public private(set) var serverConverts = true
     /// Auto quality is on: the session picks the stream (`quality` is what it picked).
     public var isAutoQuality: Bool { switcher.isAuto }
     /// A quality chosen by hand that is still opening or waiting for its switch point.
@@ -226,6 +230,8 @@ public final class PlaybackSession {
     private let progress: ProgressReporter
     /// The server conversion playing now, to stop when it's replaced.
     private var transcode: PlaybackSource?
+    /// The backend has been asked whether it converts (once per session).
+    private var askedServerConverts = false
     #if os(tvOS)
     /// The original stream's TV mode, kept while a conversion plays (`DisplayModeHold`).
     private var displayHold = DisplayModeHold<AVDisplayCriteria>()
@@ -293,6 +299,7 @@ public final class PlaybackSession {
                                 autoplayNext: preferences.autoplayNext)
         switcher.reset(auto: preferences.autoQuality)
         if let previous = swapTranscode(nil) { let backend = backend; Task { await backend.stopTranscode(previous) } }
+        askServerConverts()
 
         audioStreams = part.streams.filter { $0.kind == .audio }
         failedEngines = []
@@ -623,9 +630,47 @@ public final class PlaybackSession {
 
     // MARK: Quality
 
-    /// Original, then the conversions below the file's bitrate.
+    /// Original, then the conversions below the file's bitrate (only the original when the server
+    /// doesn't convert).
     public var qualityChoices: [StreamQuality] {
-        StreamQuality.choices(forFileBitrate: version?.bitrate)
+        serverConverts ? StreamQuality.choices(forFileBitrate: version?.bitrate) : [.original]
+    }
+
+    /// Asks the backend, in the background, whether it converts at all.
+    private func askServerConverts() {
+        guard !askedServerConverts else { return }
+        askedServerConverts = true
+        let backend = backend
+        Task { [weak self] in
+            guard await backend.convertsVideo() == false else { return }
+            self?.serverCannotConvert()
+        }
+    }
+
+    private func serverCannotConvert() {
+        guard serverConverts else { return }
+        Self.logger.info("The server doesn't convert files: offering the original only")
+        serverConverts = false
+        switcher.dismissSuggestion()
+    }
+
+    /// The server's conversion for `request`. A refusal that means the server doesn't convert at
+    /// all (rather than this once) turns conversions off for the session.
+    private func convertedSource(_ request: TranscodeRequest) async throws -> PlaybackSource {
+        do {
+            return try await backend.transcodedSource(request)
+        } catch let error as MediaError {
+            if Self.meansNoConversions(error) { serverCannotConvert() }
+            throw error
+        }
+    }
+
+    /// The backend can't convert, or this user isn't allowed to.
+    static func meansNoConversions(_ error: MediaError) -> Bool {
+        switch error {
+        case .unsupported, .serverAccessDenied, .http(status: 403), .http(status: 501): true
+        default: false
+        }
     }
 
     var fileBitrate: Int? { version?.bitrate }
@@ -689,7 +734,7 @@ public final class PlaybackSession {
         do {
             let opened: PlaybackSource
             do {
-                opened = try await backend.transcodedSource(request)
+                opened = try await convertedSource(request)
             } catch let error as MediaError {
                 Self.logger.error("The server refused a conversion: \(String(describing: error), privacy: .public)")
                 throw SessionError.server(error)
@@ -1044,7 +1089,7 @@ extension PlaybackSession: QualitySwitchHost {
                     source = try await backend.playbackSource(for: part)
                 } else {
                     let request = try transcodeRequest(quality, at: position, audio: audio, subtitle: subtitle)
-                    source = try await backend.transcodedSource(request)
+                    source = try await convertedSource(request)
                     transcode = source
                 }
             } catch let error as MediaError {

@@ -144,12 +144,14 @@ struct PlaybackOptionsMenu: View {
 
     var body: some View {
         Menu {
-            Section("Quality") {
-                Picker("Quality", selection: Binding(get: { model.selectedQualityOption }, set: { model.selectQualityOption($0) })) {
-                    ForEach(model.qualityOptions) { Text(model.title(for: $0)).tag($0) }
+            if !model.qualityOptions.isEmpty {
+                Section("Quality") {
+                    Picker("Quality", selection: Binding(get: { model.selectedQualityOption }, set: { model.selectQualityOption($0) })) {
+                        ForEach(model.qualityOptions) { Text(model.title(for: $0)).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
             }
             Section {
                 Button { showsSync = true } label: { Label("Subtitle and Audio Sync…", systemImage: "slider.horizontal.3") }

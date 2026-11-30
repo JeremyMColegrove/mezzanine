@@ -23,6 +23,7 @@ import Testing
         #expect(settings.audioLanguage == nil)
         #expect(settings.autoplayNext)
         #expect(settings.autoQuality)
+        #expect(settings.offerLowerQuality, "the lower-quality offer is on until declined")
         #expect(settings.matchSampleRate, "matching the sample rate is on by default")
         #expect(settings.playbackPreferences(for: Self.movie).autoQuality)
         #expect(!settings.autoSkipIntro && !settings.autoSkipCredits)
@@ -31,6 +32,11 @@ import Testing
         let preferences = settings.playbackPreferences(for: Self.movie)
         #expect(preferences.autoSkip.isEmpty)
         #expect(preferences.subtitleOffset == 0)
+    }
+
+    @Test func declinedQualityOfferStaysOff() {
+        AppSettings(store: store).offerLowerQuality = false
+        #expect(!AppSettings(store: store).offerLowerQuality)
     }
 
     @Test func settingsPersist() {

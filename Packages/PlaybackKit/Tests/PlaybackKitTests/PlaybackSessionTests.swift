@@ -151,11 +151,16 @@ final class FakeServer: MediaServerBackend, @unchecked Sendable {
     var transcodes: [TranscodeRequest] { lock.withLock { _transcodes } }
     var stoppedTranscodes: [String] { lock.withLock { _stopped } }
     var refusesTranscode = false
+    /// What a refused conversion throws.
+    var transcodeRefusal = MediaError.http(status: 400)
+    /// The answer to `convertsVideo()` (nil: can't tell).
+    var hasTranscoder: Bool?
+    func convertsVideo() async -> Bool? { hasTranscoder }
     /// How long the server takes to start a conversion. Not cut short by cancellation: like a
     /// request already sent, the answer still arrives.
     var transcodeDelay: TimeInterval = 0
     func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource {
-        if refusesTranscode { throw MediaError.http(status: 400) }
+        if refusesTranscode { throw transcodeRefusal }
         if transcodeDelay > 0 {
             let delay = transcodeDelay
             await withCheckedContinuation { done in
@@ -637,6 +642,47 @@ enum Episode {
         #expect(session.suggestedQuality == nil, "one stall is not enough")
         await stall(session, at: 130, for: 3)
         #expect(session.suggestedQuality == StreamQuality(maxBitrate: 8_000, maxHeight: 1080))
+    }
+
+    @Test func aServerWithoutATranscoderIsNeverAskedToConvert() async throws {
+        server.hasTranscoder = false
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000))
+        for _ in 0..<100 where session.serverConverts { await Task.yield() }
+        #expect(!session.serverConverts)
+        #expect(session.qualityChoices == [.original])
+        await stall(session, at: 100, for: 2.5)
+        await stall(session, at: 130, for: 3)
+        #expect(session.suggestedQuality == nil, "nothing to offer")
+        #expect(server.transcodes.isEmpty)
+    }
+
+    @Test func aServerThatCantConvertStopsOfferingAfterItsFirstRefusal() async throws {
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000))
+        await stall(session, at: 100, for: 2.5)
+        await stall(session, at: 130, for: 3)
+        let offered = try #require(session.suggestedQuality)
+        server.refusesTranscode = true
+        server.transcodeRefusal = .unsupported
+        await #expect(throws: PlaybackSession.SessionError.server(.unsupported)) { try await session.selectQuality(offered) }
+        #expect(!session.serverConverts)
+        #expect(session.qualityChoices == [.original])
+        #expect(session.suggestedQuality == nil)
+        await stall(session, at: 200, for: 2.5)
+        await stall(session, at: 230, for: 3)
+        #expect(session.suggestedQuality == nil, "not offered again")
+    }
+
+    @Test func aOneOffConversionFailureKeepsConversionsOn() async throws {
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000))
+        server.refusesTranscode = true
+        await #expect(throws: PlaybackSession.SessionError.server(.http(status: 400))) {
+            try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        }
+        #expect(session.serverConverts)
+        #expect(session.qualityChoices.count > 1)
     }
 
     @Test func inAutoOneStallOnASlowConnectionStepsDown() async throws {

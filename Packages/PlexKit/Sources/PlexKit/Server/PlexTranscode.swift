@@ -73,6 +73,18 @@ extension PlexServerAPI {
         return "stream \(id) \(codec) \(channels) \(decision)"
     }
 
+    /// From the server root's `transcoderVideo`; nil when the root couldn't be read or doesn't say.
+    func convertsVideo() async -> Bool? {
+        do {
+            let root = try await http.decode(ContainerResponse<ServerRootDTO>.self, from: Endpoint.request(self, "/"),
+                                             using: JSONDecoder())
+            return root.MediaContainer.transcoderVideo
+        } catch {
+            transcodeLogger.error("Couldn't read whether the server converts: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
     func stopTranscode(_ source: PlaybackSource) async {
         guard let session = source.playSessionID else { return }
         _ = try? await http.data(for: Endpoint.request(self, "/video/:/transcode/universal/stop",

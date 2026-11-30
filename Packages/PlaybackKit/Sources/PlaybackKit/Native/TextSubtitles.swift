@@ -133,7 +133,17 @@ final class TextSubtitleDecoder {
 
 /// Cues collected per subtitle stream as the file is read. Written by the demux thread, read on
 /// the main actor. Re-reading a region after a seek doesn't add duplicates.
+///
+/// Picture cues (PGS, VobSub, DVB) are decoded bitmaps, often hundreds of KB each, and every
+/// picture stream in the file is decoded (a remux can carry a dozen): kept for the whole file they
+/// grow memory by gigabytes over a film. So only those near where the stream is being read are
+/// kept (`pictureWindow`); a seek further back re-reads the file there and decodes them again.
+/// Text cues are small and are kept for the whole file.
 final class SubtitleCueStore: @unchecked Sendable {
+    /// Picture cues kept behind and ahead of the newest one read for their stream. Ahead: what is
+    /// left over from before a seek back.
+    static let pictureWindow: (behind: TimeInterval, ahead: TimeInterval) = (120, 30)
+
     private let lock = NSLock()
     private var cues: [Int32: [SubtitleCue]] = [:]
     private var keys: [Int32: Set<String>] = [:]
@@ -144,8 +154,25 @@ final class SubtitleCueStore: @unchecked Sendable {
         lock.withLock {
             guard keys[stream, default: []].insert(key).inserted else { return }
             cues[stream, default: []].append(cue)
+            if !cue.text.images.isEmpty { prunePictures(stream: stream, around: cue.start) }
             versions[stream, default: 0] += 1
         }
+    }
+
+    /// With the lock held: drops the stream's picture cues outside `pictureWindow` of `time`, and
+    /// their keys, so reading them again after a seek adds them back.
+    private func prunePictures(stream: Int32, around time: TimeInterval) {
+        guard var list = cues[stream] else { return }
+        let window = Self.pictureWindow
+        var dropped: [String] = []
+        list.removeAll { cue in
+            guard !cue.text.images.isEmpty, cue.end < time - window.behind || cue.start > time + window.ahead else { return false }
+            dropped.append(Self.key(cue))
+            return true
+        }
+        guard !dropped.isEmpty else { return }
+        cues[stream] = list
+        keys[stream]?.subtract(dropped)
     }
 
     /// Ends the stream's cues that are still showing at `time` and started before it (picture

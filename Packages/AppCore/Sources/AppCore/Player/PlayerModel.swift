@@ -223,7 +223,11 @@ public final class PlayerModel: Identifiable {
     }
 
     /// The quality picker: Auto, Original, then the server's conversions below the file's bitrate.
-    public var qualityOptions: [QualityOption] { [.auto] + (session?.qualityChoices ?? [.original]).map { .fixed($0) } }
+    /// Empty when the server doesn't convert: the original is all there is.
+    public var qualityOptions: [QualityOption] {
+        guard session?.serverConverts ?? true else { return [] }
+        return [.auto] + (session?.qualityChoices ?? [.original]).map { .fixed($0) }
+    }
     /// A quality chosen by hand shows as chosen at once, while it waits to take over.
     public var selectedQualityOption: QualityOption {
         if let chosen = session?.switchingToQuality { return .fixed(chosen) }
@@ -296,9 +300,16 @@ public final class PlayerModel: Identifiable {
     }
 
     /// After repeated stalls: "Playback keeps pausing to load. Switch to 8 Mbps · 1080p?"
-    public var qualitySuggestion: StreamQuality? { session?.suggestedQuality }
+    /// Nil when the offer is turned off (Settings → Playback, or "Keep Original" once).
+    public var qualitySuggestion: StreamQuality? {
+        library.settings.offerLowerQuality ? session?.suggestedQuality : nil
+    }
 
-    public func dismissQualitySuggestion() { session?.dismissQualitySuggestion() }
+    /// "Keep Original": dismisses the offer and stops offering (it can be turned back on in Settings).
+    public func dismissQualitySuggestion() {
+        session?.dismissQualitySuggestion()
+        library.settings.offerLowerQuality = false
+    }
 
     /// Switches to `quality` at the current position (Original plays the file directly again).
     public func selectQuality(_ quality: StreamQuality) {

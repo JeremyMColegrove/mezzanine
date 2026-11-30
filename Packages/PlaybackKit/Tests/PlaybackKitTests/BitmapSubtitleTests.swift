@@ -115,4 +115,34 @@ import Testing
         #expect(store.timeline(for: 3).cues.count == 1)
         #expect(store.timeline(for: 3).text(at: 2)?.images.count == 1)
     }
+
+    /// Picture cues are kept only near where the stream is read (they are decoded bitmaps, and a
+    /// whole film of them grew memory without end); text cues stay; a seek back re-adds pictures.
+    @Test func storeKeepsPictureCuesNearTheReadPosition() throws {
+        let store = SubtitleCueStore()
+        let image = try #require(CGContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 8,
+                                           space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+        func picture(at start: TimeInterval) -> SubtitleCue {
+            SubtitleCue(start: start, end: start + 2, text: SubtitleText(images: [SubtitleImage(image: image, frame: CGRect(x: 0, y: 0.8, width: 0.2, height: 0.1),
+                                                                                              contentHash: UInt64(start))]))
+        }
+        // An hour of a picture stream, a cue every 5 s, plus a text stream.
+        for start in stride(from: 0.0, through: 3600, by: 5) {
+            store.insert(picture(at: start), stream: 3)
+            store.insert(SubtitleCue(start: start, end: start + 2, text: SubtitleText(plain: "line \(Int(start))")), stream: 4)
+        }
+        let kept = store.timeline(for: 3).cues
+        let behind = SubtitleCueStore.pictureWindow.behind
+        #expect(kept.count <= Int(behind / 5) + 2)
+        #expect(kept.allSatisfy { $0.end >= 3600 - behind })
+        #expect(store.timeline(for: 4).cues.count == 721)
+
+        // A seek back to 10 s: the cues there are read and added again, the ones far ahead go.
+        let version = store.version(of: 3)
+        store.insert(picture(at: 10), stream: 3)
+        #expect(store.version(of: 3) > version)
+        #expect(store.timeline(for: 3).text(at: 11)?.images.count == 1)
+        #expect(store.timeline(for: 3).cues.map(\.start) == [10])
+    }
 }

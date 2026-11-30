@@ -32,6 +32,8 @@ struct PlayerPrompts: View {
                                 Button("Keep Original", action: model.dismissQualitySuggestion)
                                     .glassButton()
                             }
+                            Text("Keep Original stops this offer. Change it in Settings → Playback.")
+                                .textRole(.caption).foregroundStyle(Palette.textSecondary)
                         }
                     } else if let next = model.nextUp {
                         NextUpCard(model: model, item: next)
