@@ -198,7 +198,7 @@ public struct Avatar: View {
     }
 }
 
-/// The app's mark: an amber rounded square with a play triangle.
+/// The app's mark: the app icon artwork (built by scripts/make-icons.py from Design/AppIcon).
 public struct LogoMark: View {
     let size: CGFloat
 
@@ -207,15 +207,15 @@ public struct LogoMark: View {
     }
 
     public var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.25).fill(Palette.accent)
-            PlayTriangle()
-                .fill(Palette.onAccent)
-                .frame(width: size * 0.36, height: size * 0.46)
-                .offset(x: size * 0.04)
-        }
-        .frame(width: size, height: size)
-        .accessibilityLabel("Mezzanine")
+        let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+        Image("LogoMark", bundle: .module)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .clipShape(shape)
+            // A hairline edge so the dark icon still reads against the app's dark background.
+            .overlay(shape.strokeBorder(.white.opacity(0.1), lineWidth: max(0.5, size / 160)))
+            .accessibilityLabel("Mezzanine")
     }
 }
 
@@ -237,16 +237,5 @@ public struct Wordmark: View {
                 .foregroundStyle(Palette.text)
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct PlayTriangle: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            path.closeSubpath()
-        }
     }
 }
