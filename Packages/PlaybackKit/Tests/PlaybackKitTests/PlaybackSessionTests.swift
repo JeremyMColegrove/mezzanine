@@ -77,6 +77,24 @@ final class FakePlayer: PlayerAdapter {
     func setForwardBuffer(_ seconds: TimeInterval?) { forwardBuffer = seconds }
 }
 
+/// Waits for the switch being prepared, bounded: a stream that never finishes opening fails the
+/// test instead of stalling the whole run (`preparedSwitch` itself waits as long as it takes).
+/// Resumes as soon as it's prepared (no polling: several tests depend on what happens next).
+@MainActor
+func prepared(_ session: PlaybackSession, timeout: Duration = .seconds(5)) async throws {
+    do {
+        try await ResumeOnce<Void>.wait(timeout: timeout, timeoutError: .engine("prepare timed out")) { once in
+            Task { @MainActor in
+                await session.switcher.preparedSwitch()
+                once.resume()
+            }
+        }
+    } catch {
+        Issue.record("Timed out waiting for the new stream to be prepared")
+        throw error
+    }
+}
+
 /// Plays to a prepared switch point and waits for the handover: the new stream starts underneath,
 /// gets in step, then takes over.
 @MainActor
@@ -698,7 +716,7 @@ enum Episode {
         let (session, players) = try await autoSession()
         let old = try player(session)
         try tick(session, times: 5, speed: 6, buffer: 30)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         let standby = try #require(session.standbyPlayer as? FakePlayer)
         #expect(server.transcodes.last?.quality == StreamQuality(maxBitrate: 4_000, maxHeight: 720))
         #expect(standby.loaded?.startAt == 320, "20 s ahead, inside the 30 s buffer")
@@ -722,7 +740,7 @@ enum Episode {
         // Replayed at the handover, its `.loading` would flash the spinner and its seek move the timeline.
         let (session, _) = try await autoSession()
         try tick(session, times: 5, speed: 6, buffer: 30)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         let standby = try #require(session.standbyPlayer as? FakePlayer)
         standby.emit(.state(.loading))
         standby.emit(.seeked(5))
@@ -740,7 +758,7 @@ enum Episode {
         let (session, _) = try await autoSession()
         let old = try player(session)
         try tick(session, times: 5, speed: 6, buffer: 30)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         let standby = try #require(session.standbyPlayer as? FakePlayer)
         standby.catchesUp = true
         old.currentTime = 320 - 0.08   // it started 80 ms early: ahead of the old stream
@@ -766,7 +784,7 @@ enum Episode {
     @Test func seekingCancelsAPreparedSwitch() async throws {
         let (session, _) = try await autoSession()
         try tick(session, times: 5, speed: 6, buffer: 30)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         let standby = try #require(session.standbyPlayer as? FakePlayer)
         await session.seek(to: 600)
         #expect(session.standbyPlayer == nil)
@@ -788,7 +806,7 @@ enum Episode {
         var rungs: [StreamQuality] = []
         for _ in 0..<12 {
             try tick(session, times: 21, speed: 40, buffer: 20)
-            await session.switcher.preparedSwitch()
+            try await prepared(session)
             if let at = session.switcher.pendingSwitchPoint {
                 try await reachSwitchPoint(session, at)
                 rungs.append(session.quality)
@@ -873,7 +891,7 @@ enum Episode {
         try await session.selectQuality(StreamQuality(maxBitrate: 8_000, maxHeight: 1080))
         #expect(!session.isAutoQuality)
         try tick(session, times: 120, speed: 100, buffer: 60)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         #expect(session.standbyPlayer == nil)
     }
 
@@ -1054,7 +1072,7 @@ enum Episode {
         session.switcher.prepareSeamlessSwitch(to: StreamQuality(maxBitrate: 4_000, maxHeight: 720), lead: 20)
         session.setAutoQuality(false)   // cancels it
         session.switcher.prepareSeamlessSwitch(to: StreamQuality(maxBitrate: 2_000, maxHeight: 720), lead: 20)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         try await Task.sleep(for: .milliseconds(50))
         // The fake numbers conversions as they finish, which the two may do in either order.
         let number = { (kbps: Int) in (self.server.transcodes.firstIndex { $0.quality.maxBitrate == kbps } ?? -2) + 1 }
@@ -1068,7 +1086,7 @@ enum Episode {
     @Test func pausingBeforeTheSwitchPointStaysPaused() async throws {
         let (session, _) = try await autoSession()
         try tick(session, times: 5, speed: 6, buffer: 30)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         let old = try player(session)
         let standby = try #require(session.standbyPlayer as? FakePlayer)
         session.pause()
@@ -1082,10 +1100,10 @@ enum Episode {
     @Test func backOnTheOriginalReportsItsOwnPlaybackSession() async throws {
         let (session, _) = try await autoSession()
         session.switcher.prepareSeamlessSwitch(to: StreamQuality(maxBitrate: 4_000, maxHeight: 720), lead: 20)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         try await reachSwitchPoint(session, try #require(session.switcher.pendingSwitchPoint))
         session.switcher.prepareSeamlessSwitch(to: .original, lead: 20)
-        await session.switcher.preparedSwitch()
+        try await prepared(session)
         try await reachSwitchPoint(session, try #require(session.switcher.pendingSwitchPoint))
         #expect(session.quality == .original)
         await session.handle(.state(.paused))

@@ -17,9 +17,13 @@ import os
 /// Built so far: H.264/HEVC/AV1 video with Dolby Vision profiles 5 and 8 as-is; AC3/EAC3 handed to
 /// the system compressed (bitstreamed to a receiver, Atmos intact) and other audio decoded to PCM
 /// with its channel layout; audio track switches and delay changes without interrupting the video;
-/// embedded text subtitles and SRT/WebVTT sidecars drawn by the app (`currentSubtitle`). Not yet:
-/// profile 7 conversion, bitmap subtitles, Annex B streams (MPEG-TS); plans don't ask for them
-/// (`NativeFeature`), and a plan that does gets `.unsupported`.
+/// embedded text subtitles and SRT/WebVTT sidecars drawn by the app (`currentSubtitle`); profile 7
+/// converted to 8.1; bitmap (PGS/VobSub) and libass-styled subtitles. What a build has is listed in
+/// `NativeFeature.built`: plans don't ask for anything else, and a plan that does gets `.unsupported`.
+///
+/// The video side recovers by itself where it can (`recoverVideo`): a lost or rebuilt decoder
+/// session, a failed renderer, or a renderer that needs a flush (backgrounding, an HDMI mode switch)
+/// re-seeks where it is, a few times at most before playback fails.
 @MainActor
 public final class NativeEngine: PlayerAdapter {
     public let engine = EngineChoice.native
@@ -83,6 +87,11 @@ public final class NativeEngine: PlayerAdapter {
     private var framesSentOutsideWindow = false
     /// The system's "audio renderer flushed" notification: the sound is re-sent from there.
     private var audioFlushObserver: NSObjectProtocol?
+    private var videoFlushObserver: NSObjectProtocol?
+    /// When the video side recovered recently (`recoverVideo`): too many and playback fails.
+    private var recoveries: [ContinuousClock.Instant] = []
+    static let maxRecoveries = 3
+    static let recoveryWindow: Duration = .seconds(30)
     public var engineLog: [String] { tracer.lines }
 
     /// ASS/SSA is styled by libass (pictures in `SubtitleText.images`); off where the app draws
@@ -110,10 +119,19 @@ public final class NativeEngine: PlayerAdapter {
             forName: .AVSampleBufferAudioRendererWasFlushedAutomatically, object: audioRenderer, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.audioWasFlushed() }
         }
+        videoFlushObserver = NotificationCenter.default.addObserver(
+            forName: AVSampleBufferVideoRenderer.requiresFlushToResumeDecodingDidChangeNotification,
+            object: displayLayer.sampleBufferRenderer, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.displayLayer.sampleBufferRenderer.requiresFlushToResumeDecoding else { return }
+                self.recoverVideo("the video renderer needs a flush to resume decoding")
+            }
+        }
     }
 
     isolated deinit {
         if let audioFlushObserver { NotificationCenter.default.removeObserver(audioFlushObserver) }
+        if let videoFlushObserver { NotificationCenter.default.removeObserver(videoFlushObserver) }
         tickTask?.cancel()
         pipeline?.stop()
         continuation.finish()
@@ -205,6 +223,8 @@ public final class NativeEngine: PlayerAdapter {
         case let .failed(error):
             guard pipeline != nil else { return }
             fail(error)
+        case .videoLost:
+            recoverVideo("the video decoder session was lost")
         }
     }
 
@@ -292,8 +312,25 @@ public final class NativeEngine: PlayerAdapter {
         Task { await reposition(SeekRequest(target: currentTime, reason: .outputChanged)) }
     }
 
+    /// The video side was lost (decoder session, failed renderer, renderer needing a flush): re-seek
+    /// where it is, which flushes the renderer and restarts decoding from the keyframe before here.
+    /// More than `maxRecoveries` within `recoveryWindow` fails playback instead (it isn't recovering).
+    private func recoverVideo(_ reason: String) {
+        guard pipeline != nil, state != .idle, !core.hasFailed else { return }
+        let now = ContinuousClock.now
+        recoveries.removeAll { now - $0 > Self.recoveryWindow }
+        guard recoveries.count < Self.maxRecoveries else {
+            fail(.engine("\(reason), and recovering didn't help"))
+            return
+        }
+        recoveries.append(now)
+        tracer.log("VIDEO RECOVERY: \(reason); re-sending from here")
+        Task { await reposition(SeekRequest(target: currentTime, reason: .recover)) }
+    }
+
     public func stop() {
         loadID += 1
+        recoveries = []
         chapters = []
         #if os(tvOS)
         displayCriteria = nil
@@ -394,7 +431,14 @@ public final class NativeEngine: PlayerAdapter {
             return
         }
         if displayLayer.sampleBufferRenderer.status == .failed {
-            fail(.engine(displayLayer.sampleBufferRenderer.error?.localizedDescription ?? "the video can't be decoded"))
+            // Often the system interrupting the renderer (background, display change): a flush and
+            // re-seek brings it back. `recoverVideo` fails playback when it keeps happening.
+            let reason = displayLayer.sampleBufferRenderer.error?.localizedDescription ?? "the video renderer failed"
+            if state == .loading {
+                fail(.engine(reason))
+            } else {
+                recoverVideo(reason)
+            }
             return
         }
         core.advance(status.buffer)

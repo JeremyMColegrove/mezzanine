@@ -19,7 +19,7 @@ enum CapabilityProbe {
         let device = DeviceCapabilities(platform: platform, engines: [.native, .avPlayer, .mpv],
                                         nativeFeatures: nativeFeatures(platform),
                                         decodesAV1: decodesAV1,
-                                        decodesDolbyVision: true)
+                                        decodesDolbyVision: decodesDolbyVision)
         #if os(tvOS)
         let matching = DisplayMatching.isEnabled
         let display = DisplayCapabilities(signals: signals, matchesDynamicRange: matching, matchesFrameRate: matching)
@@ -31,6 +31,11 @@ enum CapabilityProbe {
         knownSignals = signals
         return environment
     }
+
+    /// The system's Dolby Vision decoder runs on the hardware HEVC decoder: every Apple TV 4K and
+    /// Apple silicon Mac has one; a Mac without it can't decode Dolby Vision (nor 4K HEVC smoothly),
+    /// so plans then use the base layer or MPV. Fixed for the device, so asked once.
+    static let decodesDolbyVision = VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)
 
     /// The last measured environment, kept for `quickEnvironment`.
     @MainActor private static var last: PlaybackEnvironment?
@@ -54,7 +59,7 @@ enum CapabilityProbe {
         let platform = Platform.current
         let device = DeviceCapabilities(platform: platform, engines: [.native, .avPlayer, .mpv],
                                         nativeFeatures: nativeFeatures(platform), decodesAV1: false,
-                                        decodesDolbyVision: true)
+                                        decodesDolbyVision: decodesDolbyVision)
         return PlaybackEnvironment(device: device,
                                    display: DisplayCapabilities(signals: signals, matchesDynamicRange: matching,
                                                                 matchesFrameRate: matching),

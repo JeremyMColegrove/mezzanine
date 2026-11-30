@@ -54,7 +54,7 @@ final class PlaybackTracer {
                 "AUDIO RENDERER FLUSHED by the system (output changed or interrupted)")
         observe(.AVSampleBufferAudioRendererOutputConfigurationDidChange, audio, "audio output configuration changed")
         observe(AVSampleBufferVideoRenderer.requiresFlushToResumeDecodingDidChangeNotification, video,
-                "VIDEO RENDERER needs a flush to resume decoding")
+                "video renderer's needs-a-flush-to-resume-decoding changed")
         observers.append(clock.observeRateChanges { [weak self] in self?.log("clock rate changed") })
     }
 
@@ -112,6 +112,7 @@ final class PlaybackTracer {
         let frames = counters.videoEnqueued - last.counters.videoEnqueued
         let late = counters.videoLate - last.counters.videoLate
         let failures = counters.videoDecodeFailures - last.counters.videoDecodeFailures
+        let misordered = counters.videoMisordered - last.counters.videoMisordered
         let megabits = Double(counters.bytesRead - last.counters.bytesRead) * 8 / elapsed / 1_000_000
         let clock = String(format: "clock vs wall -%.0f/+%.0f ms", clockWorst.behind * 1000, clockWorst.ahead * 1000)
         clockWorst = (0, 0)
@@ -119,7 +120,8 @@ final class PlaybackTracer {
                    state == .playing ? "playing" : "buffering", counters.videoQueued, counters.audioQueued,
                    frames, elapsed, late,
                    (late > 0 ? String(format: " (worst so far %.0f ms)", counters.worstLateness * 1000) : "")
-                       + (failures > 0 ? ", \(failures) DECODE FAILURES" : ""),
+                       + (failures > 0 ? ", \(failures) DECODE FAILURES" : "")
+                       + (misordered > 0 ? ", \(misordered) OUT OF ORDER (dropped)" : ""),
                    clock, megabits))
         rendererMetrics(renderer)
     }

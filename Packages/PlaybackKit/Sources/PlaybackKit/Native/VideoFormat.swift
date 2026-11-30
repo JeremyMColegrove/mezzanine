@@ -274,10 +274,20 @@ struct VideoFormat {
         case AVCOL_PRI_BT709: extensions[kCMFormatDescriptionExtension_ColorPrimaries] = kCVImageBufferColorPrimaries_ITU_R_709_2
         case AVCOL_PRI_BT2020: extensions[kCMFormatDescriptionExtension_ColorPrimaries] = kCVImageBufferColorPrimaries_ITU_R_2020
         case AVCOL_PRI_SMPTE432: extensions[kCMFormatDescriptionExtension_ColorPrimaries] = kCVImageBufferColorPrimaries_P3_D65
+        case AVCOL_PRI_SMPTE431: extensions[kCMFormatDescriptionExtension_ColorPrimaries] = kCVImageBufferColorPrimaries_DCI_P3
+        // SD: PAL (EBU 3213) and NTSC (SMPTE C; 240M shares its primaries).
+        case AVCOL_PRI_BT470BG: extensions[kCMFormatDescriptionExtension_ColorPrimaries] = kCVImageBufferColorPrimaries_EBU_3213
+        case AVCOL_PRI_SMPTE170M, AVCOL_PRI_SMPTE240M:
+            extensions[kCMFormatDescriptionExtension_ColorPrimaries] = kCVImageBufferColorPrimaries_SMPTE_C
         default: break
         }
         switch parameters.pointee.color_trc {
-        case AVCOL_TRC_BT709: extensions[kCMFormatDescriptionExtension_TransferFunction] = kCVImageBufferTransferFunction_ITU_R_709_2
+        // BT.601's transfer is BT.709's; CoreVideo has no separate key for it.
+        case AVCOL_TRC_BT709, AVCOL_TRC_SMPTE170M:
+            extensions[kCMFormatDescriptionExtension_TransferFunction] = kCVImageBufferTransferFunction_ITU_R_709_2
+        case AVCOL_TRC_BT2020_10, AVCOL_TRC_BT2020_12:
+            extensions[kCMFormatDescriptionExtension_TransferFunction] = kCVImageBufferTransferFunction_ITU_R_2020
+        case AVCOL_TRC_SMPTE240M: extensions[kCMFormatDescriptionExtension_TransferFunction] = kCVImageBufferTransferFunction_SMPTE_240M_1995
         case AVCOL_TRC_SMPTE2084: extensions[kCMFormatDescriptionExtension_TransferFunction] = kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ
         case AVCOL_TRC_ARIB_STD_B67: extensions[kCMFormatDescriptionExtension_TransferFunction] = kCVImageBufferTransferFunction_ITU_R_2100_HLG
         default: break
@@ -285,6 +295,11 @@ struct VideoFormat {
         switch parameters.pointee.color_space {
         case AVCOL_SPC_BT709: extensions[kCMFormatDescriptionExtension_YCbCrMatrix] = kCVImageBufferYCbCrMatrix_ITU_R_709_2
         case AVCOL_SPC_BT2020_NCL: extensions[kCMFormatDescriptionExtension_YCbCrMatrix] = kCVImageBufferYCbCrMatrix_ITU_R_2020
+        // SD (PAL and NTSC use the same matrix). Without it, SD decodes with BT.709's: wrong skin tones.
+        case AVCOL_SPC_BT470BG, AVCOL_SPC_SMPTE170M:
+            extensions[kCMFormatDescriptionExtension_YCbCrMatrix] = kCVImageBufferYCbCrMatrix_ITU_R_601_4
+        case AVCOL_SPC_SMPTE240M: extensions[kCMFormatDescriptionExtension_YCbCrMatrix] = kCVImageBufferYCbCrMatrix_SMPTE_240M_1995
+        // BT.2020 constant luminance has no CoreVideo matrix; left untagged (rare outside test streams).
         default: break
         }
         if parameters.pointee.color_range == AVCOL_RANGE_JPEG {

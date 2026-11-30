@@ -67,8 +67,9 @@ What this gives:
 - **TrueHD (and its Atmos) and DTS-HD/DTS:X can't be bitstreamed on Apple TV.** tvOS has no
   passthrough for them. They are decoded to multichannel LPCM. The channels are kept, but TrueHD
   Atmos height objects are lost.
-- **Dolby Vision profile 7's full enhancement layer** can't be reproduced on Apple hardware;
-  conversion to 8.1 is the accepted approach.
+- **Dolby Vision profile 7's full enhancement layer** can't be reproduced by the system's decoder
+  (single layer only); conversion to 8.1 is the approach today. A GPU composite of both layers
+  before display may get it back: see docs/frame-pipeline-research.md §4 (needs a hardware spike).
 - **On a Mac,** Dolby Vision and HDR are shown through EDR (tone-mapped to the display). True DV
   output needs an Apple TV and a DV display. Final picture and sound verification is on Apple TV
   hardware (M6 for the full pass).

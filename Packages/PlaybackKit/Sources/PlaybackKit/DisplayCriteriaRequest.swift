@@ -19,11 +19,13 @@ enum DisplayCriteriaRequest {
     ///   - criteria: the plan's; nil: leave the display alone.
     ///   - format: what the engine hands the system (the native engine's, with Dolby Vision
     ///     signalling when it outputs Dolby Vision). Nil: a stand-in with the plan's signal.
-    ///   - frameRate: the stream's frame rate (nil: unknown), used when the plan matches the frame
-    ///     rate but the server didn't know it.
+    ///   - frameRate: what the engine shows (nil: unknown): the file's own frame rate, or what the
+    ///     picture steps give out (an interpolator raises it). It wins over the plan's, which comes
+    ///     from the server's metadata (the confirmed facts win, as for the plan itself).
     static func make(_ criteria: DisplayCriteria?, format: CMFormatDescription?, frameRate: Double?) -> AVDisplayCriteria? {
         guard let criteria else { return nil }
-        let rate = criteria.matchesFrameRate ? (criteria.frameRate ?? frameRate ?? 0) : 0
+        let known = frameRate.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+        let rate = criteria.matchesFrameRate ? (known ?? criteria.frameRate ?? 0) : 0
         guard rate > 0 || criteria.signal != nil else { return nil }
         let description = format ?? standIn(for: criteria.signal ?? .sdr)
         guard let description else { return nil }

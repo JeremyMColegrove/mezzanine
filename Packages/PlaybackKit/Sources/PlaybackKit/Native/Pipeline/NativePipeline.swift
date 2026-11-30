@@ -66,6 +66,8 @@ final class NativePipeline: @unchecked Sendable {
         var videoLate = 0
         /// Frames the video decoder refused (corrupt data).
         var videoDecodeFailures = 0
+        /// Frames that came out of the decoder after a later one was shown (dropped; wrong decode timestamps).
+        var videoMisordered = 0
         /// The worst lateness so far (seconds).
         var worstLateness: TimeInterval = 0
         /// Bytes of packets read from the file.
@@ -87,6 +89,8 @@ final class NativePipeline: @unchecked Sendable {
         /// The first frame at or after the seek target of `generation` was handed to its renderer.
         case prerolled(generation: Int)
         case failed(PlaybackError)
+        /// The video decoder's session was lost or rebuilt mid-stream: the engine re-seeks where it is.
+        case videoLost
     }
 
     /// How much each queue holds before the demux thread waits, and a memory cap over both.
@@ -94,6 +98,8 @@ final class NativePipeline: @unchecked Sendable {
     static let maxQueuedBytes = 96 * 1024 * 1024
     /// How far ahead of the clock decoded frames go to the renderer (decoded 4K is ~25 MB a frame).
     static let decodedLead: TimeInterval = 0.5
+    /// And at most this many frames (`FrameLead`): ~0.5 s at 24 fps, ~300 MB of 4K.
+    static let maxFramesAhead = 12
 
 
     let videoRenderer: AVSampleBufferVideoRenderer

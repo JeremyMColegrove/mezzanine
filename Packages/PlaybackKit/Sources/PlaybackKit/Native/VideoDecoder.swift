@@ -12,43 +12,49 @@ import VideoToolbox
 /// display, with every sample on time), on any frame rate. Decoded frames are shown on time
 /// (docs/decisions.md, 2026-11-28). This is also how Safari and other players feed the layer.
 ///
-/// Frames come out of the decoder in decode order; they're handed on in presentation order. A
-/// frame is released once a later decode timestamp has been fed (nothing earlier can follow, since
-/// a frame's decode time never exceeds its presentation time). Frames come out as pictures
-/// (`VideoFrame`): the frame stages work on them, and `RendererSink` wraps them for the renderer.
-/// Used only on the video feed queue.
+/// Frames come out of the decoder in decode order; `FrameReorder` hands them on in presentation
+/// order. `DecodeFailurePolicy` decides when failures mean more than a damaged frame: the session
+/// is rebuilt once (and the feed re-seeks), then decoding gives up so another engine can play the
+/// file. Frames come out as pictures (`VideoFrame`): the frame stages work on them, and
+/// `RendererSink` wraps them for the renderer. Used only on the video feed queue.
 final class VideoDecoder {
     typealias Frame = VideoFrame
 
     enum DecodeError: Error, CustomStringConvertible {
         case cannotCreate(OSStatus)
+        /// Frame after frame failed, even after the session was rebuilt.
+        case keepsFailing(OSStatus)
         var description: String {
             switch self {
             case let .cannotCreate(status): "the video decoder can't be created (\(status))"
+            case let .keepsFailing(status): "the video can't be decoded (\(status))"
             }
         }
     }
 
-    /// Frames held for reordering, in presentation order. Streams without decode timestamps fall
-    /// back to holding this many.
-    static let fallbackReorderDepth = 8
     private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Native")
 
     private var session: VTDecompressionSession?
     private var sessionFormat: CMFormatDescription?
-    /// Decoded, not yet released, sorted by start.
-    private var held: [Frame] = []
-    /// The highest decode time fed since the last flush.
-    private var fedDecodeTime: CMTime = .negativeInfinity
-    /// After the session was lost, frames are skipped until the next keyframe.
+    private var reorder = FrameReorder<Frame>()
+    private var failures = DecodeFailurePolicy()
+    /// After the session was lost or rebuilt, frames are skipped until the next keyframe.
     private var waitingForKeyframe = false
+    /// The session was lost or rebuilt mid-stream: the feed asks for a re-seek where it is, so
+    /// the picture doesn't freeze until the next keyframe (`takeResyncRequest`).
+    private var resyncRequested = false
+    private let collector = Collector()
+
     /// Frames the decoder refused (corrupt data); counted for the trace.
-    private(set) var failedFrames = 0
+    var failedFrames: Int { failures.total }
+    /// Frames that came out after a later frame was shown (dropped; wrong decode timestamps).
+    var misorderedFrames: Int { reorder.misordered }
 
     deinit { invalidate() }
 
     /// Decodes one compressed sample. Returns the frames that are now ready, in presentation order.
     /// - Parameter show: false decodes it only as a reference for later frames (before a seek target).
+    /// - Throws: when the session can't be made, or frames keep failing after a rebuild.
     func decode(_ sample: CMSampleBuffer, show: Bool) throws -> [Frame] {
         guard let format = CMSampleBufferGetFormatDescription(sample) else { return [] }
         if session == nil || !CMFormatDescriptionEqual(format, otherFormatDescription: sessionFormat) {
@@ -61,59 +67,83 @@ final class VideoDecoder {
         }
         guard let session else { return [] }
 
-        let decodeTime = CMSampleBufferGetDecodeTimeStamp(sample)
         // Synchronous: the output arrives before the call returns. No real-time pacing hint: the
         // frames are wanted ahead of the clock.
-        let collector = Collector()
+        let collector = collector
+        collector.reset()
         let status = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: show ? [] : [._DoNotOutputFrame],
                                                        infoFlagsOut: nil) { status, _, imageBuffer, presentation, duration in
             collector.add(status: status, image: imageBuffer, presentation: presentation, duration: duration)
         }
-        let decoded = collector.outputs.compactMap { output -> Frame? in
-            guard output.status == noErr, let image = output.image else {
-                if output.status != noErr { failedFrames += 1 }
-                return nil
-            }
-            return makeFrame(image, presentation: output.presentation, duration: output.duration)
-        }
-        switch status {
-        case noErr:
-            break
-        case kVTInvalidSessionErr:
-            // The system took the decoder away (GPU change, app in the background): start again
-            // at the next keyframe.
-            Self.logger.notice("Video decoder session invalidated; restarting at the next keyframe")
+        var statuses = collector.outputs.map(\.status)
+        if status != noErr { statuses.append(status) }
+
+        if statuses.contains(kVTInvalidSessionErr) {
+            // The system took the decoder away (GPU change, app in the background): a keyframe
+            // restarts it now; otherwise the feed re-seeks here.
+            Self.logger.notice("Video decoder session invalidated; restarting")
             invalidate()
-            waitingForKeyframe = !isKeyframe
             if isKeyframe { return try decode(sample, show: show) }
+            waitingForKeyframe = true
+            resyncRequested = true
             return []
-        default:
-            failedFrames += 1
         }
-        for frame in decoded { insert(frame) }
-        if decodeTime.isValid { fedDecodeTime = max(fedDecodeTime, decodeTime) }
-        return release()
+        for output in collector.outputs where output.status == noErr {
+            failures.succeeded()
+            if let image = output.image, output.presentation.isValid {
+                let frame = VideoFrame(pixels: image, presentation: output.presentation, duration: output.duration)
+                let wasTrusting = reorder.trustsDecodeTimes
+                if !reorder.insert(frame, start: frame.start), wasTrusting {
+                    Self.logger.notice("Decode timestamps out of order; reordering by depth")
+                }
+            }
+        }
+        for failure in statuses where failure != noErr {
+            switch failures.failed(failure) {
+            case .carryOn:
+                break
+            case .rebuild:
+                Self.logger.notice("Video decoder failing (\(failure)); rebuilding the session")
+                invalidate()
+                waitingForKeyframe = true
+                resyncRequested = true
+                return []
+            case .giveUp:
+                throw DecodeError.keepsFailing(failure)
+            }
+        }
+        let decodeTime = CMSampleBufferGetDecodeTimeStamp(sample)
+        reorder.fed(decodeTime: decodeTime.isNumeric ? decodeTime.seconds : nil)
+        return reorder.release()
     }
 
-    /// The frames still held, at the end of the stream.
+    /// True once after the session was lost or rebuilt mid-stream: re-seek at the current position.
+    func takeResyncRequest() -> Bool {
+        defer { resyncRequested = false }
+        return resyncRequested
+    }
+
+    /// The frames still held, at the end of the stream (including any the decoder delayed).
     func drain() -> [Frame] {
-        defer { held.removeAll() }
-        return held
+        if let session {
+            VTDecompressionSessionFinishDelayedFrames(session)
+            VTDecompressionSessionWaitForAsynchronousFrames(session)
+        }
+        return reorder.drain()
     }
 
     /// Forgets everything in flight (a seek).
     func flush() {
         if let session { VTDecompressionSessionWaitForAsynchronousFrames(session) }
-        held.removeAll()
-        fedDecodeTime = .negativeInfinity
+        reorder.flush()
+        failures.flush()
     }
 
     func invalidate() {
         if let session { VTDecompressionSessionInvalidate(session) }
         session = nil
         sessionFormat = nil
-        held.removeAll()
-        fedDecodeTime = .negativeInfinity
+        reorder.flush()
     }
 
     // MARK: Private
@@ -140,30 +170,6 @@ final class VideoDecoder {
         sessionFormat = format
     }
 
-    private func makeFrame(_ image: CVImageBuffer, presentation: CMTime, duration: CMTime) -> Frame? {
-        guard presentation.isValid else { return nil }
-        return VideoFrame(pixels: image, presentation: presentation, duration: duration)
-    }
-
-    private func insert(_ frame: Frame) {
-        let index = held.firstIndex { $0.start > frame.start } ?? held.endIndex
-        held.insert(frame, at: index)
-    }
-
-    /// The held frames no later frame can come before.
-    private func release() -> [Frame] {
-        let count: Int
-        if fedDecodeTime.isNumeric {
-            let limit = fedDecodeTime.seconds + 0.0005
-            count = held.prefix { $0.start <= limit }.count
-        } else {
-            count = max(0, held.count - Self.fallbackReorderDepth)
-        }
-        guard count > 0 else { return [] }
-        defer { held.removeFirst(count) }
-        return Array(held.prefix(count))
-    }
-
     /// What the decoder's output handler hands back (it is called on the decoding thread, before
     /// the synchronous decode returns).
     private final class Collector: @unchecked Sendable {
@@ -176,6 +182,9 @@ final class VideoDecoder {
         private let lock = NSLock()
         private var stored: [Output] = []
         var outputs: [Output] { lock.withLock { stored } }
+
+        /// Reused for every frame (one decode at a time, on the feed queue).
+        func reset() { lock.withLock { stored.removeAll(keepingCapacity: true) } }
 
         func add(status: OSStatus, image: CVImageBuffer?, presentation: CMTime, duration: CMTime) {
             lock.withLock { stored.append(Output(status: status, image: image, presentation: presentation, duration: duration)) }

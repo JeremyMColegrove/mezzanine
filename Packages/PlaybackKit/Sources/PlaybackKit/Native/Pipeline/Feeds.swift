@@ -41,7 +41,10 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
     /// The decoder's held frames were drained at the end of the file, for this generation.
     private var drainedGeneration: Int?
     private var leadRetryScheduled = false
+    /// Starts of the frames handed to the renderer that the clock hasn't reached yet (`FrameLead`).
+    private var lead = FrameLead()
     private var reportedDecodeFailures = 0
+    private var reportedMisordered = 0
 
     init(renderer: AVSampleBufferVideoRenderer, queues: SampleQueues, events: PipelineEvents, clock: NativePipeline.Clock?,
          chain: FrameChain = FrameChain()) {
@@ -78,6 +81,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
             decoder.flush()
             chain.flush()
             decodedFrames.removeAll()
+            lead.removeAll()
             drainedGeneration = nil
         }
     }
@@ -88,6 +92,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
             renderer.flush(removingDisplayedImage: true, completionHandler: nil)
             decoder.invalidate()
             decodedFrames.removeAll()
+            lead.removeAll()
         }
     }
 
@@ -99,7 +104,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
                     decodedFrames.removeFirst()
                     continue
                 }
-                if let clock, next.frame.start > clock.now.time + NativePipeline.decodedLead {
+                if !lead.mayEnqueue(next.frame.start, now: clock?.now.time) {
                     retryAfterLead()
                     return
                 }
@@ -107,6 +112,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
                 guard let buffer = sink.sampleBuffer(next.frame) else { continue }
                 let prerolled = queues.locked { $0.claimPreroll(current) }
                 renderer.enqueue(buffer)
+                lead.enqueued(next.frame.start)
                 noteEnqueued(start: next.frame.start)
                 if prerolled { events.send(.prerolled(generation: current)) }
                 continue
@@ -129,9 +135,20 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
                     events.failed(.engine(String(describing: error)))
                     return
                 }
-                if decoder.failedFrames != reportedDecodeFailures {
+                if decoder.failedFrames != reportedDecodeFailures || decoder.misorderedFrames != reportedMisordered {
                     reportedDecodeFailures = decoder.failedFrames
-                    queues.locked { $0.trace.videoDecodeFailures = reportedDecodeFailures }
+                    reportedMisordered = decoder.misorderedFrames
+                    let failures = reportedDecodeFailures, misordered = reportedMisordered
+                    queues.locked {
+                        $0.trace.videoDecodeFailures = failures
+                        $0.trace.videoMisordered = misordered
+                    }
+                }
+                if decoder.takeResyncRequest() {
+                    // The session was lost or rebuilt mid-stream: re-seek here rather than freeze
+                    // until the next keyframe.
+                    events.send(.videoLost)
+                    return
                 }
             }
         }
@@ -157,6 +174,35 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
         } ?? 0
         queues.locked { $0.noteEnqueued(lateness: lateness) }
     }
+}
+
+/// How far ahead of the clock decoded frames may go to the renderer: `NativePipeline.decodedLead`
+/// of time *and* at most `NativePipeline.maxFramesAhead` frames. Decoded 4K is ~25 MB a frame, so a
+/// time window alone grows with the frame rate (0.5 s at 4K60 is ~750 MB); the count bounds it,
+/// and still applies before the clock has a valid time.
+struct FrameLead {
+    private var starts: [TimeInterval] = []
+
+    /// Whether a frame starting at `start` may go to the renderer now. `now`: the clock's time (nil
+    /// or not finite: unknown).
+    mutating func mayEnqueue(_ start: TimeInterval, now: TimeInterval?, lead: TimeInterval = NativePipeline.decodedLead,
+                             maxFrames: Int = NativePipeline.maxFramesAhead) -> Bool {
+        if let now, now.isFinite {
+            starts.removeAll { $0 <= now }
+            if start > now + lead { return false }
+        }
+        return starts.count < maxFrames
+    }
+
+    mutating func enqueued(_ start: TimeInterval) {
+        starts.append(start)
+    }
+
+    mutating func removeAll() {
+        starts.removeAll()
+    }
+
+    var count: Int { starts.count }
 }
 
 /// Feeds the audio renderer on its own serial queue from the audio queue (already decoded to PCM,

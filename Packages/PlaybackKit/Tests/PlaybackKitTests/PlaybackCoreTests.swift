@@ -184,6 +184,19 @@ final class FakePipeline: SeekablePipeline {
         #expect(core.state == .failed(.network("gone")))
     }
 
+    @Test func failingReleasesAWaitingSeekWithoutStartingTheClock() async {
+        // The video can't be decoded, so the opening seek's frame never arrives: `load` must hear
+        // about the failure now (and fall back), not after the seek timeout.
+        let began = ContinuousClock.now
+        let task = Task { await core.seek(SeekRequest(target: 40, reason: .opening)) }
+        await Task.yield()
+        core.fail(.engine("the video can't be decoded"))
+        await task.value
+        #expect(ContinuousClock.now - began < .seconds(2))
+        #expect(core.state == .failed(.engine("the video can't be decoded")))
+        #expect(clock.rate == 0)
+    }
+
     @Test func resetReleasesWaitingSeeks() async {
         let task = Task { await core.seek(SeekRequest(target: 40, reason: .user)) }
         await Task.yield()

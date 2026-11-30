@@ -22,6 +22,10 @@ struct SeekRequest: Equatable {
         /// Re-sending the sound where it is: the system flushed the audio renderer (the HDMI output
         /// changed, e.g. another player's Dolby bitstream ended).
         case outputChanged
+        /// Re-sending the picture where it is after the video side was lost: the decoder session
+        /// was invalidated, or the renderer failed or needs a flush (backgrounding, an HDMI mode
+        /// switch).
+        case recover
     }
 
     var target: TimeInterval
@@ -118,11 +122,15 @@ final class PlaybackCore {
         state = .idle
     }
 
+    /// Waiting seeks return at once, so a `load` still waiting for its first frame throws now
+    /// (and the session moves on to the next engine) instead of after the seek timeout.
     @discardableResult
     func fail(_ error: PlaybackError) -> PlaybackError {
         intent = .pause
         clock.rate = 0
         state = .failed(error)
+        prerollWaiters.forEach { $0.once.resume() }
+        prerollWaiters = []
         return error
     }
 
@@ -172,6 +180,7 @@ final class PlaybackCore {
         guard self.pipeline === pipeline else { return }
         // A timed-out wait is still listed; its preroll will never matter now.
         prerollWaiters.removeAll { $0.generation == generation }
+        guard !hasFailed else { return }
         if request.leavesEnd, state == .ended { state = .paused }
         guard latestSeek == generation else { return }
         if intent == .play {
