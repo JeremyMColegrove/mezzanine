@@ -96,6 +96,8 @@ public final class PlaybackSession {
     /// already, so the layer is in a window before the first frame arrives (a frame sent to a layer
     /// outside a window is never shown, and showing it later costs a seek).
     public private(set) var loadingPlayer: (any PlayerAdapter)?
+    /// When the stream a reopen opened was ready (`catchUp` starts), to time the opening.
+    private var newStreamOpenedAt: ContinuousClock.Instant?
     public private(set) var detail: MediaItemDetail?
     public private(set) var version: MediaVersion?
     public private(set) var part: MediaPart?
@@ -455,6 +457,7 @@ public final class PlaybackSession {
     /// Paused, `next` just moves to `current`'s position.
     private func catchUp(_ next: any PlayerAdapter, with current: (any PlayerAdapter)?,
                          openedAt position: TimeInterval) async throws {
+        newStreamOpenedAt = .now
         guard let current, current !== next else {
             Self.logger.info("Quality switch: no playing stream to catch up with")
             return
@@ -471,11 +474,28 @@ public final class PlaybackSession {
         await next.prepareToPlay()
         try Task.checkCancellation()
         // The current stream holds back its read-ahead during a switch, so its buffer reaches the
-        // target; if it stalls first, the swap happens then (a short jump).
+        // target; if it stalls first, the swap happens then (a short jump). A clock that stops
+        // moving while the engine still says it's playing (a frozen engine) would leave the switch
+        // waiting forever, and every switch after it: past `frozenClockTimeout` the new stream goes
+        // back to where it stopped (as for a stall) and takes over.
+        var lastTime = current.preciseTime
+        var lastMoved = ContinuousClock.now
+        var frozen = false
         while current.state == .playing, case let remaining = target - current.preciseTime, remaining > 0.002 {
             try await Task.sleep(until: .now + .seconds(min(0.25, remaining)), tolerance: .zero)
+            if current.preciseTime != lastTime {
+                lastTime = current.preciseTime
+                lastMoved = .now
+            } else if ContinuousClock.now - lastMoved >= .seconds(Self.frozenClockTimeout) {
+                frozen = true
+                break
+            }
         }
-        if current.state == .playing {
+        if frozen {
+            Self.logger.error("Quality switch: the playing stream's clock stopped at \(current.preciseTime, format: .fixed(precision: 2)) s; taking over there")
+            if abs(current.preciseTime - next.currentTime) > 0.001 { await next.seek(to: current.preciseTime) }
+            try Task.checkCancellation()
+        } else if current.state == .playing {
             let drift = await QualitySwitcher.getInStep(next, with: current) { !Task.isCancelled }
             try Task.checkCancellation()
             QualitySwitcher.logHandover(drift)
@@ -485,6 +505,10 @@ public final class PlaybackSession {
         }
         Self.logger.info("Quality switch: swapping with the playing stream at \(current.preciseTime, format: .fixed(precision: 3)) s (\(String(describing: current.state), privacy: .public)), new stream at \(next.preciseTime, format: .fixed(precision: 3)) s")
     }
+
+    /// How long the playing stream's clock may stand still during a switch before the new stream
+    /// takes over anyway (`catchUp`).
+    static let frozenClockTimeout: TimeInterval = 1
 
     /// `next` takes over from `old` after a reopen: sound in this instant, picture as soon as the
     /// view puts its layer on top. `old` plays on silent until then (`retire`): stopped now, its
@@ -787,21 +811,33 @@ public final class PlaybackSession {
     /// it plays on (or stays paused). A seek meanwhile is where the new one starts. If it can't
     /// open, the current stream carries on from where it paused.
     private func reopenInPlace(audio: MediaStream?, subtitle: MediaStream?) async throws {
+        try await restartHere { [self] position in
+            try await switcher.run { [self] in
+                try await openTranscoded(quality, at: position, audio: audio, subtitle: subtitle)
+            }
+        }
+    }
+
+    /// Restarts playback right here on a new stream (`open` opens it at the position given), like a
+    /// seek: the current stream pauses where it is and stops reading ahead, the spinner shows
+    /// while the new one opens, then it plays on (or stays paused). A seek meanwhile is where the
+    /// new one starts. If it can't open, the current stream carries on from where it paused.
+    private func restartHere(_ open: (TimeInterval) async throws -> Void) async throws {
         guard let current = player else { return }
         let wasPlaying = current.state == .playing || current.state == .buffering
         // Paused first, then read: the new stream starts on the very frame left on screen.
         current.pause()
+        current.holdReadAhead(true)   // the new stream gets the bandwidth
         let position = current.currentTime
         seeks.beginReopening(at: position)
         defer { seeks.endReopening() }
         stopObserving()
         state = .loading
         do {
-            try await switcher.run { [self] in
-                try await openTranscoded(quality, at: position, audio: audio, subtitle: subtitle)
-            }
+            try await open(position)
         } catch {
             if player === current {
+                current.holdReadAhead(false)
                 observe(current)
                 state = current.state
                 if wasPlaying { current.play() }
@@ -950,8 +986,24 @@ public final class PlaybackSession {
 // MARK: Opening streams for the quality switcher
 
 extension PlaybackSession: QualitySwitchHost {
-    func reopen(at quality: StreamQuality, from position: TimeInterval) async throws {
+    func reopen(at quality: StreamQuality, from position: TimeInterval) async throws -> TimeInterval {
         let old = player
+        let started = ContinuousClock.now
+        newStreamOpenedAt = nil
+        try await openStream(quality, at: position)
+        // Normally playing already (it got in step underneath the old one); a viewer who paused
+        // stays paused.
+        if old?.state != .paused, self.player?.state != .playing { self.player?.play() }
+        return ((newStreamOpenedAt ?? .now) - started) / .seconds(1)
+    }
+
+    func restart(at quality: StreamQuality) async throws {
+        try await restartHere { [self] position in try await openStream(quality, at: position) }
+    }
+
+    /// Opens the current file at `quality` from `position` with the current tracks and makes it
+    /// the player, once in step with the playing one (`catchUp`; at once if that is paused).
+    private func openStream(_ quality: StreamQuality, at position: TimeInterval) async throws {
         if quality.isOriginal {
             guard let facts, let player else { return }
             let selection = currentSelection
@@ -961,9 +1013,6 @@ extension PlaybackSession: QualitySwitchHost {
         } else {
             try await openTranscoded(quality, at: position, audio: selectedAudio, subtitle: selectedSubtitle)
         }
-        // Normally playing already (it got in step underneath the old one); a viewer who paused
-        // stays paused.
-        if old?.state != .paused, self.player?.state != .playing { self.player?.play() }
     }
 
     func openStandby(_ quality: StreamQuality, at position: TimeInterval,
@@ -1034,7 +1083,7 @@ extension PlaybackSession: QualitySwitchHost {
             events.task = Task { [weak self, events] in
                 for await event in stream {
                     guard let self, !Task.isCancelled else { return }
-                    if events.isLive { await self.handle(event) }
+                    if events.isLive { await self.handle(event) } else { events.dropped += 1 }
                 }
             }
             return StandbyStream(quality: quality, player: next, plan: plan, transcode: transcode,

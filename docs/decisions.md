@@ -604,3 +604,10 @@ picked intelligently, Netflix-style, without rows repeating the same few titles 
   size, broadness and freshness rules. Music collections join the collections. Album rows use square
   covers (`Row.Style.square`); a cover opens the album's page (music plays from M9).
 - **Not yet:** a See All page per row, the owner's visual pass on Apple TV with the real library.
+
+## Quality chosen by hand restarts right there; only Auto switches in the background (owner, 2026-11-29)
+
+- **Owner:** on Apple TV a quality picked by hand took 20–40 s to show, the old stream playing on meanwhile. A manual choice (Auto → 8 Mbps, 4 → 2 Mbps) must act like a seek: the video stops, its buffer is dropped, the spinner shows, and the new stream plays from there once it's ready. Switching in the background is for Auto alone, when the network calls for it.
+- **Cause of the delay:** the by-hand switch opened the conversion where playback was, and by the time Plex had started it (5.8 s on the owner's server) the original had moved on; the new stream then *chased* it, each seek ahead waiting for the server to convert that far and each try aiming 1.5× further, then waited for the original to play up to where it landed.
+- **By hand now** (`QualitySwitchHost.restart`, the same path as a subtitle change on a conversion): the playing stream pauses and stops reading ahead, the spinner shows, the new stream opens at that frame and plays (a viewer who paused stays paused). A seek meanwhile is where it starts. If it can't open, the old stream carries on from where it paused. Anything Auto prepared is dropped; Auto turns off.
+- **Auto, at once** (urgent, or under ~13 s buffered): the new stream opens where playback will be when it's ready, the expected opening time + 1 s ahead (`OpenTimes`, learned from each opening, conversions and the original apart, starting at 6 s and 3 s), within the playing stream's buffer − 1 s; it takes over in step when playback gets there. Chasing the playing stream (`meetAhead`) stops starting new seeks after 3 s; a playing stream whose clock stops for 1 s is taken over where it stopped. Auto's seamless switch inside the buffer is unchanged.
