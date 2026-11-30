@@ -51,7 +51,8 @@ struct PlayerScreen: View {
         ZStack {
             Palette.videoBackground.ignoresSafeArea()
             VideoSurface(layer: model.videoLayer, standbyLayer: model.standbyVideoLayer,
-                         attached: { model.videoLayerAttached() }, standbyAttached: { model.standbyLayerAttached() })
+                         attached: { model.videoLayerAttached() }, standbyAttached: { model.standbyLayerAttached() },
+                         cutter: { model.displayCutter = $0 })
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             WindowAspectLock(aspectRatio: model.videoAspectRatio)

@@ -12,6 +12,8 @@ protocol TransportClock: AnyObject {
     func hold(at time: TimeInterval)
     /// Starts the clock from `time` at `rate`.
     func run(at time: TimeInterval, rate: Float)
+    /// Starts the clock from `time` at `rate` at exactly `hostTime` (host clock seconds).
+    func run(at time: TimeInterval, rate: Float, atHostTime hostTime: TimeInterval)
 }
 
 /// The one clock the native engine's video and audio renderers follow
@@ -37,6 +39,19 @@ final class PlaybackClock: TransportClock, @unchecked Sendable {   // The synchr
 
     func run(at time: TimeInterval, rate: Float) {
         synchronizer.setRate(rate, time: CMTime(seconds: time, preferredTimescale: 90_000))
+    }
+
+    /// Starts the clock from `time` at `rate` at exactly `hostTime` (host clock seconds).
+    func run(at time: TimeInterval, rate: Float, atHostTime hostTime: TimeInterval) {
+        synchronizer.setRate(rate, time: CMTime(seconds: time, preferredTimescale: 90_000),
+                             atHostTime: CMTime(seconds: hostTime, preferredTimescale: 1_000_000_000))
+    }
+
+    /// The clock's position at `hostTime` (seconds on the host clock), nil before it has a time.
+    func time(atHostTime hostTime: TimeInterval) -> TimeInterval? {
+        let host = CMTime(seconds: hostTime, preferredTimescale: 1_000_000_000)
+        let time = CMSyncConvertTime(host, from: CMClockGetHostTimeClock(), to: synchronizer.timebase)
+        return time.isNumeric ? time.seconds : nil
     }
 
     /// A read-only view for the feeds (late-frame checks, the decode lead).

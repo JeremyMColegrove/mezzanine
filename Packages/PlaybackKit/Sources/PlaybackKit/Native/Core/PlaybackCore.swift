@@ -141,6 +141,18 @@ final class PlaybackCore {
 
     // MARK: Transport
 
+    /// Starts from where it is paused at exactly `hostTime`, if enough is buffered to start at once.
+    func play(atHostTime hostTime: TimeInterval) -> Bool {
+        guard let pipeline, !hasFailed, state == .paused, policy.canStart(from: currentTime, buffer: pipeline.buffer) else {
+            return false
+        }
+        intent = .play
+        clock.run(at: currentTime, rate: playRate, atHostTime: hostTime)
+        state = .playing
+        log(currentTime, "play at a host time")
+        return true
+    }
+
     /// Call only when not ended (the engine restarts from the beginning then).
     func play() {
         guard pipeline != nil, !hasFailed else { return }

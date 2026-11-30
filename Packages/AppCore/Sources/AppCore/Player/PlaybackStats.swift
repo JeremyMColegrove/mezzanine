@@ -18,6 +18,7 @@ enum PlaybackStats {
         add("Playback", (session.quality.isOriginal ? "Direct Play"
             : "Converted by the server (\(PlayerModel.qualityTitle(session.quality)))") + (session.isAutoQuality ? " · Auto" : ""))
         if session.standbyPlayer != nil { add("Auto Quality", "preparing a switch") }
+        add("Last Switch", session.lastQualityHandover)
         add("Connection", connection.map { kind -> String in
             switch kind {
             case .local: "Local"

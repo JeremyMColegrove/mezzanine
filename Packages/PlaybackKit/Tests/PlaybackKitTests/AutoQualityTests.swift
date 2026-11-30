@@ -60,9 +60,9 @@ import Testing
 
     @Test func climbsStraightToWhatTheConnectionCarries() throws {
         var auto = AutoQuality()
-        // On 4 Mbps with 20 Mbps measured: the original (10 Mbps) needs 16 with margin. Waits 10 s of it.
+        // On 4 Mbps with 20 Mbps measured: the original (10 Mbps) needs 16 with margin. Waits 5 s of it.
         let result = try #require(Self.run(&auto, from: 100, seconds: 60, current: Self.q4, buffer: { _ in 20 }, mbps: 20))
-        #expect(result.at == 10)
+        #expect(result.at == 5)
         #expect(result.decision == AutoQuality.Decision.switchTo(.original, urgent: false), "not one rung at a time")
     }
 
@@ -76,7 +76,7 @@ import Testing
         let next = try #require(Self.run(&auto, from: 100 + Double(first.at) + 1, seconds: 60, current: Self.q8,
                                          buffer: { _ in 20 }, mbps: 30))
         #expect(next.decision == AutoQuality.Decision.switchTo(.original, urgent: false))
-        #expect(next.at >= 19, "settles 20 s after a switch")
+        #expect(next.at >= 9, "settles 10 s after a switch")
     }
 
     @Test func aShortBufferDoesntClimb() {

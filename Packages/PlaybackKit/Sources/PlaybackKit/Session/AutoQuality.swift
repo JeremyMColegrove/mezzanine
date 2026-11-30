@@ -45,11 +45,12 @@ public struct AutoQuality: Sendable, Equatable {
     /// Step up when the speed has been this many times what the higher stream needs…
     public var upMargin = 1.6
     /// …for this long, with at least this much buffered (below the lowered streams' short buffer,
-    /// and enough for a seamless switch).
-    public var upHold: TimeInterval = 10
-    public var upBuffer: TimeInterval = 15
+    /// and the least a seamless switch needs: `QualitySwitcher.minimumSeamlessLead` +
+    /// `seamlessMargin`; with less, a climb would switch at once instead).
+    public var upHold: TimeInterval = 5
+    public var upBuffer: TimeInterval = 13
     /// No step up this soon after any switch.
-    public var settle: TimeInterval = 20
+    public var settle: TimeInterval = 10
 
     private var draining = 0
     private var fastSince: TimeInterval?

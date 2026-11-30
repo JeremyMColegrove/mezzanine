@@ -263,6 +263,11 @@ public final class PlayerModel: Identifiable {
         return session.player != nil ? session.loadingPlayer : nil
     }
 
+    /// The player view while it is on screen: it cuts between streams on a frame boundary.
+    @ObservationIgnored public weak var displayCutter: (any DisplayCutter)? {
+        didSet { session?.displayCutter = displayCutter }
+    }
+
     /// The layer underneath is in a window now.
     public func standbyLayerAttached() {
         guard let player = underneathPlayer else { return }
@@ -358,6 +363,7 @@ public final class PlayerModel: Identifiable {
             let session = await signposter.interval("Make session") { await library.playback.makeSession(backend) }
             guard !closed else { return }
             self.session = session
+            session.displayCutter = displayCutter
             #if os(tvOS)
             session.preparedDisplayMode = earlyDisplay
             displaySession = session

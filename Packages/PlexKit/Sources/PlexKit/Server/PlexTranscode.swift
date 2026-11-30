@@ -21,6 +21,11 @@ extension PlexServerAPI {
         if let audio = Self.decidedAudio(in: decision) {
             transcodeLogger.info("Conversion audio: \(audio, privacy: .public)")
         }
+        // "copy" means the file's own video goes into the conversion as it is: AVPlayer can't
+        // play HEVC (or 10-bit H.264) in the HLS MPEG-TS Plex sends, and the session falls back to MPV.
+        if let video = Self.decidedStream(in: decision, type: 1) {
+            transcodeLogger.info("Conversion video at \(request.quality.maxBitrate.map { "\($0) kbps" } ?? "?", privacy: .public): \(video, privacy: .public)")
+        }
         return PlaybackSource(url: url(path: "/video/:/transcode/universal/start.m3u8", query: query), playSessionID: session)
     }
 
@@ -50,14 +55,17 @@ extension PlexServerAPI {
 
     /// The audio stream the decision settled on ("eac3 6ch copy"), for the log: how to check that
     /// a conversion keeps the original's channels.
-    static func decidedAudio(in data: Data) -> String? {
+    static func decidedAudio(in data: Data) -> String? { decidedStream(in: data, type: 2) }
+
+    /// The stream of `type` (1 video, 2 audio) the decision settled on: "stream 12 hevc ? copy".
+    static func decidedStream(in data: Data, type: Int) -> String? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let container = root["MediaContainer"] as? [String: Any],
               let metadata = (container["Metadata"] as? [[String: Any]])?.first,
               let media = (metadata["Media"] as? [[String: Any]])?.first,
               let part = (media["Part"] as? [[String: Any]])?.first,
               let streams = part["Stream"] as? [[String: Any]],
-              let audio = streams.first(where: { ($0["streamType"] as? Int) == 2 }) else { return nil }
+              let audio = streams.first(where: { ($0["streamType"] as? Int) == type }) else { return nil }
         let codec = audio["codec"] as? String ?? "?"
         let channels = (audio["channels"] as? Int).map { "\($0)ch" } ?? "?ch"
         let decision = audio["decision"] as? String ?? "?"

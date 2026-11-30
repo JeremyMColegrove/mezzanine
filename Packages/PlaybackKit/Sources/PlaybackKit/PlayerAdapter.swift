@@ -175,6 +175,16 @@ public protocol PlayerAdapter: AnyObject {
     /// Plays at `rate` (close to 1) to catch up with another stream or let it catch up; 1 again
     /// afterwards. Returns false when the engine can't (then it plays on at 1).
     func setCatchUpRate(_ rate: Double) -> Bool
+    /// Where the clock will be (its media time) at `hostTime`, a time on the host clock in seconds
+    /// (`CACurrentMediaTime`, a display refresh's `targetTimestamp`): two streams read for the same
+    /// instant, to line them up and cut between them on a frame boundary. nil when it can't tell.
+    func mediaTime(atHostTime hostTime: TimeInterval) -> TimeInterval?
+    /// How long one frame of the picture lasts, once loaded; nil unknown.
+    var frameDuration: TimeInterval? { get }
+    /// Starts playing from where it is paused (loaded, prerolled) at exactly `hostTime` on the host
+    /// clock, so a stream taking over starts in step with the playing one rather than being nudged
+    /// there. Returns false when it can't (it hasn't started then).
+    func play(atHostTime hostTime: TimeInterval) -> Bool
 
     /// True when the engine renders subtitles into the picture itself (MPV); false when the app
     /// draws `currentSubtitle` over the video (AVPlayer, native).
@@ -222,6 +232,9 @@ public extension PlayerAdapter {
     func prepareToPlay() async {}
     func setHandoverMuted(_ muted: Bool) {}
     func setCatchUpRate(_ rate: Double) -> Bool { false }
+    func mediaTime(atHostTime hostTime: TimeInterval) -> TimeInterval? { nil }
+    var frameDuration: TimeInterval? { nil }
+    func play(atHostTime hostTime: TimeInterval) -> Bool { false }
     var videoLayer: CALayer? { nil }
     func videoLayerDidMoveToWindow() async {}
     var diagnostics: [(label: String, value: String)] { [] }

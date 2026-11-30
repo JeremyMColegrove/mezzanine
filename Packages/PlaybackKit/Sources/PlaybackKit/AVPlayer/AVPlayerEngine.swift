@@ -55,7 +55,59 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
 
     public func setForwardBuffer(_ seconds: TimeInterval?) {
         forwardBuffer = seconds
-        item?.preferredForwardBufferDuration = seconds ?? 0
+        applyForwardBuffer()
+    }
+
+    /// `holdReadAhead`: another stream is opening and gets the bandwidth.
+    private var readAheadHeld = false
+    /// How far ahead a held stream still loads: what playback needs, not more. Lowering the
+    /// preferred buffer keeps what is loaded and only stops loading further.
+    static let heldForwardBuffer: TimeInterval = 5
+
+    /// Without this, a stream being replaced went on downloading as deep as AVPlayer liked, sharing
+    /// the connection with the paused stream about to take over, which then took over short of
+    /// buffer and stalled (the spinner at a switch up).
+    public func holdReadAhead(_ held: Bool) {
+        readAheadHeld = held
+        applyForwardBuffer()
+    }
+
+    private func applyForwardBuffer() {
+        item?.preferredForwardBufferDuration = readAheadHeld ? Self.heldForwardBuffer : forwardBuffer ?? 0
+    }
+
+    /// For tests: the item's preferred forward buffer (0: AVPlayer's own).
+    var preferredForwardBuffer: TimeInterval? { item?.preferredForwardBufferDuration }
+
+    /// AVPlayer starts at a host time only without its stall avoidance; it comes back on once the
+    /// stream is under way (`syncStartSettle`), so later stalls wait for buffer as usual.
+    public func play(atHostTime hostTime: TimeInterval) -> Bool {
+        guard let item, item.status == .readyToPlay, state == .paused else { return false }
+        player.automaticallyWaitsToMinimizeStalling = false
+        player.setRate(1, time: .invalid, atHostTime: CMTime(seconds: hostTime, preferredTimescale: 1_000_000_000))
+        let settle = max(0, hostTime - CMClockGetTime(CMClockGetHostTimeClock()).seconds) + Self.syncStartSettle
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(settle))
+            guard let self, self.item === item else { return }
+            self.player.automaticallyWaitsToMinimizeStalling = true
+        }
+        return true
+    }
+
+    static let syncStartSettle: TimeInterval = 3
+
+    public func mediaTime(atHostTime hostTime: TimeInterval) -> TimeInterval? {
+        guard let timebase = item?.timebase else { return nil }
+        let host = CMTime(seconds: hostTime, preferredTimescale: 1_000_000_000)
+        let time = CMSyncConvertTime(host, from: CMClockGetHostTimeClock(), to: timebase)
+        return time.isNumeric ? time.seconds : nil
+    }
+
+    /// From the playing video track (a server conversion's HLS has no asset tracks to ask).
+    public var frameDuration: TimeInterval? {
+        guard let track = item?.tracks.first(where: { $0.assetTrack?.mediaType == .video }) else { return nil }
+        let rate = track.currentVideoFrameRate
+        return rate > 0 ? 1 / Double(rate) : nil
     }
 
     public var bufferedAhead: TimeInterval? {
@@ -143,6 +195,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         state = .loading
         let asset = AVURLAsset(url: source.source.url)
         let item = AVPlayerItem(asset: asset)
+        readAheadHeld = false
         item.preferredForwardBufferDuration = forwardBuffer ?? 0
         transfers = []
         recentSpeed = nil
@@ -188,7 +241,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     private func waitUntilReady(_ item: AVPlayerItem) async throws {
         var observation: NSKeyValueObservation?
         defer { observation?.invalidate() }
-        try await ResumeOnce<Void>.wait(timeout: Timeouts.load, timeoutError: .cannotOpen("timed out opening the file")) { once in
+        try await ResumeOnce<Void>.wait(timeout: Timeouts.load, timeoutError: .openTimedOut) { once in
             observation = item.observe(\.status, options: [.initial, .new]) { item, _ in
                 let status = item.status
                 let message = item.error?.localizedDescription ?? "unknown error"
@@ -322,6 +375,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     public func stop() {
         player.pause()
         player.volume = 1
+        player.automaticallyWaitsToMinimizeStalling = true
         #if os(tvOS)
         displayCriteria = nil
         #endif

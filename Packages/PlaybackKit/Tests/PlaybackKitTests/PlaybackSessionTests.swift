@@ -61,7 +61,9 @@ final class FakePlayer: PlayerAdapter {
         state = .paused
     }
     func play() { calls.append("play"); state = .playing }
-    func playImmediately() { calls.append("play immediately"); state = .playing }
+    /// False: told to play, it only ever buffers (a stream that never gets going).
+    var startsPlaying = true
+    func playImmediately() { calls.append("play immediately"); state = startsPlaying ? .playing : .buffering }
     func pause() { calls.append("pause"); state = .paused }
     /// Runs during each seek, before it lands (another player moving on meanwhile, say).
     var whileSeeking: (() -> Void)?
@@ -107,6 +109,9 @@ func prepared(_ session: PlaybackSession, timeout: Duration = .seconds(5)) async
 @MainActor
 func reachSwitchPoint(_ session: PlaybackSession, _ time: TimeInterval) async throws {
     let standby = session.standbyPlayer
+    // The playing engine's clock is there too (a handover never jumps between streams far apart).
+    if let old = session.player as? FakePlayer, old.state == .playing,
+       time - old.currentTime > QualitySwitcher.maximumCatchUpDrift { old.currentTime = time }
     await session.handle(.time(time))
     try await waitUntil("the new stream takes over", timeout: 2) { standby == nil || session.player === standby }
 }
@@ -634,6 +639,50 @@ enum Episode {
         #expect(session.suggestedQuality == StreamQuality(maxBitrate: 8_000, maxHeight: 1080))
     }
 
+    @Test func inAutoOneStallOnASlowConnectionStepsDown() async throws {
+        let (session, _) = try await autoSession()
+        let old = try player(session)
+        old.networkSpeed = 6_000_000   // a 10 Mbps file
+        clock.time = 400
+        await session.handle(.state(.buffering))
+        clock.time = 402.5
+        session.switcher.checkStalls()
+        await session.switcher.finishedSwitch()
+        #expect(session.player !== old)
+        #expect(session.quality == StreamQuality(maxBitrate: 4_000, maxHeight: 720), "the best within 70 % of 6 Mbps")
+    }
+
+    @Test func inAutoOneStallWithSpeedToSpareWaitsForAnother() async throws {
+        let (session, _) = try await autoSession()
+        try player(session).networkSpeed = 40_000_000   // a server hiccup, not the connection
+        clock.time = 400
+        await session.handle(.state(.buffering))
+        clock.time = 402.5
+        session.switcher.checkStalls()
+        await session.switcher.finishedSwitch()
+        #expect(server.transcodes.isEmpty)
+        #expect(session.quality == .original)
+    }
+
+    @Test func turningAutoOnWhileStalledStepsDownAtOnce() async throws {
+        // Auto's samples only judge a playing stream, and one stall isn't enough for the
+        // detector: a stream already dry when Auto came on stayed stuck buffering.
+        let (session, _) = session()
+        try await session.start(bitrateDetail(10_000), startAt: 300)
+        await session.handle(.state(.playing))
+        let old = try player(session)
+        old.networkSpeed = 6_000_000
+        clock.time = 400
+        await session.handle(.state(.buffering))
+        clock.time = 405
+        session.switcher.checkStalls()
+        #expect(server.transcodes.isEmpty, "Auto off: nothing yet")
+        session.setAutoQuality(true)
+        await session.switcher.finishedSwitch()
+        #expect(session.player !== old)
+        #expect(session.quality == StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+    }
+
     @Test func shortOrDistantStallsDontCount() async throws {
         let (session, _) = session()
         try await session.start(bitrateDetail(10_000))
@@ -704,8 +753,8 @@ enum Episode {
     // MARK: Auto quality
 
     /// Auto on, playing at 300 s of a 10 Mbps file.
-    func autoSession() async throws -> (PlaybackSession, () -> [FakePlayer]) {
-        let (session, players) = session()
+    func autoSession(configure: @escaping @MainActor (FakePlayer) -> Void = { _ in }) async throws -> (PlaybackSession, () -> [FakePlayer]) {
+        let (session, players) = session(configure: configure)
         try await session.start(bitrateDetail(10_000), startAt: 300, preferences: .init(autoQuality: true))
         await session.handle(.state(.playing))
         return (session, players)
@@ -780,6 +829,53 @@ enum Episode {
         #expect(standby.catchUpRates.last == 1)
         #expect(!standby.handoverMuted, "its sound comes on as it takes over")
         #expect(old.handoverMuted, "the old one's goes off")
+    }
+
+    @Test func theNewStreamWaitsUntilItHasBufferPastThePoint() async throws {
+        // Taking over with too little loaded, it ran dry right after the cut (the spinner at a switch up).
+        let (session, _) = try await autoSession { $0.bufferedAhead = 1 }
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        try await waitUntil("the new stream is open", timeout: 2) { session.standbyPlayer != nil }
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(session.switcher.pendingSwitchPoint == nil, "not ready with 1 s loaded")
+        standby.bufferedAhead = QualitySwitcher.handoverBuffer
+        try await prepared(session)
+        #expect(session.switcher.pendingSwitchPoint == 320)
+    }
+
+    @Test func aNewStreamStillShortOfBufferAtThePointIsGivenUp() async throws {
+        let (session, _) = try await autoSession { $0.bufferedAhead = 1 }
+        let old = try player(session)
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        try await waitUntil("the new stream is open", timeout: 2) { session.standbyPlayer != nil }
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        old.currentTime = 319.5   // the point is 320
+        try await prepared(session)
+        #expect(session.switcher.pendingSwitchPoint == nil)
+        #expect(session.standbyPlayer == nil)
+        #expect(standby.calls.last == "stop")
+        #expect(!old.readAheadHeld, "the playing stream reads ahead again")
+        #expect(session.player === old)
+    }
+
+    @Test func aNewStreamThatNeverStartsPlayingIsGivenUpNotInstalled() async throws {
+        // Installed anyway, its buffering became the session's: the spinner, after the cut.
+        let (session, _) = try await autoSession()
+        let old = try player(session)
+        try tick(session, times: 5, speed: 6, buffer: 30)
+        try await prepared(session)
+        let standby = try #require(session.standbyPlayer as? FakePlayer)
+        standby.startsPlaying = false
+        old.currentTime = 320
+        await session.handle(.time(320))
+        try await waitUntil("the handover gives up", timeout: QualitySwitcher.handoverTimeout + 2) { session.standbyPlayer == nil }
+        #expect(session.player === old, "the old stream plays on")
+        #expect(session.state == .playing)
+        #expect(standby.calls.last == "stop")
+        #expect(!old.readAheadHeld)
+        #expect(session.quality == .original)
+        #expect(session.lastQualityHandover?.hasPrefix("given up") == true)
     }
 
     @Test func runningDryLongBeforeTheSwitchPointSwitchesAtOnce() async throws {
@@ -881,6 +977,24 @@ enum Episode {
         #expect(original.state == .playing)
         #expect(!original.calls.contains("stop"))
         #expect(session.quality == .original)
+    }
+
+    @Test func aConversionTheServerIsTooSlowToStartDoesntFallBackToMPV() async throws {
+        // Seen on Apple TV at 20 Mbps: AVPlayer timed out waiting for Plex, MPV then waited on the
+        // same server with a black screen. A slow server is no reason to try another engine.
+        var timesOut = false
+        let (session, players) = session { if timesOut { $0.loadError = .openTimedOut } }
+        try await session.start(Episode.detail(), startAt: 300)
+        let original = try player(session)
+        let before = players().count
+        timesOut = true
+        await #expect(throws: (any Error).self) {
+            try await session.selectQuality(StreamQuality(maxBitrate: 20_000, maxHeight: 1080))
+        }
+        #expect(players().dropFirst(before).map(\.engine) == [.avPlayer], "no MPV attempt")
+        #expect(session.player === original, "the original carries on")
+        #expect(session.quality == .original)
+        try await waitUntil("the conversion is stopped on the server", timeout: 2) { server.stoppedTranscodes.count == 1 }
     }
 
     @Test func startsStraightOnTheChosenQuality() async throws {

@@ -47,6 +47,11 @@ public struct StallDetector: Sendable, Equatable {
         return true
     }
 
+    /// Buffering, as a real stall, for longer than `minimumStall` right now.
+    public func isStalled(at now: TimeInterval) -> Bool {
+        bufferingSince.map { now - $0 > minimumStall } ?? false
+    }
+
     public mutating func reset() {
         self = StallDetector()
     }

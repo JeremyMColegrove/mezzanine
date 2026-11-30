@@ -87,6 +87,10 @@ public final class NativeEngine: PlayerAdapter {
     private var framesSentOutsideWindow = false
     /// The system's "audio renderer flushed" notification: the sound is re-sent from there.
     private var audioFlushObserver: NSObjectProtocol?
+    /// Bumped by every system flush, so only the latest one's check falls back to a re-seek.
+    private var audioFlushID = 0
+    /// One frame of the picture the renderer shows (the output rate, after any frame stage).
+    public private(set) var frameDuration: TimeInterval?
     private var videoFlushObserver: NSObjectProtocol?
     /// When the video side recovered recently (`recoverVideo`): too many and playback fails.
     private var recoveries: [ContinuousClock.Instant] = []
@@ -162,7 +166,7 @@ public final class NativeEngine: PlayerAdapter {
         let info: NativePipeline.OpenInfo
         do {
             info = try await ResumeOnce<NativePipeline.OpenInfo>.wait(timeout: Timeouts.load + .seconds(5),
-                                                                       timeoutError: .cannotOpen("timed out opening the file")) { once in
+                                                                       timeoutError: .openTimedOut) { once in
                 openWaiter = once
                 pipeline.start(url: source.source.url, headers: source.source.headers) { info in NativeTracks.defaultAudio(info) }
             }
@@ -195,6 +199,7 @@ public final class NativeEngine: PlayerAdapter {
             let dimensions = CMVideoFormatDescriptionGetDimensions(format.description)
             return CGSize(width: Int(dimensions.width), height: Int(dimensions.height))
         }
+        frameDuration = (info.output?.frameRate ?? info.frameRate).flatMap { $0 > 0 ? 1 / $0 : nil }
         tracks = NativeTracks(info, sidecars: source.sidecarSubtitles)
         selectedAudioTrack = tracks.audioTrack(forStream: NativeTracks.defaultAudio(info))
         continuation.yield(.tracksChanged)
@@ -250,6 +255,16 @@ public final class NativeEngine: PlayerAdapter {
 
     public var preciseTime: TimeInterval { core.preciseTime }
 
+    public func play(atHostTime hostTime: TimeInterval) -> Bool {
+        guard pipeline != nil, state != .ended else { return false }
+        return core.play(atHostTime: hostTime)
+    }
+
+    public func mediaTime(atHostTime hostTime: TimeInterval) -> TimeInterval? {
+        guard pipeline != nil, state != .loading else { return nil }
+        return clock.time(atHostTime: hostTime)
+    }
+
     public func setHandoverMuted(_ muted: Bool) {
         audioRenderer.volume = muted ? 0 : 1
     }
@@ -304,13 +319,28 @@ public final class NativeEngine: PlayerAdapter {
     /// The system threw away the audio queued in the renderer, because the output changed (the
     /// HDMI audio format, e.g. when a conversion playing Dolby bitstream hands over to this stream,
     /// or the TV changing mode). The renderer stays silent until it gets audio again, and what was
-    /// sent has left the pipeline, so the engine re-seeks where it is: a moment's hitch instead of
-    /// a film without sound. A newer seek supersedes this one.
+    /// sent has left the pipeline, so the audio alone is read again from a little ahead
+    /// (`restartAudio`, as a track change does): the picture and the clock carry on untouched. A
+    /// full re-seek (`reposition`) froze the picture and showed the spinner at every switch up to
+    /// the original; it is kept only for when the restarted audio doesn't arrive.
     private func audioWasFlushed() {
-        guard pipeline != nil, state != .idle else { return }
-        tracer.log("audio renderer flushed by the system: re-sending from here")
-        Task { await reposition(SeekRequest(target: currentTime, reason: .outputChanged)) }
+        guard let pipeline, state != .idle, state != .loading else { return }
+        audioFlushID += 1
+        let flush = audioFlushID
+        guard selectedAudioTrack != nil else { return }
+        tracer.log("audio renderer flushed by the system: restarting the audio alone")
+        pipeline.restartAudio(tracks.audioStream(selectedAudioTrack), delay: audioDelay, at: audioRestartTime)
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.audioRestartCheck)
+            guard let self, self.audioFlushID == flush, self.pipeline === pipeline, self.state == .playing,
+                  !self.audioRenderer.hasSufficientMediaDataForReliablePlaybackStart else { return }
+            self.tracer.log("audio didn't come back after the flush: re-sending from here")
+            await self.reposition(SeekRequest(target: self.currentTime, reason: .outputChanged))
+        }
     }
+
+    /// How long restarted audio has to reach the renderer before the engine re-seeks instead.
+    static let audioRestartCheck: Duration = .seconds(1)
 
     /// The video side was lost (decoder session, failed renderer, renderer needing a flush): re-seek
     /// where it is, which flushes the renderer and restarts decoding from the keyframe before here.
@@ -342,6 +372,8 @@ public final class NativeEngine: PlayerAdapter {
         openWaiter?.resume(throwing: PlaybackError.engine("stopped"))
         openWaiter = nil
         framesSentOutsideWindow = false
+        frameDuration = nil
+        audioFlushID += 1
         audioRenderer.volume = 1
         subtitles.reset()
         tracks = NativeTracks()

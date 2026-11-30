@@ -52,6 +52,11 @@ final class FakeClock: TransportClock {
     var rate: Float = 0
     func hold(at time: TimeInterval) { self.time = time; rate = 0 }
     func run(at time: TimeInterval, rate: Float) { self.time = time; self.rate = rate }
+    private(set) var startedAtHostTime: TimeInterval?
+    func run(at time: TimeInterval, rate: Float, atHostTime hostTime: TimeInterval) {
+        run(at: time, rate: rate)
+        startedAtHostTime = hostTime
+    }
 }
 
 final class FakePipeline: SeekablePipeline {

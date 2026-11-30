@@ -153,6 +153,11 @@ public final class PlaybackSession {
     /// The stream being prepared for a seamless switch: loaded paused at the switch point, its
     /// layer shown under the current one. Becomes `player` when playback reaches that point.
     public var standbyPlayer: (any PlayerAdapter)? { switcher.standbyPlayer }
+    /// The player view, which cuts from the playing stream to the standby on a frame boundary
+    /// (`DisplayCutter`); set by the app while the view is on screen.
+    public weak var displayCutter: (any DisplayCutter)?
+    /// The last seamless handover, for the stats overlay.
+    public var lastQualityHandover: String? { switcher.lastHandover }
     #if os(tvOS)
     /// The TV mode to ask for (dynamic range, frame rate): the playing stream's, except that a
     /// conversion keeps the original's, so changing quality doesn't switch the TV (it goes black
@@ -496,9 +501,9 @@ public final class PlaybackSession {
             if abs(current.preciseTime - next.currentTime) > 0.001 { await next.seek(to: current.preciseTime) }
             try Task.checkCancellation()
         } else if current.state == .playing {
-            let drift = await QualitySwitcher.getInStep(next, with: current) { !Task.isCancelled }
+            let step = await QualitySwitcher.getInStep(next, with: current) { !Task.isCancelled }
             try Task.checkCancellation()
-            QualitySwitcher.logHandover(drift)
+            QualitySwitcher.logHandover(step.drift)
         } else if current.state == .paused {
             // Paused while waiting: the new stream waits paused where the old one stopped.
             if abs(current.preciseTime - next.currentTime) > 0.001 { await next.seek(to: current.preciseTime) }
@@ -701,6 +706,10 @@ public final class PlaybackSession {
                     loadingPlayer = nil
                 },
                 next: { _, error in
+                    guard !error.isOpenTimeout else {
+                        Self.logger.error("The server took too long to start the conversion: not trying another engine")
+                        return nil
+                    }
                     guard !engines.isEmpty else {
                         Self.logger.error("No engine could play the conversion: \(String(describing: error), privacy: .public)")
                         return nil
@@ -1063,7 +1072,8 @@ extension PlaybackSession: QualitySwitchHost {
                 didFail: { _ in standby = nil },
                 next: { attempt, error in
                     environment.device.engines.remove(attempt.engine)
-                    guard error.allowsEngineFallback, let following = nextAttempt(), following.engine != attempt.engine else { return nil }
+                    guard error.allowsEngineFallback, !(transcode != nil && error.isOpenTimeout),
+                          let following = nextAttempt(), following.engine != attempt.engine else { return nil }
                     Self.logger.error("\(attempt.engine.rawValue, privacy: .public) couldn't open the new stream (\(String(describing: error), privacy: .public)); trying \(following.engine.rawValue, privacy: .public)")
                     return following
                 })
@@ -1078,6 +1088,9 @@ extension PlaybackSession: QualitySwitchHost {
             }
             next.setSubtitleStyle(subtitleStyle)
             if let subtitleCanvasSize { next.setSubtitleCanvasSize(subtitleCanvasSize) }
+            // Loads ahead while it waits paused, so it takes over with buffer behind it
+            // (`QualitySwitcher.handoverBuffer`); set to its own amount once it does.
+            next.setForwardBuffer(QualitySwitcher.reactiveBuffer)
             let events = StandbyEvents()
             let stream = next.events
             events.task = Task { [weak self, events] in

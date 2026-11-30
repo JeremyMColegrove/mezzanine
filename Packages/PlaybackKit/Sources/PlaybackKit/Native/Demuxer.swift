@@ -232,7 +232,7 @@ final class Demuxer {
     }
 
     private static func openError(_ code: Int32, interrupted: Bool) -> PlaybackError {
-        if interrupted { return .cannotOpen("timed out opening the file") }
+        if interrupted { return .openTimedOut }
         switch code {
         case FFmpeg.httpNotFound, -ENOENT: return .cannotOpen("not found")
         case FFmpeg.httpUnauthorized, FFmpeg.httpForbidden: return .cannotOpen("access denied (HTTP \(code == FFmpeg.httpForbidden ? 403 : 401))")

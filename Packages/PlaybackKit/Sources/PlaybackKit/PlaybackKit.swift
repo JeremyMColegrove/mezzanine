@@ -31,6 +31,13 @@ public extension SubtitlePolicy {
 }
 
 extension PlaybackError {
+    /// The server didn't answer the opening within `Timeouts.load`.
+    static let openTimedOut = PlaybackError.cannotOpen("timed out opening the file")
+
+    /// A server conversion that timed out opening: the server is slow to start converting, which
+    /// another engine waits on just the same (MPV then showed black for as long again).
+    var isOpenTimeout: Bool { self == .openTimedOut }
+
     /// Whether another engine might open the file. A network failure would fail there too.
     var allowsEngineFallback: Bool {
         switch self {
