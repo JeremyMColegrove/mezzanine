@@ -79,13 +79,18 @@ struct SignedInRoot: View {
                 MainShell(library: library)
                     #if os(tvOS)
                     // Focus can't stay behind the player (Back there would close the app).
-                    .disabled(library.nowPlaying != nil)
+                    .disabled(library.nowPlaying != nil || library.music.showsNowPlaying)
                     #endif
                     // Not drawn at all under the player once it covers the screen: the shell's
                     // pictures, glass and animations would otherwise be composited behind every
                     // video frame. It stays alive, so Back returns to the same place.
                     .opacity(shellHidden ? 0 : 1)
                     .transition(.opacity)
+            }
+            if library.music.showsNowPlaying, library.nowPlaying == nil {
+                NowPlayingScreen(music: library.music)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(5)
             }
             if let player = library.nowPlaying {
                 PlayerScreen(model: player)
@@ -94,6 +99,7 @@ struct SignedInRoot: View {
             }
         }
         .animation(.easeInOut(duration: 0.4), value: introFinished)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.35), value: library.music.showsNowPlaying)
         // In quickly; out more slowly, from the player's black (it faded to black first) to Home.
         .animation(.easeInOut(duration: library.nowPlaying == nil ? 0.5 : 0.25), value: library.nowPlaying?.id)
         // Hidden once the player has faded in over it; shown again as soon as the player starts

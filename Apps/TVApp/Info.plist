@@ -2,6 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Music (M9) plays on with the app in the background or the screen locked. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<!-- Merged with the generated Info.plist. Plex servers on the LAN are often plain HTTP on an IP address. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>

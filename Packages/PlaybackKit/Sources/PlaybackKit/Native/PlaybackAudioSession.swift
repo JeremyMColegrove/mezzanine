@@ -17,6 +17,14 @@ enum PlaybackAudioSession {
         #endif
     }
 
+    /// For music (M9): long-form audio routing (AirPlay, the system's audio route picker), playing
+    /// on in the background (`UIBackgroundModes` audio), multichannel kept as for video.
+    static func activateForMusic() async {
+        #if os(iOS) || os(tvOS)
+        await Task.detached(priority: .userInitiated) { configure(music: true) }.value
+        #endif
+    }
+
     #if os(iOS) || os(tvOS)
     /// Also done at launch (`PlaybackWarmUp`); setting it again is cheap.
     static func setCategory() {
@@ -27,7 +35,15 @@ enum PlaybackAudioSession {
         }
     }
 
-    private static func applyCategory(_ session: AVAudioSession) throws {
+    private static func applyCategory(_ session: AVAudioSession, music: Bool = false) throws {
+        if music {
+            #if os(iOS)
+            try session.setCategory(.playback, mode: .default, policy: .longFormAudio)
+            #else
+            try session.setCategory(.playback, mode: .default)
+            #endif
+            return
+        }
         #if os(iOS)
         try session.setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
         #else
@@ -36,10 +52,10 @@ enum PlaybackAudioSession {
         #endif
     }
 
-    private static func configure() {
+    private static func configure(music: Bool = false) {
         let session = AVAudioSession.sharedInstance()
         do {
-            try applyCategory(session)
+            try applyCategory(session, music: music)
             try session.setActive(true)
             try session.setSupportsMultichannelContent(true)
             let channels = min(session.maximumOutputNumberOfChannels, 8)

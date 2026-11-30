@@ -108,3 +108,9 @@ Server requests without a token get **401**.
 
 - **`hearingImpaired: true`** on subtitle streams marks SDH/CC. Verified in recorded responses (`server/episode-detail.json`, `server/detail-hdr10.json`: SRT sidecars titled "English SDH"). Mapped to `MediaStream.hearingImpaired`; absent means unknown, and `MediaStream.isSDH` then reads the track name.
 - **Audio description:** no Plex flag seen yet. Plex is said to send `visualImpaired` on audio streams, but no recorded response has one, so it isn't decoded. `MediaStream.describesVideo` reads the track name ("Audio Description", "Descriptive"…). Record a file with an AD track and check for the field before relying on it.
+
+## Music playback (M9 step 1, 2026-11-30)
+
+- Songs play like any part: direct play of `Media[].Part[].key` (track listings carry `Media[]`, verified at M2), with the same one-byte pre-flight.
+- `/:/timeline` is sent for tracks exactly as for video (`ratingKey`, `key`, `state`, `time`, `duration`); a song played to its end is reported `stopped` at its full duration. **Unverified:** that Plex counts this as a play for tracks (`viewCount`, `lastViewedAt`) and shows the session in its dashboard as music; no `type=music` or play-queue parameters are sent.
+- Track `thumb`: the cover is taken from the track's own `thumb` (assumed to be its album's), else the artist's; to check on the owner's library.

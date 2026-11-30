@@ -674,3 +674,68 @@ smart rows and no collections written to Plex yet. All shows fixed shelves.
   34–42 ms for a name on half the library, 60 ms for "the" (ranking 10,000 matches: about 18 ms
   for the tiers, 14 ms for `bm25`; kept, since dropping `bm25` would worsen every ordinary search
   to save time on a word that is passed through while typing). One kind (Movies): at most 38 ms.
+
+## M9 step 1: music plays, gapless (2026-11-30)
+
+Owner: start M9, the music side. Step 1 is playback itself; the Music home (`HomeRowPlanner`
+with `includesMusic`, Recently Played, round artists) and playlists follow as steps 2 and 3.
+
+- **Its own engine, not the video stack** (`PlaybackKit/Music`). `PlayerAdapter`,
+  `PlaybackSession` and the quality switcher are built around one file with a picture; music
+  needs a queue and a seamless join between files. `MusicEngine` reuses the native engine's
+  FFmpeg pieces (`Demuxer`, `AudioDecoder`: every codec, lossless float PCM, every channel, the
+  file's own rate) and `PlaybackClock`, with one `AVSampleBufferAudioRenderer`. AVQueuePlayer was
+  not chosen: no FLAC/Opus/ALAC-in-MKV guarantee, and its gapless depends on the format's metadata.
+- **Gapless by construction.** FFmpeg drops encoder delay and padding itself (MP3 LAME/Xing,
+  AAC edit lists, Opus pre-skip), so a file decodes to exactly its own samples. `MusicPipeline`
+  re-stamps every buffer from a running sample count (`origin + samples ÷ rate`, timestamps in
+  1/28,224,000 s so every common rate is exact) instead of the file's timestamps, so the next
+  song's first sample sits where the last one's final sample ends. **Tested:** one 441 Hz sine
+  cut at sample 60,417 (inside a codec frame) into FLAC, MP3 and AAC halves
+  (`make-fixtures.sh`); each half decodes to its exact length, and played back to back through
+  the engine the FLAC halves give the original wave sample for sample across the join
+  (error < 1e-4); MP3/AAC are in phase (< 0.016; one sample off would be ≥ 0.034). Their edges
+  carry the codec's own artefacts, up to 0.1, identical in FFmpeg's standalone decode.
+- **The next song is opened ahead** (`openQueue`) as soon as the queue says what follows, so the
+  join waits for no network. Network files go through a `ReadAheadCache` (96 MB window per song).
+- **Queue changes after the next song is already in the renderer:** its audio is dropped with
+  `flush(fromSourceTime:)` and the new next follows on at the same sample. If the renderer
+  refuses (too close to the clock), the engine cuts over at the boundary instead (one gap,
+  only for a change in a song's last moment).
+- **Measured:** `AVSampleBufferAudioRenderer` takes only ~1.2 s ahead and asks for more in bursts,
+  letting its queue run low in between. So "buffering" (the clock waits) means the feed is stuck
+  in a read (the network) *and* under 0.12 s is fed ahead, never a low queue alone; the feed also
+  moves to the next song (or notes the end) without waiting for the renderer to ask. Decoded audio
+  kept ahead: at most 2.5 s; the disk cache holds the rest.
+- **Output sample rate follows each song** (the owner's rule for video and music): matched when
+  a song starts with a rate different from the last; between songs of one rate nothing changes,
+  so the join stays gapless. Restored 4 s after playback ends, as for video.
+- **`MusicQueue`** (AppCore, pure, tested): entries have their own IDs (a song can be in twice);
+  shuffle reorders only what's still to come and turning it off brings the original order back;
+  repeat one/all decide what follows a song that ends on its own; Next pressed ignores repeat
+  one; Previous restarts the song after 3 s, else goes back. Play Next, Add to Queue, remove,
+  reorder (model only for now), clear.
+- **`MusicPlayer`** (`library.music`) owns the queue and engine, lives as long as the library,
+  and is independent of the video player: music keeps playing while browsing. Starting a video
+  pauses music and hands it Now Playing; closing the video gives it back (paused). The server
+  hears `/:/timeline` for the song playing (playing / paused / every 10 s / stopped), and a song
+  that plays to its end is reported stopped at its full length (how video counts as watched).
+  **To verify on the owner's server:** that this marks tracks played (play count, last played),
+  which the Music home's Recently Played will need.
+- **Now Playing for music:** title, artist (a compilation song's own artist from
+  `originalTitle`), album, cover, queue position; next/previous track instead of ±10 s; shuffle
+  and repeat from Control Center and the remote. Interruptions pause, and resume when the system
+  says to. Unlike video, music never holds the screen awake. iPhone and Apple TV play on in the
+  background (`UIBackgroundModes` audio; audio session `.playback` with `.longFormAudio` on iPhone).
+- **UI:** album pages list songs disc by disc (choosing one plays the album from there; the
+  playing song shows a speaker), Play / Shuffle / More (Play Next, Add to Queue) on albums and
+  artists (an artist plays album by album, oldest first). A song's tile (search, rows) plays it
+  on its own, with Go to Album in its menu; album and artist tiles have Play / Shuffle / Play
+  Next / Add to Queue in theirs. The mini player sits above the tab bar on iPhone and along the
+  bottom of the Mac window; on Apple TV a Now Playing button joins the top bar (a bottom bar
+  would fight focus). Now Playing: the cover over a blur of itself, song, format ("FLAC · 24-bit
+  · 96 kHz"), time (a slider where there's a pointer or touch, a bar on TV), shuffle / previous /
+  play / next / repeat, and Up Next beside it (under it on iPhone, behind a button).
+- **Not yet:** the Music home and playlists (steps 2 and 3); reordering Up Next by drag;
+  remembering the queue across launches; the owner's listening pass on each device (gapless by
+  ear, background play, Control Center, the Mac's media keys, AirPlay).

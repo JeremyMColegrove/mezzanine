@@ -78,6 +78,9 @@ struct MainShell: View {
         stack(for: tab)
             .id(tab)
             .onChange(of: model.pendingLink, initial: true) { _, link in open(link) }
+            #if os(macOS)
+            .overlay(alignment: .bottom) { MusicMiniBar(music: library.music) }
+            #endif
         #endif
     }
 
@@ -117,6 +120,10 @@ struct MainShell: View {
                 }
         }
         .edgeToEdgeOnTV()
+        #if os(iOS)
+        // Above the tab bar, on every tab's pages.
+        .safeAreaInset(edge: .bottom, spacing: 0) { MusicMiniBar(music: library.music) }
+        #endif
         .environment(\.openRoute, OpenRouteAction { route in paths[tab, default: []].append(route) })
         #if os(tvOS)
         // Back on another tab's first page goes Home; on Home's, the system closes the app.
@@ -315,8 +322,13 @@ private struct TopBarActions<Options: View>: View {
         self.options = options()
     }
 
+    @Environment(LibraryModel.self) private var library
+
     var body: some View {
         HStack(spacing: 12) {
+            #if os(tvOS)
+            NowPlayingButton(music: library.music)
+            #endif
             Button {
                 #if os(macOS)
                 onSearch(SearchScope(tab: tab))

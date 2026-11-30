@@ -72,8 +72,10 @@ struct DetailScreen: View {
         case .season:
             EpisodeList(model: model, episodes: model.episodes)
             CreditsSections(item: item, cast: model.cast)
-        case .artist, .album:
-            MusicChildren(items: model.children, isAlbumList: item.type == .artist)
+        case .artist:
+            MusicChildren(items: model.children, isAlbumList: true)
+        case .album:
+            TrackList(items: model.children)
         default:
             StackedSections(model: model, item: item)
         }
@@ -142,8 +144,14 @@ private struct DetailHeader: View {
                     SummaryText(text: summary, tagline: item.tagline)
                         .frame(maxWidth: metrics.heroTextWidth, alignment: .leading)
                 }
-                DetailActions(model: model, item: item)
-                    .padding(.top, metrics.bodySize * 0.3)
+                Group {
+                    if item.type == .album || item.type == .artist {
+                        MusicActions(item: item)
+                    } else {
+                        DetailActions(model: model, item: item)
+                    }
+                }
+                .padding(.top, metrics.bodySize * 0.3)
                 if let error = model.loadError {
                     Label(error.message, systemImage: "wifi.exclamationmark")
                         .textRole(.caption)
@@ -642,8 +650,9 @@ private struct ReviewCard: View {
     }
 }
 
-// MARK: Music (browsing only until M9)
+// MARK: Music
 
+/// An artist's albums (an album's songs are a `TrackList`).
 private struct MusicChildren: View {
     let items: [MediaItem]
     let isAlbumList: Bool
@@ -656,24 +665,7 @@ private struct MusicChildren: View {
             }
             .padding(.horizontal, metrics.screenMargin)
         } else {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(items) { track in
-                    HStack {
-                        Text(track.index.map(String.init) ?? "").monospacedDigit().foregroundStyle(Palette.textTertiary)
-                            .frame(width: 32, alignment: .trailing)
-                        Text(track.title).foregroundStyle(Palette.text)
-                        Spacer()
-                        Text(ItemText.clock(track.duration ?? 0)).monospacedDigit().foregroundStyle(Palette.textTertiary)
-                    }
-                    .textRole(.body)
-                }
-                Text("Music playback comes in a later version.")
-                    .textRole(.caption)
-                    .foregroundStyle(Palette.textTertiary)
-                    .padding(.top, 8)
-            }
-            .frame(maxWidth: 760)
-            .padding(.horizontal, metrics.screenMargin)
+            TrackList(items: items)
         }
     }
 }

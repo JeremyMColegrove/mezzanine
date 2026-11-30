@@ -17,15 +17,29 @@ final class NowPlayingCenter {
         let pause: () -> Void
         let toggle: () -> Void
         let seek: (TimeInterval) -> Void
-        let skip: (TimeInterval) -> Void
+        /// ±10 s (video). Music has next/previous track instead.
+        var skip: ((TimeInterval) -> Void)?
+        var nextTrack: (() -> Void)?
+        var previousTrack: (() -> Void)?
+        /// Control Center's and the remote's shuffle and repeat (music).
+        var setShuffle: ((Bool) -> Void)?
+        var setRepeat: ((MusicQueue.RepeatMode) -> Void)?
     }
 
     struct Snapshot: Equatable {
         var title: String
+        /// The show or year (video); the artist (music).
         var subtitle: String?
         var duration: TimeInterval
         var position: TimeInterval
         var playing: Bool
+        var album: String?
+        var isMusic = false
+        /// Position in the queue (0-based) and its length, for music.
+        var queueIndex: Int?
+        var queueCount: Int?
+        var shuffled = false
+        var repeatMode: MusicQueue.RepeatMode = .off
     }
 
     static let skipInterval: TimeInterval = 10
@@ -50,16 +64,46 @@ final class NowPlayingCenter {
             commands.seek(event.positionTime)
             return .success
         }
-        center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
-        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
-        on(center.skipForwardCommand) { _ in commands.skip(Self.skipInterval); return .success }
-        on(center.skipBackwardCommand) { _ in commands.skip(-Self.skipInterval); return .success }
+        if let skip = commands.skip {
+            center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
+            center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
+            on(center.skipForwardCommand) { _ in skip(Self.skipInterval); return .success }
+            on(center.skipBackwardCommand) { _ in skip(-Self.skipInterval); return .success }
+        }
+        if let next = commands.nextTrack {
+            on(center.nextTrackCommand) { _ in next(); return .success }
+        }
+        if let previous = commands.previousTrack {
+            on(center.previousTrackCommand) { _ in previous(); return .success }
+        }
+        if let setShuffle = commands.setShuffle {
+            on(center.changeShuffleModeCommand) { event in
+                guard let event = event as? MPChangeShuffleModeCommandEvent else { return .commandFailed }
+                setShuffle(event.shuffleType != .off)
+                return .success
+            }
+        }
+        if let setRepeat = commands.setRepeat {
+            on(center.changeRepeatModeCommand) { event in
+                guard let event = event as? MPChangeRepeatModeCommandEvent else { return .commandFailed }
+                let mode: MusicQueue.RepeatMode = switch event.repeatType {
+                case .one: .one
+                case .all: .all
+                default: .off
+                }
+                setRepeat(mode)
+                return .success
+            }
+        }
     }
 
     /// Sends `snapshot` if it differs from what the system shows (its own extrapolation included).
     func update(_ snapshot: Snapshot) {
         if let published, published.title == snapshot.title, published.subtitle == snapshot.subtitle,
-           published.playing == snapshot.playing, abs(published.duration - snapshot.duration) < 1 {
+           published.playing == snapshot.playing, abs(published.duration - snapshot.duration) < 1,
+           published.album == snapshot.album, published.queueIndex == snapshot.queueIndex,
+           published.queueCount == snapshot.queueCount, published.shuffled == snapshot.shuffled,
+           published.repeatMode == snapshot.repeatMode {
             let expected = published.position + (published.playing ? Date().timeIntervalSince(publishedAt) : 0)
             if abs(expected - snapshot.position) < 1.5 { return }
         }
@@ -103,9 +147,21 @@ final class NowPlayingCenter {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: published.position,
             MPNowPlayingInfoPropertyPlaybackRate: published.playing ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
-            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
+            MPNowPlayingInfoPropertyMediaType: (published.isMusic ? MPNowPlayingInfoMediaType.audio : .video).rawValue,
         ]
         if let subtitle = published.subtitle { info[MPMediaItemPropertyArtist] = subtitle }
+        if let album = published.album { info[MPMediaItemPropertyAlbumTitle] = album }
+        if let index = published.queueIndex { info[MPNowPlayingInfoPropertyPlaybackQueueIndex] = index }
+        if let count = published.queueCount { info[MPNowPlayingInfoPropertyPlaybackQueueCount] = count }
+        if published.isMusic {
+            let center = MPRemoteCommandCenter.shared()
+            center.changeShuffleModeCommand.currentShuffleType = published.shuffled ? .items : .off
+            center.changeRepeatModeCommand.currentRepeatType = switch published.repeatMode {
+            case .off: .off
+            case .all: .all
+            case .one: .one
+            }
+        }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = info

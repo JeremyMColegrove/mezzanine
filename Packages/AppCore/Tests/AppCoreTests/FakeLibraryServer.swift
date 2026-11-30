@@ -169,7 +169,8 @@ extension PlaybackFactory {
     /// Every engine is a `FakePlayer`; `players` collects them.
     @MainActor
     /// - Parameter speedDelay: how long the connection check takes.
-    static func fake(_ players: PlayerBox, speed: Double? = nil, speedDelay: Duration = .zero) -> PlaybackFactory {
+    static func fake(_ players: PlayerBox, speed: Double? = nil, speedDelay: Duration = .zero,
+                     music: MusicBox = MusicBox()) -> PlaybackFactory {
         PlaybackFactory(environment: { .conservative(platform: .macOS) }, makePlayer: { engine in
             let player = FakePlayer(engine: engine)
             players.all.append(player)
@@ -177,7 +178,67 @@ extension PlaybackFactory {
         }, measureSpeed: { _ in
             if speedDelay > .zero { try? await Task.sleep(for: speedDelay) }
             return speed
-        }, watchesNetwork: false)
+        }, watchesNetwork: false, makeMusicOutput: {
+            let output = FakeMusicOutput()
+            music.all.append(output)
+            return output
+        })
+    }
+}
+
+@MainActor
+final class MusicBox: @unchecked Sendable {
+    var all: [FakeMusicOutput] = []
+}
+
+/// A music engine that plays nothing: records what it's told; tests move it on.
+@MainActor
+final class FakeMusicOutput: MusicOutput {
+    let events: AsyncStream<MusicEvent>
+    private let continuation: AsyncStream<MusicEvent>.Continuation
+    private(set) var state: PlayerState = .idle
+    private(set) var currentTrackID: String?
+    var currentTime: TimeInterval = 0
+    var duration: TimeInterval?
+    var format: MusicFormat?
+    private(set) var loads: [(track: MusicTrack, startAt: TimeInterval, play: Bool)] = []
+    private(set) var next: MusicTrack?
+    private(set) var seeks: [TimeInterval] = []
+
+    init() { (events, continuation) = AsyncStream.makeStream() }
+
+    var current: MusicTrack? { loads.last?.track }
+
+    func load(_ track: MusicTrack, startAt: TimeInterval, play: Bool) {
+        loads.append((track, startAt, play))
+        next = nil
+        currentTrackID = track.id
+        currentTime = startAt
+        duration = track.duration
+        set(play ? .playing : .paused)
+    }
+    func setNext(_ track: MusicTrack?) { next = track }
+    func play() { set(.playing) }
+    func pause() { set(.paused) }
+    func seek(to time: TimeInterval) { seeks.append(time); currentTime = time }
+    func stop() { set(.idle) }
+
+    /// The current track ran out: the next one starts, gapless (or the queue ends).
+    func finishTrack() {
+        guard let next else { return set(.ended) }
+        self.next = nil
+        currentTrackID = next.id
+        currentTime = 0
+        duration = next.duration
+        continuation.yield(.trackStarted(id: next.id))
+    }
+
+    func fail(_ id: String) { continuation.yield(.trackFailed(id: id, .cannotOpen("not found"))) }
+
+    private func set(_ new: PlayerState) {
+        guard new != state else { return }
+        state = new
+        continuation.yield(.state(new))
     }
 }
 

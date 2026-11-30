@@ -60,6 +60,8 @@ public final class LibraryModel {
     public private(set) var revision = 0
     /// The title being played, if any; the app shows the player over everything while it is set.
     public private(set) var nowPlaying: PlayerModel?
+    /// Music (M9): its queue and player, alongside browsing; paused while a video plays.
+    public private(set) var music: MusicPlayer!
     /// An error for the UI to show as an alert.
     public var alert: AlertContent?
 
@@ -103,6 +105,7 @@ public final class LibraryModel {
         home = HomeModel(store: store)
         self.topShelf = topShelf
         sync.didChange = { [weak self] _ in self?.cacheChanged() }
+        music = MusicPlayer(library: self, makeOutput: playback.makeMusicOutput)
     }
 
     /// Shows the cache, then fetches the server list and connects to every server (each syncs as it
@@ -129,6 +132,7 @@ public final class LibraryModel {
         backends = [:]
         nowPlaying?.closeWithoutReporting()
         nowPlaying = nil
+        music.stop()
         let topShelf = topShelf
         Task { await topShelf.clear() }
     }
@@ -242,13 +246,17 @@ public final class LibraryModel {
     public func play(_ request: PlayRequest) {
         AppLog.signposter.emitEvent("Play tapped")
         nowPlaying?.closeWithoutReporting()
+        music.yieldToVideo()
         let player = PlayerModel(request: request, library: self)
         nowPlaying = player
         Task { await player.start() }
     }
 
     func playerDidClose(_ player: PlayerModel) {
-        if nowPlaying === player { nowPlaying = nil }
+        if nowPlaying === player {
+            nowPlaying = nil
+            music.videoDidClose()
+        }
     }
 
     // MARK: Cache

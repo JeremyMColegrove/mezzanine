@@ -266,13 +266,32 @@ struct ResumeTile: View {
 struct PosterLink: View {
     let item: MediaItem
     @Environment(LibraryModel.self) private var library
+    @Environment(\.openRoute) private var openRoute
 
     var body: some View {
-        // A track opens its album until music plays (M9).
-        NavigationLink(value: Route.item(item.type == .track ? item.parentID ?? item.id : item.id)) {
-            ItemPoster(item: item)
+        switch item.type {
+        case .track:
+            // A song plays (on its own; its album is one step away in the menu).
+            Button { library.music.play([item]) } label: { ItemPoster(item: item) }
+                .buttonStyle(TileButtonStyle())
+                .contextMenu {
+                    QueueMenuItems(item: item)
+                    if let album = item.parentID {
+                        Button { openRoute(.item(album)) } label: { Label("Go to Album", systemImage: "square.stack") }
+                    }
+                }
+        case .album, .artist:
+            NavigationLink(value: Route.item(item.id)) { ItemPoster(item: item) }
+                .buttonStyle(TileButtonStyle())
+                .contextMenu {
+                    Button { Task { await library.music.play(item) } } label: { Label("Play", systemImage: "play.fill") }
+                    Button { Task { await library.music.play(item, shuffled: true) } } label: { Label("Shuffle", systemImage: "shuffle") }
+                    QueueMenuItems(item: item)
+                }
+        default:
+            NavigationLink(value: Route.item(item.id)) { ItemPoster(item: item) }
+                .buttonStyle(TileButtonStyle())
         }
-        .buttonStyle(TileButtonStyle())
     }
 }
 

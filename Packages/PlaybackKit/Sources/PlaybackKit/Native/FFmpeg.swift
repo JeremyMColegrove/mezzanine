@@ -58,11 +58,17 @@ enum FFmpeg {
 /// Lets a blocking FFmpeg call (open, read) be abandoned: FFmpeg polls `callback` while it waits.
 final class InterruptFlag: Sendable {
     private let stopped = Atomic<Bool>(false)
+    /// Stopping the parent stops this one too (one reader of several that stop together).
+    private let parent: InterruptFlag?
+
+    init(parent: InterruptFlag? = nil) {
+        self.parent = parent
+    }
     /// Uptime in nanoseconds after which the current operation gives up; 0: no deadline.
     private let deadline = Atomic<UInt64>(0)
 
     func stop() { stopped.store(true, ordering: .relaxed) }
-    var isStopped: Bool { stopped.load(ordering: .relaxed) }
+    var isStopped: Bool { stopped.load(ordering: .relaxed) || parent?.isStopped == true }
 
     func setDeadline(after seconds: TimeInterval?) {
         let value = seconds.map { DispatchTime.now().uptimeNanoseconds + UInt64($0 * 1_000_000_000) } ?? 0

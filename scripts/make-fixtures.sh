@@ -174,6 +174,21 @@ for ext in mp4 mkv; do
     -map 0:v -map 1:a -map_metadata 2 -map_chapters 2 "${H264[@]}" -c:a aac "$WORK/chapters.$ext"
 done
 
+# ---- Gapless music (M9) -----------------------------------------------------------------------
+# One continuous 3 s, 441 Hz stereo sine at 44.1 kHz, cut at sample 60,417 (1.37 s: inside a codec
+# frame for FLAC, MP3 and AAC alike), each half encoded on its own. Played back to back, the halves
+# must join into the original wave: no samples lost or added, no click (MusicEngineTests).
+GAPLESS_SRC=(-f lavfi -i "aevalsrc=0.5*sin(441*2*PI*t)|0.5*sin(441*2*PI*t):s=44100:d=3")
+gapless_pair() {  # gapless_pair ENCODER EXT [codec args]
+  local enc="$1" ext="$2"; shift 2
+  require "$enc" "gapless_1.$ext" || return 0
+  make "gapless_1.$ext" "${FF[@]}" "${GAPLESS_SRC[@]}" -af "atrim=end_sample=60417" -c:a "$enc" "$@" "$WORK/gapless_1.$ext"
+  make "gapless_2.$ext" "${FF[@]}" "${GAPLESS_SRC[@]}" -af "atrim=start_sample=60417,asetpts=N/SR/TB" -c:a "$enc" "$@" "$WORK/gapless_2.$ext"
+}
+gapless_pair flac flac
+gapless_pair libmp3lame mp3 -b:a 192k
+gapless_pair aac m4a -b:a 192k
+
 if ((${#SKIPPED[@]})); then
   echo "Done, but skipped (missing encoders): ${SKIPPED[*]}"
 else
