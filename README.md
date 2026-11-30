@@ -12,12 +12,10 @@ high-quality experience without compromise. Plex is first; more servers are comi
 ## What makes it good
 - **Auto quality.** It can automatically adjust your quality on the fly (transcoding enabled servers only) to avoid buffering even when network conditions change.
 - **Highest-quality playback.** It plays the original file by default. Dolby Vision (including profile 7,
-  converted on the device), HDR10 and HLG are supported, audio is decoded losslessly, and the TV switches to
-  the film's frame rate and dynamic range.
+  converted on the device), HDR10 and HLG are supported, and audio is decoded losslessly.
 - **Our own playback engine.** It decodes with VideoToolbox and draws PGS, VobSub and styled ASS subtitles
   itself. AVPlayer and libmpv are there as fallbacks, so nearly any file plays.
-- **Native Apple TV.** It uses real tvOS focus, Liquid Glass, Siri Remote scrubbing and Top Shelf, and
-  feels like an Apple app, not a web view in a frame.
+- **Native Apple TV.** It uses real tvOS focus, Liquid Glass, Siri Remote scrubbing and Top Shelf.
 - **Fast.** Your library is cached locally, so it opens instantly and search works offline. The player
   controls stay smooth during 4K playback.
 - **Simple.** Sign in once with a link code. Every server on your account is merged into one library,
@@ -36,7 +34,7 @@ high-quality experience without compromise. Plex is first; more servers are comi
 | M5.5 | Shared redesign across Apple TV, Mac and iPhone | ✅ Done |
 | M6 | Apple TV app: Top Shelf, frame rate and HDR matching, playback hardening | ✅ Done |
 | M7 | Netflix-style home: genre and decade rows, collections, "Because you watched" | 🚧 In progress |
-| M8 | Instant search, saved smart rows, custom collections | ⏳ Not yet completed |
+| M8 | Search improvements | ⏳ Not yet completed |
 | M9 | Music playback: artists, albums, playlists, gapless, Now Playing | ⏳ Not yet completed |
 | M10 | iCloud settings sync, iPad layouts | ⏳ Not yet completed |
 | Later | More servers (e.g. Jellyfin) | ⏳ Not yet completed |
