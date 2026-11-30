@@ -35,7 +35,7 @@ high-quality experience without compromise. Plex is first; more servers are comi
 | M6 | Apple TV app: Top Shelf, frame rate and HDR matching, playback hardening | ✅ Done |
 | M7 | Netflix-style home: genre and decade rows, collections, "Because you watched" | ✅ Done |
 | M8 | Search improvements | ✅ Done |
-| M9 | Music playback: artists, albums, playlists, gapless, Now Playing | ⏳ Not yet completed |
+| M9 | Music playback: artists, albums, playlists, gapless, Now Playing | 🚧 In progress |
 | M10 | iCloud settings sync, iPad layouts | ⏳ Not yet completed |
 | Later | More servers (e.g. Jellyfin) | ⏳ Not yet completed |
 
