@@ -9,7 +9,7 @@ struct PlexHTTPClient: Sendable {
     /// What HTTP 401 maps to (see `MediaError.from(status:unauthorized:)`).
     var unauthorized: MediaError = .unauthorized
 
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlexKit.HTTP")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlexKit.HTTP")
 
     func data(for request: PlexRequest) async throws -> Data {
         // Log the path only: query strings and headers can carry tokens.

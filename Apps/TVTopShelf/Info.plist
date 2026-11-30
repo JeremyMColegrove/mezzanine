@@ -11,7 +11,7 @@
 		<string>$(PRODUCT_MODULE_NAME).ContentProvider</string>
 	</dict>
 	<!-- The app group the app writes the Top Shelf into (TopShelfSnapshot). -->
-	<key>StreamarrAppGroup</key>
+	<key>MezzanineAppGroup</key>
 	<string>group.$(BUNDLE_ID_PREFIX)</string>
 </dict>
 </plist>

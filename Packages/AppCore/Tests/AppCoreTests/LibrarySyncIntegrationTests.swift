@@ -11,7 +11,7 @@ import Testing
 struct LibrarySyncIntegrationTests {
     @Test func fullSyncOfTheTestServer() async throws {
         let session = try #require(LiveSync.session)
-        let client = ClientIdentity.make(clientIdentifier: session.clientIdentifier, deviceName: "Streamarr Integration Tests", version: "0.1.0-tests")
+        let client = ClientIdentity.make(clientIdentifier: session.clientIdentifier, deviceName: "Mezzanine Integration Tests", version: "0.1.0-tests")
         let provider = PlexAccountProvider(client: client)
         let account = AccountSession(account: Account(backend: .plex, id: "tests", username: session.username), token: session.token)
         let server = try #require(try await provider.servers(for: account).first, "account has no servers")

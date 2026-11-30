@@ -7,7 +7,7 @@ import MediaCore
 /// PlaybackKit hides the player engines (AVPlayer, libmpv) behind `PlayerAdapter` (Milestone 3).
 /// What plays how is decided by `PlaybackPlanner`; engines carry out its plans.
 public enum PlaybackKit {
-    static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit")
+    static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit")
 }
 
 public extension Platform {

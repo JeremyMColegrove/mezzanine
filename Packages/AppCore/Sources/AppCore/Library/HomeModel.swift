@@ -54,7 +54,7 @@ public final class HomeModel {
     private var plan: [HomeRowPlanner.PlannedRow] = []
     private var loadedPlanCount = 0
     private var isLoadingMore = false
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Home")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Home")
 
     /// A show's next episode joins Continue Watching only if the show was played this recently.
     static let upNextWindow: TimeInterval = 60 * 24 * 3600

@@ -129,7 +129,7 @@ final class QualitySwitcher {
     /// Seeks before giving up and taking the stream where it landed (a short jump back).
     static let catchUpAttempts = 4
 
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Quality")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Quality")
 
     init(now: @escaping @MainActor () -> TimeInterval) {
         self.now = now

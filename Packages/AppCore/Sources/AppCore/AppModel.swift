@@ -22,13 +22,13 @@ public final class AppModel {
     public var alert: AlertContent?
     /// The household-user picker is showing (Account → Switch User…).
     public var showsUserSwitcher = false
-    /// Set to open the Settings page (Mac: Streamarr → Settings…, ⌘,); the shell pushes it and clears this.
+    /// Set to open the Settings page (Mac: Mezzanine → Settings…, ⌘,); the shell pushes it and clears this.
     public var showsSettings = false
     /// A link to act on (a Top Shelf tile: play a title or open its page). The shell takes it once
     /// it is showing and sets this back to nil; until then (signing in, first sync) it waits.
     public var pendingLink: AppLink?
 
-    /// Handles a `streamarr://` URL; false for anything else.
+    /// Handles a `mezzanine://` URL; false for anything else.
     @discardableResult
     public func open(_ url: URL) -> Bool {
         guard let link = AppLink(url: url) else {
@@ -58,7 +58,7 @@ public final class AppModel {
     /// The last account's cache being erased; the next library waits for it.
     private var storeErasing: Task<Void, Never>?
 
-    nonisolated static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore")
+    nonisolated static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore")
 
     /// - Parameters:
     ///   - makeStore: opens the library cache (on first sign-in); nil or a failure uses one in memory.
@@ -223,7 +223,7 @@ public final class AppModel {
             try accounts.save(switched)
         } catch {
             alert = AlertContent(title: "Keychain Problem",
-                                 message: "Switched user, but couldn't save it to the Keychain. Streamarr will open as the previous user next time.")
+                                 message: "Switched user, but couldn't save it to the Keychain. Mezzanine will open as the previous user next time.")
         }
         exportDeveloperSession(switched)
         phase = .signedIn(switched.account)

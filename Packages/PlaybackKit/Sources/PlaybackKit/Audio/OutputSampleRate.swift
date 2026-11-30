@@ -46,7 +46,7 @@ public enum SampleRateChoice {
 public final class SystemOutputSampleRate: OutputSampleRateControl {
     public static let shared = SystemOutputSampleRate()
 
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.SampleRate")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.SampleRate")
     /// How long after playback ends the original rate comes back.
     static let restoreDelay: Duration = .seconds(4)
 

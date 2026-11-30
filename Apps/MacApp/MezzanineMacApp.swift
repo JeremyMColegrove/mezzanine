@@ -5,7 +5,7 @@ import SwiftUI
 /// The Mac app: one window of the shared screens (AppUI), the Sync and Account menus, and
 /// Settings… (⌘,), which opens the in-app Settings page. Everything else is shared with tvOS and iOS.
 @main
-struct StreamarrMacApp: App {
+struct MezzanineMacApp: App {
     @State private var model = AppModel.live(
         deviceName: Host.current().localizedName ?? "Mac",
         version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -13,7 +13,7 @@ struct StreamarrMacApp: App {
 
     var body: some Scene {
         WindowGroup {
-            StreamarrRoot()
+            AppRoot()
                 // Small enough for a movie-shaped window (2.4:1 is short), which it keeps after
                 // the player closes.
                 .frame(minWidth: 480, minHeight: 200)

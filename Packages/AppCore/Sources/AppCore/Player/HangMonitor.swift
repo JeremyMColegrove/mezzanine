@@ -13,11 +13,11 @@ final class HangMonitor: @unchecked Sendable {   // `pendingSince` and `timer` a
     static let shared = HangMonitor()
 
     static let threshold: Duration = .milliseconds(150)
-    private let queue = DispatchQueue(label: "app.streamarr.hang-monitor", qos: .utility)
+    private let queue = DispatchQueue(label: "app.mezzanine.hang-monitor", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var pendingSince: ContinuousClock.Instant?
     private var reportedLong = false
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Hangs")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Hangs")
 
     func start() {
         #if DEBUG

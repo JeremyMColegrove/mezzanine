@@ -41,7 +41,7 @@ public final class ItemDetailModel {
     public private(set) var isLoading = false
 
     private unowned let library: LibraryModel
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Detail")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Detail")
 
     public init(id: ItemID, library: LibraryModel) {
         self.id = id

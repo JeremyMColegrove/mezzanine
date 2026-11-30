@@ -18,7 +18,7 @@ public final class MPVEngine: PlayerAdapter {
     public let engine = EngineChoice.mpv
     public let events: AsyncStream<PlayerEvent>
     private let continuation: AsyncStream<PlayerEvent>.Continuation
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.MPV")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.MPV")
 
     public private(set) var state: PlayerState = .idle { didSet { if state != oldValue { continuation.yield(.state(state)) } } }
     #if os(tvOS)

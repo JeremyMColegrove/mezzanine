@@ -8,7 +8,7 @@ import os
 struct PipelineEvents: Sendable {
     let queues: SampleQueues
     let send: @Sendable (NativePipeline.Event) -> Void
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Native")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Native")
 
     /// Playback can't go on: kept for `status()` and sent as `.failed`.
     func failed(_ error: PlaybackError) {
@@ -28,7 +28,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
     /// Below the main thread's priority (`userInteractive`): the feeds work ahead of the clock, so
     /// they can wait a moment, and on Apple TV they must never take the CPU from focus moves and
     /// menu animations. Same for the audio feed and libass.
-    private let queue = DispatchQueue(label: "app.streamarr.native.video-feed", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.mezzanine.native.video-feed", qos: .userInitiated)
     private let queues: SampleQueues
     private let events: PipelineEvents
     private let clock: NativePipeline.Clock?
@@ -163,7 +163,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
 /// or compressed for the system).
 final class AudioFeed: @unchecked Sendable {   // The renderer is only fed on `queue`.
     let renderer: AVSampleBufferAudioRenderer
-    private let queue = DispatchQueue(label: "app.streamarr.native.audio-feed", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.mezzanine.native.audio-feed", qos: .userInitiated)
     private let queues: SampleQueues
     private let events: PipelineEvents
 

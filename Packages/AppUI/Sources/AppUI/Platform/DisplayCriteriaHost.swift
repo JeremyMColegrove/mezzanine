@@ -60,7 +60,7 @@ struct DisplayCriteriaHost: UIViewRepresentable {
             let manager = window.avDisplayManager
             if appliedWindow !== window { observeSwitches(of: manager) }
             appliedWindow = window
-            StreamarrLog.signposter.emitEvent("TV mode requested")
+            AppLog.signposter.emitEvent("TV mode requested")
             gate?.requested()
             manager.preferredDisplayCriteria = criteria
             if manager.isDisplayModeSwitchInProgress { gate?.began() }

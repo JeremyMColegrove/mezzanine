@@ -134,7 +134,7 @@ struct PlayerScreen: View {
         .animation(.easeInOut(duration: 0.25), value: panel)
         .animation(.easeIn(duration: 0.35), value: model.isClosing)   // PlayerModel.closeFade
         .onAppear {
-            StreamarrLog.signposter.emitEvent("Player screen appeared")
+            AppLog.signposter.emitEvent("Player screen appeared")
             focus = .surface
         }
         #if os(macOS)

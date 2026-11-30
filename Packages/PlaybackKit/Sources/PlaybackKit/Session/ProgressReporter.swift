@@ -12,7 +12,7 @@ final class ProgressReporter {
     /// Seconds between reports while playing (the brief: every 10 s).
     let interval: TimeInterval
     private var lastReport: TimeInterval?
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Session")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Session")
 
     init(backend: any MediaServerBackend, interval: TimeInterval, now: @escaping @MainActor () -> TimeInterval) {
         self.backend = backend

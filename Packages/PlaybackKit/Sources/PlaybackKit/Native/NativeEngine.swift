@@ -35,7 +35,7 @@ public final class NativeEngine: PlayerAdapter {
     private var subtitles: SubtitleController!
     private var tracer: PlaybackTracer!
     private var tracks = NativeTracks()
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Native")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Native")
 
     public var state: PlayerState { core.state }
     public var currentTime: TimeInterval { core.currentTime }

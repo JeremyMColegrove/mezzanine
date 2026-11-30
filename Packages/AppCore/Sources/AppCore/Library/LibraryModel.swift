@@ -88,7 +88,7 @@ public final class LibraryModel {
     /// Full details (versions with their streams) fetched lately, by title pages and plays: a play
     /// asks the TV for the video's mode from these at once, before its own request returns.
     @ObservationIgnored private var recentDetails: [ItemID: MediaItemDetail] = [:]
-    static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Library")
+    static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Library")
 
     init(session: AccountSession, provider: any AccountProvider, store: LibraryStore, settings: AppSettings,
          playback: PlaybackFactory, syncPolicy: SyncCoordinator.Policy = .init(),
@@ -240,7 +240,7 @@ public final class LibraryModel {
 
     /// Opens the player for `request`; `nowPlaying` is set until the player closes.
     public func play(_ request: PlayRequest) {
-        StreamarrLog.signposter.emitEvent("Play tapped")
+        AppLog.signposter.emitEvent("Play tapped")
         nowPlaying?.closeWithoutReporting()
         let player = PlayerModel(request: request, library: self)
         nowPlaying = player

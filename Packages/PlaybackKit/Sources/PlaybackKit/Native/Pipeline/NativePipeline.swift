@@ -156,7 +156,7 @@ final class NativePipeline: @unchecked Sendable {
     /// Starts the demux thread, which opens `url` and reports `.opened` or `.openFailed`.
     func start(url: URL, headers: [String: String], audio: @escaping @Sendable (OpenInfo) -> Int32?) {
         let thread = Thread { [demux] in demux.run(url: url, headers: headers, chooseAudio: audio) }
-        thread.name = "Streamarr native demux"
+        thread.name = "Mezzanine native demux"
         thread.qualityOfService = .userInitiated
         thread.start()
         videoFeed.start()

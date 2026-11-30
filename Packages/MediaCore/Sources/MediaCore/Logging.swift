@@ -1,8 +1,8 @@
 import os
 
-/// Logger subsystem shared by every Streamarr module; each module uses its own category.
-public enum StreamarrLog {
-    public static let subsystem = "app.streamarr"
+/// Logger subsystem shared by every Mezzanine module; each module uses its own category.
+public enum AppLog {
+    public static let subsystem = "app.mezzanine"
     /// Intervals and events for Instruments' Points of Interest lane (no cost unless recording).
     public static let signposter = OSSignposter(subsystem: subsystem, category: .pointsOfInterest)
 }

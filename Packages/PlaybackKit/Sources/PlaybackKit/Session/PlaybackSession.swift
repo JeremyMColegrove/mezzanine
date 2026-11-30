@@ -223,7 +223,7 @@ public final class PlaybackSession {
     /// if one is matched): while the opened original's plan agrees, the held request is kept.
     private var expectedDisplay: DisplayCriteria?
     #endif
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Session")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Session")
 
     /// - Parameters:
     ///   - environment: the device's capabilities, display and audio route, for the planner.

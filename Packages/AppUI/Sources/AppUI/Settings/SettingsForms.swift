@@ -529,13 +529,13 @@ struct GeneralSettingsSections: View {
     #if os(tvOS)
     /// Apple TV scrolls only by moving focus, so the list holds only rows that do something (text
     /// above the first one would be stranded); the account and servers are a footnote under them.
-    /// "Signed in as Jeremy · Server: Remote. Streamarr also syncs in the background."
+    /// "Signed in as Jeremy · Server: Remote. Mezzanine also syncs in the background."
     private func accountSummary(_ library: LibraryModel) -> String {
         var parts: [String] = []
         if case let .signedIn(account) = model.phase { parts.append("Signed in as \(account.displayName)") }
         parts += library.servers.map { "\($0.name): \(ServerStatusText.text($0, sync: library.sync.states[$0.id]))" }
         let first = parts.joined(separator: " · ")
-        return (first.isEmpty ? "" : first + ". ") + "Streamarr also syncs in the background."
+        return (first.isEmpty ? "" : first + ". ") + "Mezzanine also syncs in the background."
     }
 
     @ViewBuilder
@@ -559,7 +559,7 @@ struct GeneralSettingsSections: View {
         } header: {
             Text("Connections")
         } footer: {
-            SettingsFooter("Only for servers without HTTPS. Takes effect next time Streamarr opens.")
+            SettingsFooter("Only for servers without HTTPS. Takes effect next time Mezzanine opens.")
         }
     }
     #else
@@ -610,7 +610,7 @@ struct GeneralSettingsSections: View {
             } header: {
                 Text("Library")
             } footer: {
-                SettingsFooter("Streamarr also syncs in the background.")
+                SettingsFooter("Mezzanine also syncs in the background.")
             }
         }
         Section {
@@ -618,7 +618,7 @@ struct GeneralSettingsSections: View {
         } header: {
             Text("Connections")
         } footer: {
-            SettingsFooter("Only for servers without HTTPS. Takes effect next time Streamarr opens.")
+            SettingsFooter("Only for servers without HTTPS. Takes effect next time Mezzanine opens.")
         }
     }
     #endif

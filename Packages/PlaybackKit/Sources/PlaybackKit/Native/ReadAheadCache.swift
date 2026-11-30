@@ -56,7 +56,7 @@ final class ReadAheadCache: NSObject, @unchecked Sendable {
     private var smoothedSpeed: Double?
     private var totalBytes = 0
 
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Cache")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Cache")
 
     /// Ring files live here; each cache removes its own on `close`.
     static var directory: URL {

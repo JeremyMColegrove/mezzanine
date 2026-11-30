@@ -27,8 +27,8 @@ struct Acknowledgement: Decodable, Identifiable, Hashable, Sendable {
 
 /// The legal texts bundled with the app.
 enum Legal {
-    static let sourceURL = URL(string: "https://github.com/JeremyMColegrove/streamarr")!
-    static let releasesURL = URL(string: "https://github.com/JeremyMColegrove/streamarr/releases")!
+    static let sourceURL = URL(string: "https://github.com/JeremyMColegrove/mezzanine")!
+    static let releasesURL = URL(string: "https://github.com/JeremyMColegrove/mezzanine/releases")!
 
     private struct List: Decodable { let components: [Acknowledgement] }
 
@@ -123,7 +123,7 @@ struct AboutSettingsSections: View {
             }
             #endif
         } footer: {
-            SettingsFooter("Streamarr is open source under the Apache License 2.0.")
+            SettingsFooter("Mezzanine is open source under the Apache License 2.0.")
         }
         Section {
             NavigationLink(value: Route.legal(.appLicense)) {
@@ -150,7 +150,7 @@ struct AcknowledgementsScreen: View {
                     }
                 }
             } footer: {
-                SettingsFooter("Streamarr is built with these open-source projects. The exact source of every LGPL component, with its build scripts, is attached to each release at \(displayURL(Legal.releasesURL)).")
+                SettingsFooter("Mezzanine is built with these open-source projects. The exact source of every LGPL component, with its build scripts, is attached to each release at \(displayURL(Legal.releasesURL)).")
             }
         }
     }
@@ -172,7 +172,7 @@ private struct LegalDocument {
         switch page {
         case .appLicense:
             title = "Licence"
-            details = ["Streamarr's own code is licensed under the Apache License 2.0.", displayURL(Legal.sourceURL)]
+            details = ["Mezzanine's own code is licensed under the Apache License 2.0.", displayURL(Legal.sourceURL)]
             parts = [Part(id: 0, heading: nil, paragraphs: LegalText.paragraphs(Legal.appLicense))]
         case .termsOfUse:
             title = "Terms of Use"
@@ -188,7 +188,7 @@ private struct LegalDocument {
             details = ["Version \(component.version)", "Licence: \(component.license)", component.copyright,
                        component.usedFor, displayURL(component.homepage)]
             if let archives = component.sourceArchives, !archives.isEmpty {
-                details.append("Source: attached to each Streamarr release at \(displayURL(Legal.releasesURL)), from "
+                details.append("Source: attached to each Mezzanine release at \(displayURL(Legal.releasesURL)), from "
                                + archives.map { displayURL($0) }.joined(separator: ", "))
             }
             parts = component.licenseFiles.enumerated().map { index, file in

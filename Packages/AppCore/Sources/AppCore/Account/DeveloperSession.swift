@@ -6,7 +6,7 @@ import os
 ///
 /// Tests can't read the app's Keychain item without a permission prompt (repeated after every
 /// rebuild), so after sign-in the Debug app also writes the token to
-/// `~/Library/Application Support/StreamarrDev/session.json` with owner-only permissions.
+/// `~/Library/Application Support/MezzanineDev/session.json` with owner-only permissions.
 /// Release builds never write it. The Debug entitlements grant the sandbox access to that folder only.
 ///
 /// File format (read by the backends' integration tests):
@@ -16,9 +16,9 @@ public struct DeveloperSession: Codable, Equatable, Sendable {
     public let clientIdentifier: String
     public let username: String
 
-    static let folderName = "StreamarrDev"
+    static let folderName = "MezzanineDev"
     static let fileName = "session.json"
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.DeveloperSession")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.DeveloperSession")
 
     /// The folder in the user's real home, even inside the app sandbox (where `homeDirectory` points
     /// into the container).

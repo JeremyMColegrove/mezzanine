@@ -13,7 +13,7 @@ final class ScrubThumbnails {
     private var thumbnails: PreviewThumbnails?
     @ObservationIgnored private var cache: [Int: CGImage] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Player")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Player")
 
     /// The pictures have arrived.
     var isReady: Bool { thumbnails != nil }

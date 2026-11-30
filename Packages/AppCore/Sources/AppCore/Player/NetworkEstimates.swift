@@ -20,7 +20,7 @@ final class NetworkEstimates {
     private let now: () -> Date
     private var monitor: NWPathMonitor?
     private var lastPath: String?
-    nonisolated private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Network")
+    nonisolated private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Network")
 
     init(now: @escaping () -> Date = Date.init, watchesNetwork: Bool = true) {
         self.now = now
@@ -30,7 +30,7 @@ final class NetworkEstimates {
             let signature = Self.signature(of: path)
             Task { @MainActor in self?.pathChanged(to: signature) }
         }
-        monitor.start(queue: DispatchQueue(label: "app.streamarr.network-path"))
+        monitor.start(queue: DispatchQueue(label: "app.mezzanine.network-path"))
         self.monitor = monitor
     }
 

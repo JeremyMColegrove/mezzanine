@@ -5,7 +5,7 @@ import UIKit
 
 /// The iPhone app: the shared screens (AppUI) with a bottom tab bar.
 @main
-struct StreamarriOSApp: App {
+struct MezzanineiOSApp: App {
     @State private var model = AppModel.live(
         deviceName: UIDevice.current.name,
         version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -13,7 +13,7 @@ struct StreamarriOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            StreamarrRoot()
+            AppRoot()
                 .environment(model)
                 .task { await model.start() }
         }

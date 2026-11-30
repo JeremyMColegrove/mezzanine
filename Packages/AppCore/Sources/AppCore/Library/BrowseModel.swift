@@ -36,7 +36,7 @@ public final class BrowseModel {
     private var seen: Set<String> = []
     private var generation = 0
     private var loadingMore = false
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Browse")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Browse")
 
     public init(scope: LibraryFilter, store: LibraryStore, pageSize: Int = 120) {
         self.scope = scope

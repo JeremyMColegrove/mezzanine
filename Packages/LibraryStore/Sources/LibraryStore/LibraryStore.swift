@@ -9,7 +9,7 @@ import os
 ///
 /// `LibrarySync` fills it; the UI reads it with `items(matching:)`.
 public final class LibraryStore: Sendable {
-    static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "LibraryStore")
+    static let logger = Logger(subsystem: AppLog.subsystem, category: "LibraryStore")
 
     let writer: any DatabaseWriter
 

@@ -76,7 +76,7 @@ struct SetupScreen: View {
             VStack(spacing: metrics.bodySize * 0.8) {
                 Text("Setting up your library…").textRole(.title)
                 ProgressBar(nil)
-                Text("This happens once. After this, Streamarr opens straight away.")
+                Text("This happens once. After this, Mezzanine opens straight away.")
                     .textRole(.body)
                     .foregroundStyle(Palette.textSecondary)
                     .multilineTextAlignment(.center)

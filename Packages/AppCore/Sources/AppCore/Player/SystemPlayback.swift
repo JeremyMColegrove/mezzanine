@@ -26,7 +26,7 @@ final class SystemPlayback {
     /// When play/pause last toggled: one press can arrive both as the remote's command (Control
     /// Center's) and as the app's own press handler, and must toggle once.
     private var lastToggle = Date.distantPast
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Player")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Player")
 
     /// The app toggled play/pause itself (its own press handler).
     func noteToggle() { lastToggle = Date() }

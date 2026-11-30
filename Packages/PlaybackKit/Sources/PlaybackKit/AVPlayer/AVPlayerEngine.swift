@@ -69,7 +69,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         return 0
     }
     private let sidecarLoader: SidecarLoader
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.AVPlayer")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.AVPlayer")
 
     public private(set) var state: PlayerState = .idle { didSet { if state != oldValue { continuation.yield(.state(state)) } } }
     #if os(tvOS)

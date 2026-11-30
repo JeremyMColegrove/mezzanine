@@ -50,7 +50,7 @@ public final class SyncCoordinator {
     /// A "Sync Now" that arrived while a normal sync was running: runs right after it.
     private var pendingFull: [String: any MediaServerBackend] = [:]
     private var periodic: Task<Void, Never>?
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Sync")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Sync")
 
     public init(store: LibraryStore, policy: Policy = Policy(), now: @escaping @Sendable () -> Date = { Date() }) {
         librarySync = LibrarySync(store: store, now: now)

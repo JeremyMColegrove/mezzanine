@@ -32,7 +32,7 @@ final class VideoDecoder {
     /// Frames held for reordering, in presentation order. Streams without decode timestamps fall
     /// back to holding this many.
     static let fallbackReorderDepth = 8
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Native")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Native")
 
     private var session: VTDecompressionSession?
     private var sessionFormat: CMFormatDescription?

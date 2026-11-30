@@ -81,7 +81,7 @@ struct MainShell: View {
         #endif
     }
 
-    /// A Top Shelf tile (or another `streamarr://` link): play straight away, or open the page on Home.
+    /// A Top Shelf tile (or another `mezzanine://` link): play straight away, or open the page on Home.
     private func open(_ link: AppLink?) {
         guard let link else { return }
         model.pendingLink = nil
@@ -122,7 +122,7 @@ struct MainShell: View {
         // Back on another tab's first page goes Home; on Home's, the system closes the app.
         .onExitCommand(perform: tab != .home && (paths[tab] ?? []).isEmpty ? { self.tab = .home } : nil)
         #endif
-        // Mac: Streamarr → Settings… (⌘,) opens the page on the tab that's showing.
+        // Mac: Mezzanine → Settings… (⌘,) opens the page on the tab that's showing.
         .onChange(of: model.showsSettings) { _, shows in
             guard shows, tab == self.tab else { return }
             model.showsSettings = false
@@ -432,7 +432,7 @@ struct AccountMenu: View {
             Button("Sign Out", role: .destructive) { model.signOut() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Streamarr forgets your servers and library on this device. You'll need to sign in with Plex again.")
+            Text("Mezzanine forgets your servers and library on this device. You'll need to sign in with Plex again.")
         }
     }
 

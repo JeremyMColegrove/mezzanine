@@ -6,10 +6,10 @@
 	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
-	<!-- Debug only: lets the app write ~/Library/Application Support/StreamarrDev/session.json for the integration tests. -->
+	<!-- Debug only: lets the app write ~/Library/Application Support/MezzanineDev/session.json for the integration tests. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
 	<array>
-		<string>/Library/Application Support/StreamarrDev/</string>
+		<string>/Library/Application Support/MezzanineDev/</string>
 	</array>
 </dict>
 </plist>

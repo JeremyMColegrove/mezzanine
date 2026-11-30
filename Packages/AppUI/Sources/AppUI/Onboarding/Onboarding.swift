@@ -21,7 +21,7 @@ struct LaunchLogoView: View {
                 Self.hasAppeared = true
                 withAnimation(.spring(duration: 0.9, bounce: 0.3)) { settled = true }
             }
-            .accessibilityLabel("Streamarr is starting")
+            .accessibilityLabel("Mezzanine is starting")
     }
 }
 
@@ -76,7 +76,7 @@ struct WelcomeScreen: View {
                     .padding(.top, metrics.bodySize * 1.5)
                     .frame(maxWidth: metrics.layout == .compact ? .infinity : nil)
                 Spacer()
-                Text("Streamarr isn't affiliated with \(serviceName). You need a \(serviceName) account and a media server.")
+                Text("Mezzanine isn't affiliated with \(serviceName). You need a \(serviceName) account and a media server.")
                     .textRole(.caption)
                     .foregroundStyle(Palette.textTertiary)
                     .multilineTextAlignment(.center)

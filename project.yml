@@ -1,7 +1,7 @@
-name: Streamarr
+name: Mezzanine
 
 options:
-  bundleIdPrefix: app.streamarr
+  bundleIdPrefix: app.mezzanine
   deploymentTarget:
     macOS: "15.0"
     tvOS: "18.0"
@@ -56,13 +56,13 @@ targets:
         Release:
           CODE_SIGN_ENTITLEMENTS: Apps/MacApp/MacApp.entitlements
       base:
-        PRODUCT_NAME: Streamarr
+        PRODUCT_NAME: Mezzanine
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).mac
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Apps/MacApp/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Streamarr
+        INFOPLIST_KEY_CFBundleDisplayName: Mezzanine
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Streamarr connects to your media servers on your local network.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Mezzanine connects to your media servers on your local network.
         ENABLE_HARDENED_RUNTIME: YES
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
@@ -80,15 +80,15 @@ targets:
       - target: TVTopShelf
     settings:
       base:
-        PRODUCT_NAME: Streamarr
+        PRODUCT_NAME: Mezzanine
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).tv
         # The app group shared with the Top Shelf extension (group.<bundle prefix>).
         CODE_SIGN_ENTITLEMENTS: Apps/TVApp/TVApp.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Apps/TVApp/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Streamarr
+        INFOPLIST_KEY_CFBundleDisplayName: Mezzanine
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Streamarr connects to your media servers on your local network.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Mezzanine connects to your media servers on your local network.
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
 
@@ -106,7 +106,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).tv.topshelf
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Apps/TVTopShelf/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Streamarr
+        INFOPLIST_KEY_CFBundleDisplayName: Mezzanine
         CODE_SIGN_ENTITLEMENTS: Apps/TVTopShelf/TVTopShelf.entitlements
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
@@ -123,15 +123,15 @@ targets:
       - package: MediaCore
     settings:
       base:
-        PRODUCT_NAME: Streamarr
+        PRODUCT_NAME: Mezzanine
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).ios
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Apps/iOSApp/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Streamarr
+        INFOPLIST_KEY_CFBundleDisplayName: Mezzanine
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Streamarr connects to your media servers on your local network.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Mezzanine connects to your media servers on your local network.
         TARGETED_DEVICE_FAMILY: "1"
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"

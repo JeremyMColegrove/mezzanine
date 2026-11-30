@@ -13,7 +13,7 @@ import PlaybackPlanner
 ///   AirPods and other spatial headphones render Atmos themselves.
 /// - **Mac:** stereo, no passthrough (the system decodes Dolby to the output).
 public enum AudioRouteProbe {
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.AudioRoute")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.AudioRoute")
 
     /// Activates the session first (iOS/tvOS), so the channel count is the route's, not the
     /// stereo default an inactive session reports. Off the main thread: activation waits on HDMI.

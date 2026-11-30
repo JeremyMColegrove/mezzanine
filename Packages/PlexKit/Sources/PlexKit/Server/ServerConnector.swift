@@ -22,7 +22,7 @@ struct ServerConnector: Sendable {
     let grace: Duration
     let allowInsecure: Bool
 
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlexKit.Connect")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlexKit.Connect")
 
     init(client: ClientInfo, session: URLSession = .shared, timeout: TimeInterval = 3,
          grace: Duration = .milliseconds(300), allowInsecure: Bool = false) {

@@ -37,7 +37,7 @@ enum UserMessage {
         case .decoding:
             // Retrying gets the same response.
             return AlertContent(title: "Unexpected Response",
-                                message: "The server sent a response this version of Streamarr doesn't understand.")
+                                message: "The server sent a response this version of Mezzanine doesn't understand.")
         case .wrongPIN:
             return AlertContent(title: "Wrong PIN", message: "That PIN isn't right. Try again.")
         case .unsupported:

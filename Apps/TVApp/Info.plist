@@ -8,7 +8,7 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<!-- streamarr://play?… and streamarr://item?… (AppLink): what Top Shelf tiles open. -->
+	<!-- mezzanine://play?… and mezzanine://item?… (AppLink): what Top Shelf tiles open. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -16,12 +16,12 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>streamarr</string>
+				<string>mezzanine</string>
 			</array>
 		</dict>
 	</array>
 	<!-- The app group shared with the Top Shelf extension (TopShelfSnapshot). -->
-	<key>StreamarrAppGroup</key>
+	<key>MezzanineAppGroup</key>
 	<string>group.$(BUNDLE_ID_PREFIX)</string>
 </dict>
 </plist>

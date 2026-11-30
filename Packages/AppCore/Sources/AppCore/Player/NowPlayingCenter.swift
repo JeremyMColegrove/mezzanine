@@ -33,7 +33,7 @@ final class NowPlayingCenter {
     private var publishedAt = Date.distantPast
     private var artwork: MPMediaItemArtwork?
     private var targets: [(MPRemoteCommand, Any)] = []
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.NowPlaying")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.NowPlaying")
 
     func activate(_ commands: Commands) {
         guard targets.isEmpty else { return }

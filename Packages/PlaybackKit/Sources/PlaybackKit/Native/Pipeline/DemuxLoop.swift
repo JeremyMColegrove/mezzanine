@@ -40,7 +40,7 @@ final class DemuxLoop: @unchecked Sendable {   // Runs on its one thread; shared
     private let ass: ASSSubtitles
     private let videoFeed: VideoFeed
     private let audioFeed: AudioFeed
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.Native")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Native")
 
     init(queues: SampleQueues, events: PipelineEvents, interrupt: InterruptFlag, cache: ReadAheadCache?, plan: PlaybackPlan?,
          compressedCodecs: Set<AVCodecID>, styledASS: Bool, cues: SubtitleCueStore, ass: ASSSubtitles,

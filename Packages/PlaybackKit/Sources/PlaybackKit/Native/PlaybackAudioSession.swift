@@ -7,7 +7,7 @@ import os
 /// 5.1/7.1 PCM reaches a receiver as such instead of being mixed down to stereo. Failures are logged:
 /// playback still works, possibly in stereo.
 enum PlaybackAudioSession {
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlaybackKit.AudioSession")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.AudioSession")
 
     /// Off the main thread: `setActive` and the channel request wait on the audio server (and on
     /// tvOS the HDMI route), which froze the player's fade-in when run on the main thread.

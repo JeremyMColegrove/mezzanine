@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The whole app, for every platform: the launch logo, onboarding, then Home. Each app target
 /// puts this in its window with the `AppModel` in the environment.
-public struct StreamarrRoot: View {
+public struct AppRoot: View {
     @Environment(AppModel.self) private var model
 
     public init() {}

@@ -12,7 +12,7 @@ struct PlexServerAPI: MediaServerBackend {
     var serverID: String { connection.server.id }
     var connectionKind: ServerConnection.Kind? { connection.kind }
 
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "PlexKit.Server")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlexKit.Server")
 
     /// - Parameter token: the server's own `accessToken` when it has one (always for shared
     ///   servers); otherwise the account token.

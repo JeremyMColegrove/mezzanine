@@ -215,7 +215,7 @@ public struct LogoMark: View {
                 .offset(x: size * 0.04)
         }
         .frame(width: size, height: size)
-        .accessibilityLabel("Streamarr")
+        .accessibilityLabel("Mezzanine")
     }
 }
 
@@ -231,7 +231,7 @@ public struct Wordmark: View {
     public var body: some View {
         HStack(spacing: size * 0.28) {
             LogoMark(size: size).accessibilityHidden(true)
-            Text("Streamarr")
+            Text("Mezzanine")
                 .font(.system(size: size * 0.92, weight: .heavy))
                 .tracking(-size * 0.025)
                 .foregroundStyle(Palette.text)

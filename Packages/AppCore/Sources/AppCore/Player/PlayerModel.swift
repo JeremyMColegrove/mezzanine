@@ -64,7 +64,7 @@ public final class PlayerModel: Identifiable {
     private unowned let library: LibraryModel
     private var backend: (any MediaServerBackend)?
     private var closed = false
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.Player")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Player")
 
     init(request: PlayRequest, library: LibraryModel) {
         self.request = request
@@ -332,7 +332,7 @@ public final class PlayerModel: Identifiable {
         // From a title page the details are here already: the TV starts switching on the click.
         if let known = library.recentDetail(request.item) { prepareDisplay(known, versionID: request.versionID) }
         #endif
-        let signposter = StreamarrLog.signposter
+        let signposter = AppLog.signposter
         let opening = signposter.beginInterval("Open player", id: signposter.makeSignpostID())
         defer { signposter.endInterval("Open player", opening) }
         do {
@@ -411,7 +411,7 @@ public final class PlayerModel: Identifiable {
         case PlaybackSession.SessionError.playback(.network):
             return AlertContent(title: "Playback Stopped", message: "The connection to the server was lost.", retryTitle: "Try Again")
         case PlaybackSession.SessionError.playback:
-            return AlertContent(title: "Can't Play This File", message: "None of Streamarr's players could open this file.")
+            return AlertContent(title: "Can't Play This File", message: "None of Mezzanine's players could open this file.")
         default:
             return .forError(error, serverName: serverName)
         }

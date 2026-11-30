@@ -68,7 +68,7 @@ LGPL-3 §4): anyone can rebuild the app against a modified library and install i
 (Xcode, including a free Personal Team). **So static linking stays; no dynamic frameworks or object-file
 archive are needed.** For every public release:
 
-1. **Our licence: Apache-2.0** (`LICENSE`, 2026-11-29). The README reserves the Streamarr name and icon for our own builds.
+1. **Our licence: Apache-2.0** (`LICENSE`, 2026-11-29). The README reserves the Mezzanine name and icon for our own builds.
 2. **Each release is tagged automatically** by `.github/workflows/release.yml`: a push to `main` that changes `MARKETING_VERSION` or `CURRENT_PROJECT_VERSION` in `project.yml` tags that commit `v<version>+<build>`. Bump both, in every target, in the commit you archive for App Store Connect.
 3. **The LGPL sources are mirrored on every release:** the same workflow downloads each component's `sourceArchives` from `acknowledgements.json` (upstream source plus MPVKit's build scripts and patches) and attaches them, with `SHA256SUMS.txt`, to the GitHub release. LGPL-2.1 §6(c) asks for at least three years: keep old releases.
 4. **Acknowledgements in the app:** Settings > About lists every component with its version, licence, copyright, purpose and source, and shows the full licence texts (`Resources/Legal/Licenses`); the app's own licence and terms of use are there too.

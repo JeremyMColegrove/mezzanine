@@ -126,7 +126,7 @@ import Testing
 @Suite struct ClientIdentityTests {
     @Test func identityDescribesThisPlatform() {
         let info = ClientIdentity.make(clientIdentifier: "id", deviceName: "Den Mac", version: "0.1.0")
-        #expect(info.product == "Streamarr")
+        #expect(info.product == "Mezzanine")
         #expect(info.clientIdentifier == "id")
         #expect(info.deviceName == "Den Mac")
         #if os(macOS)
@@ -140,7 +140,7 @@ import Testing
 @MainActor
 @Suite struct DeveloperSessionTests {
     func temporaryDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("streamarr-devsession-\(UUID().uuidString)")
+        FileManager.default.temporaryDirectory.appendingPathComponent("mezzanine-devsession-\(UUID().uuidString)")
     }
 
     @Test func signInWritesSessionAndSignOutRemovesIt() async throws {
@@ -186,7 +186,7 @@ import Testing
 
     @Test func defaultDirectoryIsInRealHome() throws {
         let directory = try #require(DeveloperSession.defaultDirectory)
-        #expect(directory.path.hasSuffix("Library/Application Support/StreamarrDev"))
+        #expect(directory.path.hasSuffix("Library/Application Support/MezzanineDev"))
         #expect(!directory.path.contains("/Containers/"))
     }
 }

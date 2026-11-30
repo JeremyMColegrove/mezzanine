@@ -35,7 +35,7 @@ actor TopShelfPublisher {
     nonisolated let folder: URL?
     private var published: TopShelfSnapshot?
     private var latest = 0
-    private static let logger = Logger(subsystem: StreamarrLog.subsystem, category: "AppCore.TopShelf")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.TopShelf")
 
     init(folder: URL? = TopShelfSnapshot.folder()) {
         self.folder = folder
