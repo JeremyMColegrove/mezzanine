@@ -39,3 +39,11 @@ also runs the Plex integration tests. Re-record fixtures with
 1. A new package (e.g. `JellyfinKit`) depending only on MediaCore, with internal DTOs mapped into MediaCore's models, and a public `AccountProvider`.
 2. Record its responses into `Fixtures/<backend>/`, and test that they map to the files in `Fixtures/canonical/` (see `PlexKitTests/CanonicalMappingTests`).
 3. Add its provider in `AppCore/Composition/` and an import exception in `scripts/lint-boundaries.sh`.
+
+## License
+
+Streamarr's own code is licensed under the [Apache License 2.0](LICENSE). Third-party libraries keep
+their own licences (several are LGPL); see [`docs/licenses.md`](docs/licenses.md).
+
+The Streamarr name and icon are not covered by that licence: builds you distribute yourself must use a
+different name and icon.
