@@ -93,14 +93,24 @@ enum SearchScope: String, CaseIterable, Hashable {
         case .all: break
         case .movies: filter.types = [.movie]
         case .shows: filter.types = [.show]
-        case .music: filter.types = [.artist, .album]
+        case .music: filter.types = [.artist, .album, .track]
         }
         return filter
     }
 
-    /// One model per scope, kept for the session (its sort and filters too).
+    /// How many of each kind All shows (a shelf per kind).
+    static let shelfLimit = 30
+
+    /// All's shelves, in a fixed order (owner, M8) so they don't move as you type: video first,
+    /// then music in the order you'd look for it. Empty kinds are left out.
+    static let shelves: [(ItemType, String)] = [(.movie, "Movies"), (.show, "TV Shows"), (.artist, "Artists"),
+                                                (.album, "Albums"), (.track, "Tracks")]
+
+    /// One model per scope, kept for the session (its sort and filters too). All reads the best of
+    /// each kind at once, so a big music library's tracks can't crowd out the movies.
     @MainActor func model(in library: LibraryModel) -> BrowseModel {
-        library.browseModel("search|\(rawValue)", scope: filter)
+        library.browseModel("search|\(rawValue)", scope: filter, perTypeLimit: self == .all ? Self.shelfLimit : nil,
+                            needsSearchText: true)
     }
 
     /// The search button and the Mac's search field share this, so one grows into the other.
@@ -130,9 +140,8 @@ struct SearchScreen: View {
     /// the current text are read, so a scope change never flashes its old results.
     @State private var shownScope: SearchScope
     @State private var text = ""
-
-    /// How long typing must pause before the results change, so they don't jump with every letter.
-    private static let typingPause: Duration = .milliseconds(350)
+    /// Bumped by Enter: search now, without waiting for a pause.
+    @State private var submitted = 0
 
     init(library: LibraryModel, scope: SearchScope, namespace: Namespace.ID? = nil, onClose: (() -> Void)? = nil) {
         self.library = library
@@ -148,13 +157,15 @@ struct SearchScreen: View {
         Group {
             #if os(macOS)
             SearchResults(model: model, grouped: shownScope == .all) {
-                MacSearchHeader(text: $text, scope: $scope, scopes: scopes, namespace: namespace, onClose: close)
+                MacSearchHeader(text: $text, scope: $scope, scopes: scopes, namespace: namespace, onClose: close,
+                                onSubmit: { submitted += 1 })
             }
             .hidesNavigationChrome()
             .navigationBackButton(action: close)
             #else
             SearchResults(model: model, grouped: shownScope == .all)
                 .searchable(text: $text, prompt: "Titles, people, characters")
+                .onSubmit(of: .search) { submitted += 1 }
                 .searchScopes($scope) {
                     if scopes.count > 1 {
                         ForEach(scopes, id: \.self) { Text($0.title).tag($0) }
@@ -162,14 +173,18 @@ struct SearchScreen: View {
                 }
             #endif
         }
-        // Clearing shows at once; typed text waits for a pause (a new letter cancels the wait).
-        .task(id: text) {
-            let model = shownScope.model(in: library)
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, model.searchText != text {
-                do { try await Task.sleep(for: Self.typingPause) } catch { return }
+        // Clearing shows at once; typed text waits for a pause (a new letter cancels the wait):
+        // 350 ms from three characters, 1.5 s for one or two (SearchPause). Enter searches now.
+        .task(id: TextRequest(text: text, submitted: submitted)) {
+            let typed = text
+            if shownScope.model(in: library).searchText != typed, submitted == lastSubmitted, let pause = SearchPause.delay(for: typed) {
+                do { try await Task.sleep(for: pause) } catch { return }
             }
-            model.searchText = text
-            if scope != shownScope { scope.model(in: library).searchText = text }
+            lastSubmitted = submitted
+            // The scopes as they are now, not when typing started: a scope change during the
+            // pause must get this text too.
+            shownScope.model(in: library).searchText = typed
+            if scope != shownScope { scope.model(in: library).searchText = typed }
         }
         // A new scope: read its results first, then swap them in.
         .task(id: scope) {
@@ -183,6 +198,13 @@ struct SearchScreen: View {
             guard !Task.isCancelled else { return }
             withAnimation(.smooth(duration: 0.25)) { shownScope = scope }
         }
+    }
+
+    @State private var lastSubmitted = 0
+
+    private struct TextRequest: Equatable {
+        let text: String
+        let submitted: Int
     }
 
     private func close() {
@@ -237,19 +259,16 @@ struct SearchResults<Header: View>: View {
 
     private struct ResultGroup: Identifiable {
         let title: String
-        let rank: Int
         let items: [MediaItem]
         var id: String { title }
     }
 
     private var groups: [ResultGroup] {
-        let kinds: [(ItemType, String)] = [(.movie, "Movies"), (.show, "TV Shows"), (.artist, "Artists"), (.album, "Albums")]
-        let items = model.items
-        return kinds.compactMap { type, title in
-            guard let rank = items.firstIndex(where: { $0.type == type }) else { return nil }
-            return ResultGroup(title: title, rank: rank, items: items.filter { $0.type == type })
+        let byType = Dictionary(grouping: model.items, by: \.type)
+        return SearchScope.shelves.compactMap { type, title in
+            guard let items = byType[type], !items.isEmpty else { return nil }
+            return ResultGroup(title: title, items: items)
         }
-        .sorted { $0.rank < $1.rank }
     }
 }
 
@@ -269,6 +288,7 @@ private struct MacSearchHeader: View {
     let scopes: [SearchScope]
     let namespace: Namespace.ID?
     let onClose: () -> Void
+    let onSubmit: () -> Void
     @FocusState private var focused: Bool
     @Environment(\.metrics) private var metrics
 
@@ -281,6 +301,7 @@ private struct MacSearchHeader: View {
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     .focused($focused)
+                    .onSubmit(onSubmit)
                     .onKeyPress(.escape) {
                         if text.isEmpty { onClose() } else { text = "" }
                         return .handled
@@ -381,11 +402,12 @@ struct ItemPoster: View {
     @Environment(\.metrics) private var metrics
 
     var body: some View {
-        let square = item.type == .artist || item.type == .album
+        let square = item.type == .artist || item.type == .album || item.type == .track
         PosterCard(
             title: item.title,
             caption: caption,
-            imageURL: library.imageURL(item.primaryImage, serverID: item.id.serverID, width: metrics.pixels(320), height: metrics.pixels(square ? 320 : 480)),
+            // A track without a picture of its own shows its artist's (unverified: tracks' thumbs).
+            imageURL: library.imageURL(item.primaryImage ?? (item.type == .track ? item.grandparentImage : nil), serverID: item.id.serverID, width: metrics.pixels(320), height: metrics.pixels(square ? 320 : 480)),
             progress: ItemText.progress(item),
             unwatched: isUnwatched,
             unwatchedCount: unwatchedCount,
@@ -400,6 +422,8 @@ struct ItemPoster: View {
             item.childCount.map { $0 == 1 ? "1 season" : "\($0) seasons" } ?? item.year.map(String.init)
         case .album:
             item.parentTitle
+        case .track:
+            item.grandparentTitle ?? item.parentTitle
         default:
             item.year.map(String.init)
         }

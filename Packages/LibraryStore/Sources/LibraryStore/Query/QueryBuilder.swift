@@ -8,7 +8,8 @@ struct QueryBuilder {
     private(set) var conditions: [String] = []
     private(set) var arguments: [(any DatabaseValueConvertible)?] = []
     private var orderArguments: [(any DatabaseValueConvertible)?] = []
-    private var order: [String] = []
+    /// Sort keys: an expression and its direction ("ASC", "DESC" or "" for ascending).
+    private var order: [(expression: String, direction: String)] = []
 
     /// Columns every item query returns; see `LibraryStore.decodeItems`.
     static let itemColumns = "item.payload, item.playCount, item.resumePosition, item.lastPlayedAt, item.viewedLeafCount"
@@ -24,8 +25,54 @@ struct QueryBuilder {
     }
 
     func select(limit: Int, offset: Int) -> (sql: String, arguments: StatementArguments) {
-        let sql = "SELECT \(Self.itemColumns) FROM item \(joins.joined(separator: " ")) \(whereClause) ORDER BY \(order.joined(separator: ", ")) LIMIT ? OFFSET ?"
+        let sql = "SELECT \(Self.itemColumns) FROM item \(joins.joined(separator: " ")) \(whereClause) ORDER BY \(orderClause) LIMIT ? OFFSET ?"
         return (sql, StatementArguments(arguments + orderArguments + [limit, offset]))
+    }
+
+    private var orderClause: String {
+        order.map { "\($0.expression) \($0.direction)" }.joined(separator: ", ")
+    }
+
+    /// The matches' IDs and types with their sort keys as columns o0, o1…, for windows over them:
+    /// FTS5's `bm25` can't be called in a query with a window function, so it is computed a level
+    /// down. Only IDs are sorted; the chosen rows' payloads are read after (`JOIN item`), not
+    /// carried through the sort for every match.
+    private var ranked: (sql: String, arguments: [(any DatabaseValueConvertible)?]) {
+        let keys = order.enumerated().map { "\($1.expression) AS o\($0)" }.joined(separator: ", ")
+        return ("SELECT item.id AS id, item.type AS type, \(keys) FROM item \(joins.joined(separator: " ")) \(whereClause)",
+                orderArguments + arguments)
+    }
+
+    private func rankedOrder(_ table: String = "") -> String {
+        order.indices.map { "\(table)o\($0) \(order[$0].direction)" }.joined(separator: ", ")
+    }
+
+    /// A page with the number of matches in the same pass (`total`, on every row): one search of
+    /// the index instead of two.
+    func selectWithTotal(limit: Int, offset: Int) -> (sql: String, arguments: StatementArguments) {
+        let ranked = ranked
+        let sql = """
+            SELECT \(Self.itemColumns), r.total FROM (
+                SELECT *, COUNT(*) OVER () AS total FROM (\(ranked.sql)) ORDER BY \(rankedOrder()) LIMIT ? OFFSET ?
+            ) r JOIN item ON item.id = r.id ORDER BY \(rankedOrder("r."))
+            """
+        return (sql, StatementArguments(ranked.arguments + [limit, offset]))
+    }
+
+    /// The first `limit` of each item type, in this filter's order within a type, with the number
+    /// of matches of every type (`total`). One pass, so one type with many matches (tracks) can't
+    /// crowd the others out of a page.
+    ///
+    /// The order is computed as columns first: FTS5's `bm25` can't be called inside a window.
+    func selectPerType(limit: Int) -> (sql: String, arguments: StatementArguments) {
+        let ranked = ranked
+        let sql = """
+            SELECT \(Self.itemColumns), r.total FROM (
+                SELECT id, type, ROW_NUMBER() OVER (PARTITION BY type ORDER BY \(rankedOrder())) AS rn, COUNT(*) OVER () AS total
+                FROM (\(ranked.sql))
+            ) r JOIN item ON item.id = r.id WHERE r.rn <= ? ORDER BY r.type, r.rn
+            """
+        return (sql, StatementArguments(ranked.arguments + [limit]))
     }
 
     func count() -> (sql: String, arguments: StatementArguments) {
@@ -162,9 +209,9 @@ struct QueryBuilder {
         if filter.sort.field == .relevance, let words = filter.searchWords {
             addRelevance(words)
         } else if let column {
-            order += ["\(column) IS NULL", "\(column) \(direction)"]
+            order += [("\(column) IS NULL", ""), (column, direction)]
         }
-        order += ["item.sortKey \(filter.sort.field == .title ? direction : "ASC")", "item.id"]
+        order += [("item.sortKey", filter.sort.field == .title ? direction : "ASC"), ("item.id", "")]
     }
 
     /// Tiers: exact title or sort title ("matrix" is exactly "The Matrix", sort title "Matrix"), then
@@ -176,17 +223,17 @@ struct QueryBuilder {
         let all: (String) -> String = { column in
             "(" + words.map { _ in "instr(\(column), ?) > 0" }.joined(separator: " AND ") + ")"
         }
-        order.append("""
+        order.append(("""
             CASE WHEN itemSearch.title = ? OR item.sortKey = ? THEN 0
                  WHEN substr(itemSearch.title, 1, length(?)) = ? OR substr(item.sortKey, 1, length(?)) = ? THEN 1
                  WHEN \(all("itemSearch.title")) THEN 2
                  WHEN \(all("itemSearch.originalTitle")) THEN 3
                  WHEN \(all("itemSearch.people")) THEN 4
                  ELSE 5 END
-            """)
+            """, ""))
         orderArguments += [query, query, query, query, query, query] + words + words + words
         if words.contains(where: { $0.count >= 3 }) {
-            order.append("bm25(itemSearch, 10.0, 8.0, 4.0, 1.0)")
+            order.append(("bm25(itemSearch, 10.0, 8.0, 4.0, 1.0)", ""))
         }
     }
 }

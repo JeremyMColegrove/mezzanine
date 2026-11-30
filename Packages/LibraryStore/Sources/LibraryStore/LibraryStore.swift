@@ -88,6 +88,26 @@ public final class LibraryStore: Sendable {
         }
     }
 
+    /// A page of `items(matching:)` with the number of matches, read in one pass.
+    public func page(matching filter: LibraryFilter, limit: Int = 100, offset: Int = 0) async throws -> ItemPage {
+        let query = QueryBuilder(filter).selectWithTotal(limit: limit, offset: offset)
+        let page = try await writer.read { db in
+            try Self.decodePage(Row.fetchCursor(db, sql: query.sql, arguments: query.arguments))
+        }
+        // Past the last match there are no rows to carry the total.
+        if page.items.isEmpty, offset > 0 { return ItemPage(items: [], total: try await count(matching: filter)) }
+        return page
+    }
+
+    /// The best `limit` matches of each item type (in the filter's order within a type), grouped
+    /// by type, with the number of matches of every type. For search results shown a shelf per kind.
+    public func pagePerType(matching filter: LibraryFilter, limit: Int) async throws -> ItemPage {
+        let query = QueryBuilder(filter).selectPerType(limit: limit)
+        return try await writer.read { db in
+            try Self.decodePage(Row.fetchCursor(db, sql: query.sql, arguments: query.arguments))
+        }
+    }
+
     public func count(matching filter: LibraryFilter) async throws -> Int {
         let query = QueryBuilder(filter).count()
         return try await writer.read { db in try Int.fetchOne(db, sql: query.sql, arguments: query.arguments) ?? 0 }
@@ -219,6 +239,17 @@ public final class LibraryStore: Sendable {
         return items
     }
 
+    /// Rows of `itemColumns` plus `total`.
+    static func decodePage(_ rows: RowCursor) throws -> ItemPage {
+        let decoder = JSONDecoder()
+        var page = ItemPage(items: [], total: 0)
+        while let row = try rows.next() {
+            if page.items.isEmpty { page.total = row["total"] }
+            page.items.append(try decodeItem(row, decoder: decoder))
+        }
+        return page
+    }
+
     /// One row of `QueryBuilder.itemColumns`: the payload with the watch-state columns over it.
     static func decodeItem(_ row: Row, decoder: JSONDecoder) throws -> MediaItem {
         var item = try decoder.decode(MediaItem.self, from: row["payload"] as Data)
@@ -330,5 +361,16 @@ public final class LibraryStore: Sendable {
             DELETE FROM person WHERE NOT EXISTS (SELECT 1 FROM credit WHERE personID = person.id);
             DELETE FROM collection WHERE NOT EXISTS (SELECT 1 FROM itemCollection WHERE collectionID = collection.id);
             """)
+    }
+}
+
+/// Some matches of a filter, and how many there are in all.
+public struct ItemPage: Sendable, Equatable {
+    public var items: [MediaItem]
+    public var total: Int
+
+    public init(items: [MediaItem], total: Int) {
+        self.items = items
+        self.total = total
     }
 }

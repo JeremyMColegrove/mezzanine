@@ -51,6 +51,15 @@ public enum DynamicRangeKind: String, CaseIterable, Sendable, Hashable {
 
 /// Case-, diacritic- and width-insensitive text, as stored in the search index and sort keys.
 enum SearchText {
+    /// The kinds of item in the search index. Episodes and seasons are left out: search finds
+    /// titles, and a show's page lists its episodes.
+    static let indexedTypes: Set<ItemType> = [.movie, .show, .artist, .album, .track]
+
+    /// `indexedTypes` as an SQL list ('album', 'artist', …).
+    static var indexedTypeList: String {
+        indexedTypes.map { "'\($0.rawValue)'" }.sorted().joined(separator: ", ")
+    }
+
     static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }

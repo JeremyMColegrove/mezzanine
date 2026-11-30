@@ -30,6 +30,11 @@ public final class BrowseModel {
 
     private let store: LibraryStore
     private let pageSize: Int
+    /// Search results a shelf per kind: the best this many of each kind, read once (no pages).
+    public let perTypeLimit: Int?
+    /// A search model: reads nothing until there is search text.
+    public let needsSearchText: Bool
+    private var genresLoaded = false
     private var loadedRows = 0
     /// The filter `items` was read with.
     private var loadedFilter: LibraryFilter?
@@ -38,10 +43,13 @@ public final class BrowseModel {
     private var loadingMore = false
     private static let logger = Logger(subsystem: AppLog.subsystem, category: "AppCore.Browse")
 
-    public init(scope: LibraryFilter, store: LibraryStore, pageSize: Int = 120) {
+    public init(scope: LibraryFilter, store: LibraryStore, pageSize: Int = 120, perTypeLimit: Int? = nil,
+                needsSearchText: Bool = false) {
         self.scope = scope
         self.store = store
         self.pageSize = pageSize
+        self.perTypeLimit = perTypeLimit
+        self.needsSearchText = needsSearchText
     }
 
     public var filter: LibraryFilter {
@@ -64,21 +72,37 @@ public final class BrowseModel {
         let filter = filter
         // The same filter again (the cache changed): re-read everything already shown, so a
         // scrolled grid keeps its place. A new filter starts again from the first page.
-        let limit = filter == loadedFilter ? max(pageSize, loadedRows) : pageSize
+        let cacheChanged = filter == loadedFilter
+        let limit = cacheChanged ? max(pageSize, loadedRows) : pageSize
+        if needsSearchText, filter.text == nil {
+            loadedFilter = filter
+            loadedRows = 0
+            seen = []
+            if total != 0 { total = 0 }
+            if !items.isEmpty { items = [] }
+            if !hasLoaded { hasLoaded = true }
+            return
+        }
         do {
-            async let count = store.count(matching: filter)
-            async let page = store.items(matching: filter, limit: limit, offset: 0)
-            let (total, rows) = try await (count, page)
+            // Count and page in one pass over the search index.
+            let page = if let perTypeLimit {
+                try await store.pagePerType(matching: filter, limit: perTypeLimit)
+            } else {
+                try await store.page(matching: filter, limit: limit, offset: 0)
+            }
             guard generation == self.generation else { return }
             loadedFilter = filter
-            loadedRows = rows.count
+            loadedRows = page.items.count
             seen = []
-            let merged = merge(rows)
+            let merged = merge(page.items)
             // Assign only what changed: each assignment redraws the grid.
-            if total != self.total { self.total = total }
+            if page.total != total { total = page.total }
             if merged != items { items = merged }
             if !hasLoaded { hasLoaded = true }
-            if genres.isEmpty || options.genre == nil {
+            // The scope's genres don't depend on the text or the options: read them once, and
+            // again when the cache changes (not while a genre is picked, so the menu holds still).
+            if !genresLoaded || (cacheChanged && options.genre == nil) {
+                genresLoaded = true
                 let found = (try? await store.genres(matching: scope)) ?? []
                 if found != genres { genres = found }
             }
@@ -90,7 +114,7 @@ public final class BrowseModel {
 
     /// Call as items appear: reads the next page when `item` is near the end.
     public func itemAppeared(_ item: MediaItem) async {
-        guard !loadingMore, loadedRows < total,
+        guard perTypeLimit == nil, !loadingMore, loadedRows < total,
               let index = items.lastIndex(where: { $0.id == item.id }), index >= items.count - min(24, max(1, pageSize / 2)) else { return }
         loadingMore = true
         defer { loadingMore = false }
@@ -247,10 +271,28 @@ public extension LibraryFilter {
         return filter
     }
 
-    /// The search screen: titles, not their episodes or tracks (episode search belongs to a show's page).
+    /// The search screen: titles and tracks, not episodes or seasons (a show's page lists its
+    /// episodes; they aren't in the search index).
     static var search: LibraryFilter {
         var filter = LibraryFilter()
-        filter.types = [.movie, .show, .artist, .album]
+        filter.types = [.movie, .show, .artist, .album, .track]
         return filter
+    }
+}
+
+/// How long typing must pause before the results change (owner, M8). Short text waits longer,
+/// since one or two letters match most of a library and are usually on the way to more; Enter
+/// searches at once.
+public enum SearchPause {
+    /// Text this long or longer searches after the short pause.
+    public static let minimumLength = 3
+    public static let short: Duration = .milliseconds(350)
+    public static let long: Duration = .milliseconds(1_500)
+
+    /// nil: change the results now (the text was cleared).
+    public static func delay(for text: String) -> Duration? {
+        let length = text.trimmingCharacters(in: .whitespacesAndNewlines).count
+        if length == 0 { return nil }
+        return length < minimumLength ? long : short
     }
 }

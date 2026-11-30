@@ -234,7 +234,8 @@ struct PosterLink: View {
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
-        NavigationLink(value: Route.item(item.id)) {
+        // A track opens its album until music plays (M9).
+        NavigationLink(value: Route.item(item.type == .track ? item.parentID ?? item.id : item.id)) {
             ItemPoster(item: item)
         }
         .buttonStyle(TileButtonStyle())

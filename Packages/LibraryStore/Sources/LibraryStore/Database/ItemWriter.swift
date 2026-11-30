@@ -89,6 +89,7 @@ struct ItemWriter {
                 .execute(arguments: [id, externalID.provider.rawValue, externalID.value])
         }
 
+        guard SearchText.indexedTypes.contains(item.type) else { return id }
         let people = (item.cast.flatMap { [$0.name, $0.role].compactMap(\.self) } + item.directors + item.writers)
             .joined(separator: "\n")
         try db.cachedStatement(sql: "INSERT INTO itemSearch (rowid, title, originalTitle, people, summary) VALUES (?, ?, ?, ?, ?)")

@@ -8,7 +8,18 @@ enum Schema {
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1", migrate: v1)
+        migrator.registerMigration("v2-search-titles", migrate: v2)
         return migrator
+    }
+
+    /// Search covers titles only (movies, shows, artists, albums, tracks): episodes and seasons
+    /// leave the index, where they were 90% of the rows of a big TV library and slowed every
+    /// search (decisions.md, M8).
+    private static func v2(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM itemSearch WHERE rowid IN (SELECT id FROM item WHERE type NOT IN (\(SearchText.indexedTypeList)));
+            INSERT INTO itemSearch (itemSearch) VALUES ('optimize');
+            """)
     }
 
     private static func v1(_ db: Database) throws {

@@ -624,3 +624,53 @@ picked intelligently, Netflix-style, without rows repeating the same few titles 
 - **One stall is enough in Auto on a slow connection:** a stall over 2 s with the measured speed below what the stream needs (or unknown) steps down at once, also when Auto is turned on mid-stall (its samples only judge a playing stream, so a dry stream stayed stuck). A stall with speed to spare still waits for a second.
 - **Black screen at 20 Mbps:** Plex was converting (H.264 and EAC3 7.1, logged as "Conversion video at …"), but took over 30 s to deliver the first segment; AVPlayer timed out and the session tried MPV, which waited on the same server with nothing on screen. A conversion that times out opening now tries no other engine: by hand the current stream carries on, and Auto leaves that quality alone for 5 minutes.
 - **Limits:** if the two streams need different HDMI audio formats, the receiver may re-lock its sound for a moment; the picture no longer hitches. MPV can't start at a host time or tell its media time: switches involving it cut at once. **To verify on the owner's Apple TV:** the stats overlay's "Last Switch" (e.g. "frame 21134 → 21135, +1.5 ms") and the `PlaybackKit.Quality` log for each climb.
+
+## M7 signed off (owner, 2026-11-29)
+
+The owner marked M7 complete after their pass on Apple TV with their own library: Home rows
+from `HomeRowPlanner`, collections, genre families and blends, Because You Watched, rows that
+scale with the library, and the Auto quality work from the same day. Not done in M7, carried to
+later work if wanted: a See All page per row, and embedding-based "what it's about" rows. Next
+milestone: M8 (search and organizing UI).
+
+## M8: search at scale (owner, 2026-11-29)
+
+Owner: M8 is search performance and bugs, for someone with 10,000 movies and shows; no saved
+smart rows and no collections written to Plex yet. All shows fixed shelves.
+
+- **Measured first** (`SearchScaleTests`, opt-in: `SEARCH_SCALE=1 swift test --package-path
+  Packages/LibraryStore --filter SearchScaleTests`): 7,000 movies, 3,000 shows with 90,000
+  episodes, English-like summaries, on disk as in the app (DatabasePool, WAL). What one search
+  read before, on the M4 Pro: 80 ms for one or two letters, 145 ms for a common word ("the"),
+  50–75 ms for a name or a word. The Apple TV's A15 is roughly 2–3× slower.
+- **Why:** episodes and seasons were 90% of the search index and every search matched and then
+  dropped them; the count and the page each searched the index (two passes); the scope's genres
+  were re-read on every keystroke; the ranking sorted whole rows (JSON payload included) for every
+  match; and an open search page with an empty field read 120 items anyway.
+- **Search covers titles only** (`SearchText.indexedTypes`: movies, shows, artists, albums,
+  tracks). Migration `v2-search-titles` deletes episode and season rows from `itemSearch` and
+  optimizes it; the writer no longer indexes them. A show's page lists its episodes; episode
+  search, if wanted later, needs those rows back (a re-index from the payloads).
+- **One pass per search:** `LibraryStore.page(matching:)` returns the page and `COUNT(*) OVER ()`
+  together. The sort keys (the tier `CASE` and `bm25`) are computed a level down, since FTS5's
+  `bm25` can't be called in a query with a window function, and only IDs are sorted; payloads
+  are read for the rows kept.
+- **All: the best 30 of each kind** in one query (`pagePerType`, `ROW_NUMBER() OVER (PARTITION
+  BY type …)`), so a large music library's tracks can't push the movies out of the first page.
+  No pages in All; a single kind (Movies, TV Shows, Music) is a grid with pages as before.
+- **Fixed shelf order in All** (owner): Movies, TV Shows, Artists, Albums, Tracks; empty kinds
+  hidden. Before, shelves were ordered by each kind's best match and moved while typing.
+- **Tracks are searched** (All and Music). A track's tile is square, captioned with its artist,
+  and opens its album until music plays (M9). It shows the artist's picture when it has none of
+  its own; **to verify on the owner's server:** whether track listings carry `thumb`.
+- **Typing (owner):** from three characters results follow a 350 ms pause; one or two characters
+  wait 1.5 s (they match most of a library and are usually on the way to more), so short titles
+  like *Up* still come up. Enter (TV keyboard, iPhone, Mac field) searches at once. `SearchPause`.
+- **Genres** are read once per scope and again when the cache changes, not on every keystroke.
+- **Fixed:** a scope picked during the typing pause got the old text (the pause's task wrote the
+  text to the scopes as they were when typing started). The owner's report of the text resetting
+  on All → Movies couldn't be reproduced; this was the only path found that loses it.
+- **After**, same library and machine, 3+ characters: All 2–6 ms for a name or a specific word,
+  34–42 ms for a name on half the library, 60 ms for "the" (ranking 10,000 matches: about 18 ms
+  for the tiers, 14 ms for `bm25`; kept, since dropping `bm25` would worsen every ordinary search
+  to save time on a word that is passed through while typing). One kind (Movies): at most 38 ms.

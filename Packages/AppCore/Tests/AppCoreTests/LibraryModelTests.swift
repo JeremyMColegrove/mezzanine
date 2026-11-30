@@ -293,6 +293,40 @@ import Testing
         model.searchText = "alien"
         #expect(await eventually { model.items.count == 2 })
     }
+
+    @Test func aSearchModelReadsNothingWithoutText() async throws {
+        let store = try LibraryStore.inMemory()
+        _ = try await LibrarySync(store: store).sync(FakeLibraryServer(movies: ["Alien", "Aliens", "Brazil"]))
+        let model = BrowseModel(scope: .search, store: store, needsSearchText: true)
+        await model.reload()
+        #expect(model.hasLoaded && model.items.isEmpty && model.total == 0)
+        #expect(model.isCurrent)
+        model.searchText = "alien"
+        #expect(await eventually { model.items.count == 2 && model.total == 2 })
+        model.searchText = ""
+        #expect(await eventually { model.items.isEmpty })
+    }
+
+    @Test func perTypeReadsTheBestOfEachKindWithoutPages() async throws {
+        let store = try LibraryStore.inMemory()
+        _ = try await LibrarySync(store: store).sync(FakeLibraryServer(movies: (1...12).map { "Alien \($0)" }))
+        let model = BrowseModel(scope: .search, store: store, pageSize: 4, perTypeLimit: 5, needsSearchText: true)
+        model.searchText = "alien"
+        #expect(await eventually { model.items.count == 5 })
+        #expect(model.total == 12)
+        await model.itemAppeared(model.items[4])
+        #expect(model.items.count == 5)
+    }
+
+    @Test func searchPauses() {
+        #expect(SearchPause.delay(for: "") == nil)
+        #expect(SearchPause.delay(for: "   ") == nil)
+        #expect(SearchPause.delay(for: "u") == SearchPause.long)
+        #expect(SearchPause.delay(for: " up ") == SearchPause.long)
+        #expect(SearchPause.delay(for: "her") == SearchPause.short)
+        #expect(SearchPause.delay(for: "a b") == SearchPause.short)
+        #expect(SearchPause.long == .milliseconds(1_500) && SearchPause.short == .milliseconds(350))
+    }
 }
 
 @Suite struct ItemTextTests {

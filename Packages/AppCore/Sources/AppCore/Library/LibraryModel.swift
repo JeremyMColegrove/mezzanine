@@ -283,9 +283,10 @@ public final class LibraryModel {
     }
 
     /// The grid for a library scope, kept for the session (`key` names the scope).
-    public func browseModel(_ key: String, scope: @autoclosure () -> LibraryFilter) -> BrowseModel {
+    public func browseModel(_ key: String, scope: @autoclosure () -> LibraryFilter, perTypeLimit: Int? = nil,
+                            needsSearchText: Bool = false) -> BrowseModel {
         if let model = browseModels[key] { return model }
-        let model = BrowseModel(scope: scope(), store: store)
+        let model = BrowseModel(scope: scope(), store: store, perTypeLimit: perTypeLimit, needsSearchText: needsSearchText)
         browseModels[key] = model
         return model
     }

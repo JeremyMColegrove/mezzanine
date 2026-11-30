@@ -197,8 +197,8 @@ Starts once M5 is signed off. It comes before M6 so the tvOS screens are built o
 
 ### Later milestones (do not start in this run)
 - **M6 — tvOS app (done, signed off 2026-11-29):** the tvOS-only work on top of M5.5's screens: Top Shelf extension, Siri Remote gestures, display-criteria matching (frame rate and dynamic range), cache-purge resilience, and tvOS playback hardening.
-- **M7 — Netflix-style home:** fills the M5.5 home layout. Genre and decade rows, collections, "Because you watched". No TMDB (owner, 2026-11-29): only what Plex provides.
-- **M8 — Search and organizing UI:** instant search screen, saved smart rows, custom collections written back to Plex.
+- **M7 — Netflix-style home (done, signed off 2026-11-29):** fills the M5.5 home layout. Genre and decade rows, collections, "Because you watched". No TMDB (owner, 2026-11-29): only what Plex provides.
+- **M8 — Search performance and fixes (owner, 2026-11-29: narrowed from "search and organizing UI"):** search fast at 10,000 movies and shows, a fixed shelf order for All, tracks in search. Saved smart rows and custom collections written back to Plex are not wanted yet.
 - **M9 — Music:** artists, albums, playlists, queue, background playback, Now Playing and media keys, gapless playback. The Music tab gets its own home laid out for music (owner, 2026-11-29): square album rows, round artists, Recently Played, from `HomeRowPlanner` with `includesMusic`; music stays off the video Home.
 - **M10 — CloudKit sync** of `SettingsStore`; iPad layouts, and any iPhone polish left after M5.5.
 
