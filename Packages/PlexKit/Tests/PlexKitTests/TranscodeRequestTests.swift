@@ -45,4 +45,33 @@ import Testing
         #expect(StreamQuality.choices(forFileBitrate: 10_000).first == .original)
         #expect(StreamQuality.choices(forFileBitrate: nil).count == StreamQuality.ladder.count)
     }
+
+    @Test func theChosenStreamsAreSelectedOnThePartFirst() throws {
+        let request = TranscodeRequest(item: ItemID(serverID: "m", key: "1"), versionIndex: 0, partID: "55",
+                                       quality: StreamQuality(maxBitrate: 2_000, maxHeight: 720), audioStreamID: "77", subtitleStreamID: "9")
+        let items = try #require(PlexServerAPI.streamSelectionQuery(request))
+        let q = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
+        #expect(q == ["audioStreamID": "77", "subtitleStreamID": "9", "allParts": "1"])
+        let none = TranscodeRequest(item: ItemID(serverID: "m", key: "1"), versionIndex: 0, partID: "55",
+                                    quality: StreamQuality(maxBitrate: 2_000, maxHeight: 720), audioStreamID: nil, subtitleStreamID: nil)
+        #expect(PlexServerAPI.streamSelectionQuery(none) == nil, "nothing to select: the part is left alone")
+    }
+
+    @Test func audioIsConvertedToDolbyDigitalPlusOnly() {
+        // Plex picks AAC whenever it is listed, whatever the order (verified 2026-11-29).
+        #expect(PlexServerAPI.profileExtra.contains("audioCodec=eac3)"))
+        #expect(!PlexServerAPI.profileExtra.contains("aac"))
+    }
+
+    @Test func aPlusInTheQueryIsSentEncoded() throws {
+        let url = URL(string: "https://plex.test")!.plexURL(path: "/x", query: [URLQueryItem(name: "e", value: "a(b=1)+c(d=2)")])
+        let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery)
+        #expect(query.contains("%2B") && !query.contains("+"))
+        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "a(b=1)+c(d=2)")
+    }
+
+    @Test func theDecisionsAudioIsReadForTheLog() {
+        let json = #"{"MediaContainer":{"Metadata":[{"Media":[{"Part":[{"Stream":[{"streamType":1,"codec":"h264"},{"streamType":2,"id":77,"codec":"eac3","channels":6,"decision":"copy"}]}]}]}]}}"#
+        #expect(PlexServerAPI.decidedAudio(in: Data(json.utf8)) == "stream 77 eac3 6ch copy")
+    }
 }

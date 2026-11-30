@@ -417,6 +417,11 @@ public final class PlaybackSession {
             })
         guard let plan = opened.plan else { throw SessionError.noPlayableVersion }
         if keepCurrent {
+            // The chosen audio before it is heard (`adopt` selects it again: no change then); the
+            // engine opens on the file's default track, which may be another one.
+            if let audio = plan.audio.flatMap({ audio in audioStreams.first { $0.id == audio.streamID } }) {
+                selectAudioTrack(audio, on: player)
+            }
             // Its picture stays under the playing one meanwhile, so the swap shows no gap.
             do {
                 try await catchUp(player, with: self.player, openedAt: position)
@@ -429,7 +434,7 @@ public final class PlaybackSession {
         loadingPlayer = nil
         if keepCurrent {
             stopObserving()
-            self.player?.stop()
+            if let old = self.player { takeOver(from: old, by: player) }
         }
         playbackSessionID = source.playSessionID
         await adopt(player, plan: plan, part: part, subtitleOffset: subtitleOffset)
@@ -443,28 +448,51 @@ public final class PlaybackSession {
     }
 
     /// A quality switch: `current` played on while `next` opened at `position`, so `next` is now
-    /// behind it. Moves `next` a little ahead of `current` and returns once `current` reaches that
-    /// point, so the swap carries on from this moment rather than jumping back to when the switch
-    /// began. Paused, `next` just moves to `current`'s position.
+    /// behind it. Moves `next` a little ahead of `current`, waits (on `current`'s own clock) for
+    /// `current` to reach that point, then starts `next` underneath it, muted, and gets it in step
+    /// (`QualitySwitcher.getInStep`): the swap (`takeOver`) carries on from this moment, to the
+    /// frame, rather than jumping back to when the switch began or freezing while `next` starts.
+    /// Paused, `next` just moves to `current`'s position.
     private func catchUp(_ next: any PlayerAdapter, with current: (any PlayerAdapter)?,
                          openedAt position: TimeInterval) async throws {
         guard let current, current !== next else {
             Self.logger.info("Quality switch: no playing stream to catch up with")
             return
         }
-        Self.logger.info("Quality switch: opened at \(position, format: .fixed(precision: 2)) s; playing stream at \(current.currentTime, format: .fixed(precision: 2)) s, \(String(describing: current.state), privacy: .public)")
+        Self.logger.info("Quality switch: opened at \(position, format: .fixed(precision: 2)) s; playing stream at \(current.preciseTime, format: .fixed(precision: 2)) s, \(String(describing: current.state), privacy: .public)")
         guard current.state == .playing else {
-            if abs(current.currentTime - position) > 0.25 { await next.seek(to: current.currentTime) }
+            if abs(current.preciseTime - next.currentTime) > 0.001 { await next.seek(to: current.preciseTime) }
             return
         }
-        guard current.currentTime > position + 0.25 else { return }
-        let target = try await QualitySwitcher.meetAhead(next, of: current)
+        var target = next.currentTime
+        if current.preciseTime > target - 0.25 {
+            target = try await QualitySwitcher.meetAhead(next, of: current)
+        }
+        await next.prepareToPlay()
+        try Task.checkCancellation()
         // The current stream holds back its read-ahead during a switch, so its buffer reaches the
         // target; if it stalls first, the swap happens then (a short jump).
-        while current.state == .playing, case let remaining = target - current.currentTime, remaining > 0.02 {
-            try await Task.sleep(for: .seconds(min(0.25, remaining)))
+        while current.state == .playing, case let remaining = target - current.preciseTime, remaining > 0.002 {
+            try await Task.sleep(until: .now + .seconds(min(0.25, remaining)), tolerance: .zero)
         }
-        Self.logger.info("Quality switch: swapping with the playing stream at \(current.currentTime, format: .fixed(precision: 2)) s (\(String(describing: current.state), privacy: .public)), new stream at \(next.currentTime, format: .fixed(precision: 2)) s")
+        if current.state == .playing {
+            let drift = await QualitySwitcher.getInStep(next, with: current) { !Task.isCancelled }
+            try Task.checkCancellation()
+            QualitySwitcher.logHandover(drift)
+        } else if current.state == .paused {
+            // Paused while waiting: the new stream waits paused where the old one stopped.
+            if abs(current.preciseTime - next.currentTime) > 0.001 { await next.seek(to: current.preciseTime) }
+        }
+        Self.logger.info("Quality switch: swapping with the playing stream at \(current.preciseTime, format: .fixed(precision: 3)) s (\(String(describing: current.state), privacy: .public)), new stream at \(next.preciseTime, format: .fixed(precision: 3)) s")
+    }
+
+    /// `next` takes over from `old` after a reopen: sound in this instant, picture as soon as the
+    /// view puts its layer on top. `old` plays on silent until then (`retire`): stopped now, its
+    /// layer would go black over the new one for a frame.
+    private func takeOver(from old: any PlayerAdapter, by next: any PlayerAdapter) {
+        next.setHandoverMuted(false)
+        _ = next.setCatchUpRate(1)
+        retire(old, transcode: nil)
     }
 
     /// Makes `player` the session's player and applies the plan's tracks.
@@ -602,7 +630,7 @@ public final class PlaybackSession {
         guard let detail, let version, let part,
               let versionIndex = detail.item.media.firstIndex(of: version),
               let partIndex = version.parts.firstIndex(of: part) else { throw SessionError.noPlayableVersion }
-        return TranscodeRequest(item: detail.item.id, versionIndex: versionIndex, partIndex: partIndex, quality: quality,
+        return TranscodeRequest(item: detail.item.id, versionIndex: versionIndex, partIndex: partIndex, partID: part.id, quality: quality,
                                 audioStreamID: audio?.id, subtitleStreamID: subtitle?.id, offset: position)
     }
 
@@ -671,7 +699,7 @@ public final class PlaybackSession {
         loadingPlayer = nil
         stopObserving()
         let previousTranscode = swapTranscode(source)   // first: the stopped player forgets its TV mode
-        previousPlayer?.stop()
+        if let previousPlayer { takeOver(from: previousPlayer, by: candidate) }
         playbackSessionID = source.playSessionID
         self.player = candidate
         self.engine = engine
@@ -923,6 +951,7 @@ public final class PlaybackSession {
 
 extension PlaybackSession: QualitySwitchHost {
     func reopen(at quality: StreamQuality, from position: TimeInterval) async throws {
+        let old = player
         if quality.isOriginal {
             guard let facts, let player else { return }
             let selection = currentSelection
@@ -932,7 +961,9 @@ extension PlaybackSession: QualitySwitchHost {
         } else {
             try await openTranscoded(quality, at: position, audio: selectedAudio, subtitle: selectedSubtitle)
         }
-        self.player?.play()
+        // Normally playing already (it got in step underneath the old one); a viewer who paused
+        // stays paused.
+        if old?.state != .paused, self.player?.state != .playing { self.player?.play() }
     }
 
     func openStandby(_ quality: StreamQuality, at position: TimeInterval,

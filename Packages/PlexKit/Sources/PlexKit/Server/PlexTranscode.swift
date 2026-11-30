@@ -1,19 +1,68 @@
 import Foundation
 import MediaCore
+import os
+
+private let transcodeLogger = Logger(subsystem: AppLog.subsystem, category: "PlexKit.Transcode")
 
 /// Plex's universal transcoder as the bandwidth fallback: HLS with H.264 video.
 ///
 /// Verified on the owner's server (2026-11-28): the decision and start calls with this query.
 /// Verified too: `offset` (whole-file playlist, conversion starts there), seeking in the playlist
 /// (player time stays file time), stop. Still unverified: `subtitles=burn` with `subtitleStreamID`,
-/// and `audioStreamID`.
+/// and the stream selection on the part (`selectStreams`) and audio profile (`profileExtra`): the
+/// log line "Conversion audio: …" shows what the server decided.
 extension PlexServerAPI {
     func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource {
         let session = UUID().uuidString
+        await selectStreams(for: request)
         let query = Self.transcodeQuery(request, session: session, client: http.client, local: connection.kind == .local)
         // The decision call refuses up front (with a status) what the start call would fail on silently.
-        _ = try await http.data(for: Endpoint.request(self, "/video/:/transcode/universal/decision", query))
+        let decision = try await http.data(for: Endpoint.request(self, "/video/:/transcode/universal/decision", query))
+        if let audio = Self.decidedAudio(in: decision) {
+            transcodeLogger.info("Conversion audio: \(audio, privacy: .public)")
+        }
         return PlaybackSource(url: url(path: "/video/:/transcode/universal/start.m3u8", query: query), playSessionID: session)
+    }
+
+    /// The transcoder converts the streams *selected on the part* (the server's per-user choice,
+    /// as Plex's own clients set it), not an `audioStreamID` in the query: without this the
+    /// conversion plays whatever track the server has selected (often the file's first, another
+    /// language or a stereo commentary) instead of the one playing. Best effort: a failure is
+    /// logged and the conversion goes ahead.
+    func selectStreams(for request: TranscodeRequest) async {
+        guard let partID = request.partID, let query = Self.streamSelectionQuery(request) else { return }
+        var put = Endpoint.request(self, "/library/parts/\(partID)", query)
+        put.method = .put
+        do {
+            _ = try await http.data(for: put)
+        } catch {
+            transcodeLogger.error("Couldn't select the conversion's streams: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    static func streamSelectionQuery(_ request: TranscodeRequest) -> [URLQueryItem]? {
+        var items: [URLQueryItem] = []
+        if let audio = request.audioStreamID { items.append(URLQueryItem(name: "audioStreamID", value: audio)) }
+        if let subtitle = request.subtitleStreamID { items.append(URLQueryItem(name: "subtitleStreamID", value: subtitle)) }
+        guard !items.isEmpty else { return nil }
+        return items + [URLQueryItem(name: "allParts", value: "1")]
+    }
+
+    /// The audio stream the decision settled on ("eac3 6ch copy"), for the log: how to check that
+    /// a conversion keeps the original's channels.
+    static func decidedAudio(in data: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let container = root["MediaContainer"] as? [String: Any],
+              let metadata = (container["Metadata"] as? [[String: Any]])?.first,
+              let media = (metadata["Media"] as? [[String: Any]])?.first,
+              let part = (media["Part"] as? [[String: Any]])?.first,
+              let streams = part["Stream"] as? [[String: Any]],
+              let audio = streams.first(where: { ($0["streamType"] as? Int) == 2 }) else { return nil }
+        let codec = audio["codec"] as? String ?? "?"
+        let channels = (audio["channels"] as? Int).map { "\($0)ch" } ?? "?ch"
+        let decision = audio["decision"] as? String ?? "?"
+        let id = (audio["id"] as? Int).map(String.init) ?? "?"
+        return "stream \(id) \(codec) \(channels) \(decision)"
     }
 
     func stopTranscode(_ source: PlaybackSource) async {
@@ -57,10 +106,21 @@ extension PlexServerAPI {
             // Verified 2026-11-28 (PMS 1.43.6): without a profile Plex knows for this client (it has none
             // for "Mezzanine" on "macOS"), every decision and start request is refused with HTTP 400.
             ("X-Plex-Client-Profile-Name", "Generic"),
-            ("X-Plex-Client-Profile-Extra",
-             "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac,ac3,eac3)"),
+            // Audio: Dolby Digital Plus only (`profileExtra`).
+            ("X-Plex-Client-Profile-Extra", Self.profileExtra),
         ]
         items.removeAll { $0.1 == nil }
         return items.map { URLQueryItem(name: $0.0, value: $0.1) }
     }
+
+    /// The conversion's audio is Dolby Digital Plus, with the file's channels (up to 5.1).
+    ///
+    /// Verified on the owner's server (2026-11-29, EAC3 5.1 file): with `audioCodec=aac,ac3,eac3`
+    /// (and with eac3 listed first, or added by `append-transcode-target-codec`) Plex re-encoded the
+    /// audio to AAC 6ch, so a quality switch went from a Dolby bitstream (decoded by the receiver,
+    /// with the track's dialogue normalisation) to multichannel PCM: another format on the
+    /// receiver and another loudness. Whenever AAC is listed Plex picks it; with eac3 alone it
+    /// converts to EAC3 6ch, the original's format. A 7.1 track still becomes 5.1 (EAC3's most).
+    static let profileExtra =
+        "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=eac3)"
 }

@@ -33,6 +33,9 @@ extension URL {
         let joined = relative.isEmpty ? self : appending(path: relative)
         guard !query.isEmpty, var components = URLComponents(url: joined, resolvingAgainstBaseURL: false) else { return joined }
         components.queryItems = query
+        // `URLComponents` leaves `+` as is, which servers read as a space: Plex's profile
+        // directives are joined by a literal `+`.
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         // Only nil for invalid components, which `joined` (a valid URL) can't produce.
         return components.url ?? joined
     }

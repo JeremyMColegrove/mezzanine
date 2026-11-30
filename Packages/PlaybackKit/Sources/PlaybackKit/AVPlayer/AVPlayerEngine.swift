@@ -309,7 +309,9 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     public func seek(to time: TimeInterval) async {
         guard item != nil else { return }
         cancelScheduledSubtitles()
-        let target = CMTime(seconds: max(0, time), preferredTimescale: 600)
+        // 90 kHz, the MPEG clock: 600 can't hold 23.976 fps frame times (1001/24000 s) exactly, so a
+        // target on a frame boundary could round onto the frame before.
+        let target = CMTime(seconds: max(0, time), preferredTimescale: 90_000)
         await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         currentTime = player.currentTime().seconds
         if state == .ended { state = .paused }

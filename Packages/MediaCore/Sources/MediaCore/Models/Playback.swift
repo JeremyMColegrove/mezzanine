@@ -78,6 +78,9 @@ public struct TranscodeRequest: Sendable, Equatable {
     /// The version's position in `MediaItem.media`.
     public let versionIndex: Int
     public let partIndex: Int
+    /// The part's backend ID: the server converts the streams selected on the part, so the chosen
+    /// ones are selected there first (`audioStreamID`, `subtitleStreamID`).
+    public let partID: String?
     public let quality: StreamQuality
     public let audioStreamID: String?
     /// Burned into the picture; nil: none.
@@ -86,9 +89,10 @@ public struct TranscodeRequest: Sendable, Equatable {
     /// The stream still covers the whole file, so player time is file time.
     public let offset: TimeInterval
 
-    public init(item: ItemID, versionIndex: Int, partIndex: Int = 0, quality: StreamQuality, audioStreamID: String?,
-                subtitleStreamID: String?, offset: TimeInterval = 0) {
+    public init(item: ItemID, versionIndex: Int, partIndex: Int = 0, partID: String? = nil, quality: StreamQuality,
+                audioStreamID: String?, subtitleStreamID: String?, offset: TimeInterval = 0) {
         self.offset = max(0, offset)
+        self.partID = partID
         self.item = item
         self.versionIndex = versionIndex
         self.partIndex = partIndex
