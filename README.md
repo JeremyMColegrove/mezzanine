@@ -1,10 +1,52 @@
 # Streamarr
 
-A native media-server client for macOS and tvOS (iOS later). Plex now; other backends (e.g. Jellyfin) plug in as adapters. See `SCAFFOLD_INSTRUCTIONS.md` for the brief.
+A native Plex client for Apple TV, Mac and iPhone, built for people who care how their library looks and sounds.
 
-## Setup
+## Why
 
-Requires Xcode 27 with the tvOS platform installed, plus `brew install xcodegen ffmpeg`.
+People are using AI to build Photoshop clones overnight. Meanwhile, if you're a video enthusiast with a
+library you've carefully built, you still have two choices for quality playback: Plex or Infuse.
+Streamarr is a third option. It's for anyone with Apple devices and a Plex server who wants a premium,
+high-quality experience without compromise. Plex is first; more servers are coming.
+
+## What makes it good
+
+- **Highest-quality playback.** It plays the original file by default. Dolby Vision (including profile 7,
+  converted on the device), HDR10 and HLG are supported, audio is decoded losslessly, and the TV switches to
+  the film's frame rate and dynamic range.
+- **Our own playback engine.** It decodes with VideoToolbox and draws PGS, VobSub and styled ASS subtitles
+  itself. AVPlayer and libmpv are there as fallbacks, so nearly any file plays.
+- **Native Apple TV.** It uses real tvOS focus, Liquid Glass, Siri Remote scrubbing and Top Shelf, and
+  feels like an Apple app, not a web view in a frame.
+- **Fast.** Your library is cached locally, so it opens instantly and search works offline. The player
+  controls stay smooth during 4K playback.
+- **Simple.** Sign in once with a link code. Every server on your account is merged into one library,
+  so there's no server picker and nothing to configure.
+- **The details.** Skip intro and credits, a next-episode countdown, audio and subtitles remembered for each
+  series, scrubbing thumbnails, a sleep timer, Plex Home users, and watch progress that syncs with the official
+  Plex apps.
+- **Music (coming in M9).** Gapless, lossless music playback with its own home screen for albums and artists.
+
+## Roadmap
+
+| Milestone | Feature | Status |
+| --- | --- | --- |
+| M0–M3 | Foundations: Plex integration, local library cache and search, playback engines | ✅ Done |
+| M4–M5 | Mac app: player, skip intro/credits, remembered tracks, thumbnails, Plex Home, auto quality | ✅ Done |
+| M5.5 | Shared redesign across Apple TV, Mac and iPhone | ✅ Done |
+| M6 | Apple TV app: Top Shelf, frame rate and HDR matching, playback hardening | ✅ Done |
+| M7 | Netflix-style home: genre and decade rows, collections, "Because you watched" | 🚧 In progress |
+| M8 | Instant search, saved smart rows, custom collections | ⏳ Not yet completed |
+| M9 | Music playback: artists, albums, playlists, gapless, Now Playing | ⏳ Not yet completed |
+| M10 | iCloud settings sync, iPad layouts | ⏳ Not yet completed |
+| Later | More servers (e.g. Jellyfin) | ⏳ Not yet completed |
+
+## Contributing
+
+Issues and pull requests are welcome. For anything large, please open an issue first so we can talk it
+through.
+
+Requires Xcode 27 with the tvOS platform, plus `brew install xcodegen ffmpeg`.
 
 ```sh
 xcodegen generate              # creates Streamarr.xcodeproj from project.yml
@@ -12,33 +54,20 @@ xcodegen generate              # creates Streamarr.xcodeproj from project.yml
 ./scripts/test.sh              # builds every package for macOS/tvOS/iOS and runs all tests
 ```
 
-Optional: copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` for your signing team.
+Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` to set your signing team. To run the Plex
+integration tests, run the Debug Mac app once and sign in, and the tests reuse that sign-in. The
+architecture and the reasons behind it are in [`docs/`](docs/). Start with
+[`decisions.md`](docs/decisions.md) and [`playback-architecture.md`](docs/playback-architecture.md).
 
-### Integration tests against your Plex account
+The code is split into Swift packages. `MediaCore` holds the models, `PlexKit` is the only module that
+knows Plex, and `PlaybackKit` holds the engines. Adding another backend, such as Jellyfin, means adding
+a new package next to `PlexKit`.
 
-Run the Mac app from Xcode (Debug) and sign in once. Debug builds share that sign-in with the tests
-through `~/Library/Application Support/StreamarrDev/session.json`; after that, `./scripts/test.sh`
-also runs the Plex integration tests. Re-record fixtures with
-`RECORD=1 swift test --package-path Packages/PlexKit --filter PlexIntegrationTests`.
+## About me
 
-## Layout
-
-- `Apps/MacApp`, `Apps/TVApp`: app targets (thin; platform layouts only)
-- `Packages/MediaCore`: the app's own models, errors and backend protocols (`AccountProvider`, `MediaServerBackend`); knows no server API
-- `Packages/PlexKit`: the Plex backend, mapping Plex's API into MediaCore; the only module that knows Plex
-- `Packages/LibraryStore`: GRDB cache, sync, FTS5 search
-- `Packages/PlaybackKit`: `PlayerAdapter`, AVPlayer and libmpv engines
-- `Packages/AppCore`: view models, navigation, settings; `Composition/` is the one place that picks a backend
-- `Packages/DesignSystem`: shared SwiftUI components
-- `Fixtures/plex`: recorded, scrubbed Plex responses (wire format, for PlexKit tests only)
-- `Fixtures/canonical`: what those responses must map to in MediaCore's models; other modules' tests use these
-- `docs/`: API notes, decisions, licences
-
-### Adding a backend
-
-1. A new package (e.g. `JellyfinKit`) depending only on MediaCore, with internal DTOs mapped into MediaCore's models, and a public `AccountProvider`.
-2. Record its responses into `Fixtures/<backend>/`, and test that they map to the files in `Fixtures/canonical/` (see `PlexKitTests/CanonicalMappingTests`).
-3. Add its provider in `AppCore/Composition/` and an import exception in `scripts/lint-boundaries.sh`.
+I'm a full-time software engineer. I built Streamarr with Claude as a pair programmer: I set the
+direction, made the product and design calls, reviewed every change, and tested the results on my own
+Apple TV, Mac and iPhone. It's the app I wanted for my own library.
 
 ## License
 
