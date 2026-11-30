@@ -361,7 +361,10 @@ enum SettingsChoice: Hashable {
             [Option(id: "", title: "File default")] + Self.languages
         case .subtitleLanguage:
             [Option(id: "", title: "None")] + Self.languages
-        case .hideControls: AppSettings.controlsHideDelays.map { Option(id: "\($0)", title: "\($0) seconds") }
+        case .hideControls:
+            AppSettings.controlsHideDelays.map {
+                Option(id: "\($0)", title: $0 == AppSettings.neverHideControls ? "Never" : "\($0) seconds")
+            }
         case .subtitleMode: SubtitleMode.allCases.map { Option(id: $0.rawValue, title: $0.title) }
         case .subtitleSize: SubtitleStyle.Size.allCases.map { Option(id: $0.rawValue, title: $0.title) }
         case .subtitleColor: SubtitleStyle.Color.allCases.map { Option(id: $0.rawValue, title: $0.title) }

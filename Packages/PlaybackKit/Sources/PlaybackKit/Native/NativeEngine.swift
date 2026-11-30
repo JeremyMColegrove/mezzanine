@@ -165,7 +165,7 @@ public final class NativeEngine: PlayerAdapter {
         subtitles.pipeline = pipeline
         let info: NativePipeline.OpenInfo
         do {
-            info = try await ResumeOnce<NativePipeline.OpenInfo>.wait(timeout: Timeouts.load + .seconds(5),
+            info = try await ResumeOnce<NativePipeline.OpenInfo>.wait(timeout: Timeouts.load(for: source).map { $0 + .seconds(5) },
                                                                        timeoutError: .openTimedOut) { once in
                 openWaiter = once
                 pipeline.start(url: source.source.url, headers: source.source.headers) { info in NativeTracks.defaultAudio(info) }

@@ -38,6 +38,9 @@ public final class PlaybackSession {
         public var audioTrack: TrackHint?
         /// The subtitle remembered for this item or series (subtitles on): wins over the automatic choice.
         public var subtitleTrack: TrackHint?
+        /// The system's accessibility media preferences (`PlaybackPreferences.prefersSDH`, `.prefersAudioDescription`).
+        public var prefersSDH = false
+        public var prefersAudioDescription = false
 
         public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, subtitleMode: SubtitleMode = .always,
                     subtitleOffset: Double = 0, autoSkip: Set<Marker.Kind> = [], autoplayNext: Bool = false,
@@ -298,7 +301,9 @@ public final class PlaybackSession {
         self.facts = facts
         plannerPreferences = PlaybackPreferences(audioLanguage: preferences.audioLanguage,
                                                  subtitleLanguage: preferences.subtitleLanguage,
-                                                 subtitleMode: preferences.subtitleMode)
+                                                 subtitleMode: preferences.subtitleMode,
+                                                 prefersSDH: preferences.prefersSDH,
+                                                 prefersAudioDescription: preferences.prefersAudioDescription)
         var selection = Self.remembered(preferences, audio: audioStreams, subtitles: part.streams.filter { $0.kind == .subtitle })
         var plan = PlaybackPlanner.plan(facts, environment: environment, preferences: plannerPreferences, choice: selection)
         if case .stream = selection.subtitle, plan.subtitles.streamID == nil {
@@ -696,7 +701,7 @@ public final class PlaybackSession {
             guard !engines.isEmpty else { throw SessionError.playback(.unsupported("no engine for a converted stream")) }
             let (player, attempt) = try await attempts.open(
                 EngineAttempts.Attempt(engine: engines.removeFirst()), startAt: position,
-                source: { _ in PlayerSource(source: opened, videoAspectRatio: videoAspectRatio) },
+                source: { _ in PlayerSource(source: opened, videoAspectRatio: videoAspectRatio, isServerConversion: true) },
                 willLoad: { player, _ in
                     candidate = player
                     loadingPlayer = player
@@ -1064,7 +1069,8 @@ extension PlaybackSession: QualitySwitchHost {
             let sidecars = quality.isOriginal ? sidecars(for: part) : []
             let (next, opened) = try await attempts.open(
                 first, startAt: position,
-                source: { PlayerSource(source: source, sidecarSubtitles: sidecars, plan: $0.plan, videoAspectRatio: videoAspectRatio) },
+                source: { PlayerSource(source: source, sidecarSubtitles: sidecars, plan: $0.plan, videoAspectRatio: videoAspectRatio,
+                                       isServerConversion: transcode != nil) },
                 willLoad: { player, _ in
                     standby = player
                     created(player)

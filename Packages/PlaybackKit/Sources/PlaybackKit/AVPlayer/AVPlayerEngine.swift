@@ -148,6 +148,8 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     }()
 
     private var item: AVPlayerItem?
+    /// The load waiting for its item to be ready; `stop()` ends it.
+    private var opening: ResumeOnce<Void>?
     private var audibleGroup: AVMediaSelectionGroup?
     private var legibleGroup: AVMediaSelectionGroup?
     private var audioOptions: [TrackID: AVMediaSelectionOption] = [:]
@@ -210,7 +212,7 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
 
         var loadedChapters: [Chapter] = []
         do {
-            try await waitUntilReady(item)
+            try await waitUntilReady(item, timeout: Timeouts.load(for: source))
             let loadedDuration = try await asset.load(.duration).seconds
             duration = loadedDuration.isFinite ? loadedDuration : nil
             audibleGroup = try await asset.loadMediaSelectionGroup(for: .audible)
@@ -218,6 +220,8 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
             loadedChapters = await Self.chapters(of: asset, duration: duration)
         } catch let error as PlaybackError {
             throw fail(error)
+        } catch is CancellationError {
+            throw CancellationError()   // stopped or replaced while loading: not an engine failure
         } catch {
             throw fail(.cannotOpen(error.localizedDescription))
         }
@@ -238,10 +242,15 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
         state = .paused
     }
 
-    private func waitUntilReady(_ item: AVPlayerItem) async throws {
+    /// `timeout` nil: as long as the item takes to be ready or to fail (a server conversion).
+    private func waitUntilReady(_ item: AVPlayerItem, timeout: Duration?) async throws {
         var observation: NSKeyValueObservation?
-        defer { observation?.invalidate() }
-        try await ResumeOnce<Void>.wait(timeout: Timeouts.load, timeoutError: .openTimedOut) { once in
+        defer {
+            observation?.invalidate()
+            opening = nil
+        }
+        try await ResumeOnce<Void>.wait(timeout: timeout, timeoutError: .openTimedOut) { once in
+            opening = once
             observation = item.observe(\.status, options: [.initial, .new]) { item, _ in
                 let status = item.status
                 let message = item.error?.localizedDescription ?? "unknown error"
@@ -373,6 +382,9 @@ public final class AVPlayerEngine: NSObject, PlayerAdapter {
     }
 
     public func stop() {
+        // A load still waiting for its item ends now (it has no deadline for a server conversion).
+        opening?.resume(throwing: CancellationError())
+        opening = nil
         player.pause()
         player.volume = 1
         player.automaticallyWaitsToMinimizeStalling = true

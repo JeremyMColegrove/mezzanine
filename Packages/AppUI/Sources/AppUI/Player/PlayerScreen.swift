@@ -40,6 +40,8 @@ struct PlayerScreen: View {
     /// remote's own select), and the second must not pause again.
     @State private var lastCommit = Date.distantPast
     @Environment(\.metrics) private var metrics
+    /// VoiceOver on: the controls never hide by themselves (they would vanish mid-reading).
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     enum PlayerFocus: Hashable { case surface, prompt, subtitles, audio, quality, sleep, earlier, later }
 
@@ -171,7 +173,7 @@ struct PlayerScreen: View {
 
     /// The controls' idle time is up.
     private func hideIdleChrome() {
-        guard model.isPlaying, panel == nil, !scrub.isActive else { return }
+        guard model.isPlaying, panel == nil, !scrub.isActive, model.hidesIdleControls, !voiceOver else { return }
         #if os(tvOS)
         // Never while the option buttons (or a menu, or the sync control) have focus: hiding
         // them would take the menu away mid-choice.
@@ -193,6 +195,17 @@ struct PlayerScreen: View {
             .focusable(panel == nil && !inOptions)
             .focusEffectDisabled()
             .focused($focus, equals: .surface)
+            // VoiceOver and Voice Control: the picture is one element named after the title, its
+            // default action plays/pauses (as a click does), the rest are named actions.
+            .accessibilityElement()
+            .accessibilityLabel(model.subtitle.map { "\(model.title), \($0)" } ?? model.title)
+            .accessibilityValue(model.isPlaying ? "Playing" : "Paused")
+            .accessibilityHint("Video")
+            .accessibilityAction { noteActivity(); model.togglePlayPause() }
+            .accessibilityAction(named: model.isPlaying ? "Pause" : "Play") { noteActivity(); model.togglePlayPause() }
+            .accessibilityAction(named: "Back 10 seconds") { noteActivity(); model.seek(by: -10) }
+            .accessibilityAction(named: "Forward 10 seconds") { noteActivity(); model.seek(by: 10) }
+            .accessibilityAction(named: "Close player") { model.close() }
             #if os(tvOS)
             .onMoveCommand(perform: move)
             .onPlayPauseCommand { noteActivity(); model.togglePlayPause() }

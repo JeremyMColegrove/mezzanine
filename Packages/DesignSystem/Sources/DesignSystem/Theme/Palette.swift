@@ -31,8 +31,9 @@ public enum Palette {
     public static let textBody = Color(hex: 0xD5D7DC)
     /// Metadata lines. #A8ABB3
     public static let textSecondary = Color(hex: 0xA8ABB3)
-    /// Captions and hints. #80848D
-    public static let textTertiary = Color(hex: 0x80848D)
+    /// Captions and hints. #9A9EA7: the dimmest text that still reads at 4.5:1 (WCAG AA) on
+    /// every ground, glass included (`PaletteContrastTests`). Was #80848D (4.1:1 on `raised`).
+    public static let textTertiary = Color(hex: 0x9A9EA7)
 
     // MARK: Accent and states
 

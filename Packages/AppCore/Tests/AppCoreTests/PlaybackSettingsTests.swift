@@ -48,6 +48,9 @@ import Testing
         #expect(reopened.audioLanguage == "ja")
         #expect(reopened.subtitleMode == .forcedOnly)
         #expect(reopened.controlsHideDelay == 8)
+        // "Never" (0) is a valid choice and survives a reopen.
+        settings.controlsHideDelay = AppSettings.neverHideControls
+        #expect(AppSettings(store: store).controlsHideDelay == AppSettings.neverHideControls)
         #expect(reopened.autoSkipIntro)
         #expect(!reopened.autoplayNext)
         #expect(reopened.playbackPreferences(for: Self.movie).autoSkip == [.intro])

@@ -121,7 +121,10 @@ public final class AppSettings {
         didSet { store.setValue(controlsHideDelay, forKey: Keys.controlsHideDelay) }
     }
 
-    public static let controlsHideDelays = [2, 4, 8, 15]
+    /// 0 is "Never": the controls stay until dismissed (for anyone who needs them to stay put,
+    /// such as Voice Control users, whose spoken commands only reach controls on screen).
+    public static let controlsHideDelays = [2, 4, 8, 15, neverHideControls]
+    public static let neverHideControls = 0
     public static let defaultControlsHideDelay = 4
 
     /// Also try plain-HTTP server addresses. Off by default: over HTTP the server's credential crosses

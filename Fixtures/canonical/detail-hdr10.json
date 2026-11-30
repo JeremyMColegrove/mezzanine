@@ -800,6 +800,7 @@
                 "extendedDisplayTitle" : "SDH (English SRT)",
                 "forced" : false,
                 "hdr10Plus" : false,
+                "hearingImpaired" : true,
                 "id" : "27",
                 "index" : 14,
                 "isAtmos" : false,

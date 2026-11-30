@@ -66,6 +66,10 @@ struct PlayerPrompts: View {
         }
         .animation(.easeInOut(duration: 0.25), value: model.skipTitle)
         .animation(Motion.chromeFade, value: chromeVisible)
+        // VoiceOver: a prompt appearing is said aloud (it appears without focus moving to it).
+        .onChange(of: announcement) { _, text in
+            if let text { AccessibilityNotification.Announcement(text).post() }
+        }
         #if os(tvOS)
         // A prompt takes focus as it appears, so one click skips (Netflix).
         // Only from the video itself: never out of the Subtitles or Audio buttons or their menus.
@@ -77,6 +81,16 @@ struct PlayerPrompts: View {
             if shows, focus.wrappedValue == .surface { focus.wrappedValue = .prompt }
         }
         #endif
+    }
+
+    /// What VoiceOver says when the prompt showing changes (nil: none showing). Same order as `body`.
+    private var announcement: String? {
+        if model.showsSleepWarning { return "Sleep timer: playback stops soon. Keep Watching is available." }
+        if model.qualitySuggestion != nil { return "Playback keeps pausing to load. A lower quality is offered." }
+        if let next = model.nextUp { return "Next episode: \(ItemText.episodeLabel(next, includeTitle: true))" }
+        if let skipped = model.autoSkippedTitle { return skipped }
+        if let skip = model.skipTitle { return "\(skip) available" }
+        return nil
     }
 
     /// Above the controls while they show (on Apple TV, above the Subtitles and Audio buttons too).

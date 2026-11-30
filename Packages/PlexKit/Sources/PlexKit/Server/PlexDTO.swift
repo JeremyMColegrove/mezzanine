@@ -111,6 +111,8 @@ struct StreamDTO: Decodable {
     let selected: Bool?
     let isDefault: Bool?
     let forced: Bool?
+    /// Subtitles: SDH/CC (seen on real SRT sidecars, `Fixtures/plex/server/episode-detail.json`).
+    let hearingImpaired: Bool?
     let channels: Int?
     let audioChannelLayout: String?
     let bitDepth: Int?
@@ -138,7 +140,7 @@ struct StreamDTO: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, streamType, codec, index, language, languageCode, languageTag, title, displayTitle,
-             extendedDisplayTitle, selected, forced, channels, audioChannelLayout, bitDepth,
+             extendedDisplayTitle, selected, forced, hearingImpaired, channels, audioChannelLayout, bitDepth,
              colorPrimaries, colorTrc, profile, key, format, codecID, width, height, frameRate,
              level, colorSpace, colorRange, samplingRate, bitrate, DOVIPresent, DOVIProfile, DOVILevel,
              DOVIBLCompatID, DOVIELPresent, DOVIVersion, HDR10PlusPresent
@@ -470,6 +472,7 @@ extension StreamDTO {
         stream.selected = selected ?? false
         stream.isDefault = isDefault ?? false
         stream.forced = forced ?? false
+        stream.hearingImpaired = hearingImpaired
         stream.channels = channels
         stream.audioChannelLayout = audioChannelLayout
         stream.bitDepth = bitDepth

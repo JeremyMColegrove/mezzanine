@@ -125,13 +125,29 @@ public enum PlaybackPlanner {
     static func selectAudio(_ facts: MediaFacts, preferences: PlaybackPreferences, choice: TrackSelection) -> MediaStream? {
         let streams = facts.audioStreams
         if let id = choice.audio, let chosen = streams.first(where: { $0.id == id }) { return chosen }
+        // The server's own pick (the user chose it in another Plex app) stands, whatever it is.
         if let language = preferences.audioLanguage {
             let matching = streams.filter { Language.same($0.languageTag ?? $0.languageCode, language) }
-            if let best = matching.first(where: \.selected) ?? matching.first(where: \.isDefault) ?? matching.first {
-                return best
-            }
+            if let chosen = matching.first(where: \.selected) { return chosen }
+            if let best = accessibleAudio(matching, preferences: preferences) { return best }
         }
-        return streams.first(where: \.selected) ?? streams.first(where: \.isDefault) ?? streams.first
+        if let chosen = streams.first(where: \.selected) { return chosen }
+        return accessibleAudio(streams, preferences: preferences)
+    }
+
+    /// The file's default (else first) track among `streams`, with audio description as the
+    /// system asks: wanted, the description track in that track's language; not wanted, never a
+    /// description track while there's another.
+    static func accessibleAudio(_ streams: [MediaStream], preferences: PlaybackPreferences) -> MediaStream? {
+        let plain = streams.filter { !$0.describesVideo }
+        let pool = plain.isEmpty ? streams : plain
+        guard let main = pool.first(where: \.isDefault) ?? pool.first else { return nil }
+        if preferences.prefersAudioDescription {
+            let language = main.languageTag ?? main.languageCode
+            let described = streams.filter { $0.describesVideo && (language == nil || Language.same($0.languageTag ?? $0.languageCode, language)) }
+            if let track = described.first(where: \.isDefault) ?? described.first { return track }
+        }
+        return main
     }
 
     // MARK: Video
@@ -331,7 +347,8 @@ public enum PlaybackPlanner {
     static func automaticSubtitle(_ offered: [MediaStream], preferences: PlaybackPreferences, audio: MediaStream?) -> MediaStream? {
         func tracks(in language: String?) -> [MediaStream] {
             guard let language else { return [] }
-            return preferredFirst(offered.filter { Language.same($0.languageTag ?? $0.languageCode, language) })
+            return captionsOrdered(preferredFirst(offered.filter { Language.same($0.languageTag ?? $0.languageCode, language) }),
+                                   prefersSDH: preferences.prefersSDH)
         }
         let wanted = tracks(in: preferences.subtitleLanguage)
         let audioLanguage = audio.flatMap { $0.languageTag ?? $0.languageCode }
@@ -351,6 +368,12 @@ public enum PlaybackPlanner {
         case .always:
             return wanted.first { !$0.forced } ?? wanted.first
         }
+    }
+
+    /// SDH (dialogue plus sounds) first when the system prefers it, last when it doesn't; the
+    /// order is otherwise kept (stable).
+    static func captionsOrdered(_ streams: [MediaStream], prefersSDH: Bool) -> [MediaStream] {
+        streams.filter { $0.isSDH == prefersSDH } + streams.filter { $0.isSDH != prefersSDH }
     }
 
     /// Within one language: Blu-ray PGS first, then text (SRT, ASS, WebVTT…), then DVD/DVB

@@ -27,6 +27,17 @@ public enum ItemText {
         return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, secs) : String(format: "%d:%02d", minutes, secs)
     }
 
+    /// For VoiceOver: "1 hour, 2 minutes, 3 seconds" (a clock's "1:02:03" is read as a time of day).
+    public static func spokenDuration(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds.isFinite ? seconds : 0))
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = total >= 3600 ? [.hour, .minute, .second] : [.minute, .second]
+        formatter.zeroFormattingBehavior = .dropAll   // "1 hour, 3 seconds", not "1 hour, 0 minutes, 3 seconds"
+        guard total > 0 else { return "0 seconds" }
+        return formatter.string(from: TimeInterval(total)) ?? clock(seconds)
+    }
+
     /// "48 min left".
     public static func remaining(_ item: MediaItem) -> String? {
         guard let position = item.resumePosition, let duration = item.duration, duration > position else { return nil }
@@ -121,6 +132,14 @@ public enum ItemText {
         if version.isAtmos { badges.append("Atmos") }
         let audio = [audioCodec(version.audioCodec), channels(version.audioChannels)].compactMap(\.self).joined(separator: " ")
         if !audio.isEmpty { badges.append(audio) }
+        // App Store "Captions"/"Audio Descriptions": people can tell which titles have them.
+        let streams = version.parts.flatMap(\.streams)
+        if streams.contains(where: \.isSDH) {
+            badges.append("SDH")
+        } else if streams.contains(where: { $0.kind == .subtitle && !$0.forced }) {
+            badges.append("Subtitles")
+        }
+        if streams.contains(where: \.describesVideo) { badges.append("AD") }
         return badges
     }
 
@@ -135,9 +154,15 @@ public enum ItemText {
     }
 
     /// The server's display title for a track, else its language and codec.
+    /// SDH is added when only the backend's flag says so (the name doesn't).
     public static func trackTitle(_ stream: MediaStream) -> String {
-        if let title = stream.extendedDisplayTitle ?? stream.displayTitle, !title.isEmpty { return title }
-        let parts = [stream.language ?? stream.languageCode, stream.codec?.uppercased()].compactMap(\.self)
-        return parts.isEmpty ? "Track \(stream.id)" : parts.joined(separator: " · ")
+        let named: String
+        if let title = stream.extendedDisplayTitle ?? stream.displayTitle, !title.isEmpty {
+            named = title
+        } else {
+            let parts = [stream.language ?? stream.languageCode, stream.codec?.uppercased()].compactMap(\.self)
+            named = parts.isEmpty ? "Track \(stream.id)" : parts.joined(separator: " · ")
+        }
+        return stream.isSDH && !named.localizedCaseInsensitiveContains("SDH") ? "\(named) · SDH" : named
     }
 }

@@ -69,13 +69,17 @@ public struct PlayerSource: Sendable, Equatable {
     /// The picture's width ÷ height, from the backend. MPV shapes its video layer to it, so a
     /// window of the same shape shows the picture edge to edge.
     public var videoAspectRatio: Double?
+    /// A server conversion: the engine waits for it to open as long as it takes (the server may be
+    /// slow to start converting), failing only on an actual error, never on a deadline.
+    public var isServerConversion: Bool
 
     public init(source: PlaybackSource, sidecarSubtitles: [SidecarSubtitle] = [], plan: PlaybackPlan? = nil,
-                videoAspectRatio: Double? = nil) {
+                videoAspectRatio: Double? = nil, isServerConversion: Bool = false) {
         self.source = source
         self.sidecarSubtitles = sidecarSubtitles
         self.plan = plan
         self.videoAspectRatio = videoAspectRatio
+        self.isServerConversion = isServerConversion
     }
 
     public init(url: URL, sidecarSubtitles: [SidecarSubtitle] = [], plan: PlaybackPlan? = nil) {

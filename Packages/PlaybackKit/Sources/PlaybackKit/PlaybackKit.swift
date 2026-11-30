@@ -31,7 +31,8 @@ public extension SubtitlePolicy {
 }
 
 extension PlaybackError {
-    /// The server didn't answer the opening within `Timeouts.load`.
+    /// The server didn't answer the opening within `Timeouts.load` (never for a server
+    /// conversion, which has no deadline: see `PlayerSource.isServerConversion`).
     static let openTimedOut = PlaybackError.cannotOpen("timed out opening the file")
 
     /// A server conversion that timed out opening: the server is slow to start converting, which

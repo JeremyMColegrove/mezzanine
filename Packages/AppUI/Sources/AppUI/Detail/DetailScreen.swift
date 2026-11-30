@@ -180,10 +180,15 @@ private struct DetailHeader: View {
 }
 
 /// The summary, three lines; the rest on request (Mac and iPhone) or in full on TV (where there's room).
+/// "More"/"Less" is a real button, so the keyboard, VoiceOver and Voice Control can open it too;
+/// it shows only when the text doesn't fit. Clicking the text still toggles it.
 private struct SummaryText: View {
     let text: String
     let tagline: String?
     @State private var expanded = false
+    /// The text's height in full and as clipped: different means there's more to show.
+    @State private var fullHeight: CGFloat = 0
+    @State private var clippedHeight: CGFloat = 0
     @Environment(\.metrics) private var metrics
 
     var body: some View {
@@ -194,14 +199,35 @@ private struct SummaryText: View {
             Text(text)
                 .textRole(.body)
                 .foregroundStyle(Palette.textBody)
-                .lineLimit(expanded ? nil : (metrics.layout == .tv ? 3 : 4))
+                .lineLimit(expanded ? nil : lineLimit)
                 .fixedSize(horizontal: false, vertical: true)
                 #if !os(tvOS)
                 .textSelection(.enabled)
-                .onTapGesture { expanded.toggle() }
+                .onTapGesture { if truncates { expanded.toggle() } }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !expanded { clippedHeight = $0 } }
+                .background(alignment: .topLeading) {
+                    // The same text unclipped, unseen: how tall it would be in full.
+                    Text(text).textRole(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                        .accessibilityHidden(true)
+                }
                 #endif
+            #if !os(tvOS)
+            if truncates {
+                Button(expanded ? "Less" : "More") { expanded.toggle() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: metrics.bodySize, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .accessibilityLabel(expanded ? "Show less summary" : "Show full summary")
+            }
+            #endif
         }
     }
+
+    private var lineLimit: Int { metrics.layout == .tv ? 3 : 4 }
+    private var truncates: Bool { expanded || fullHeight > clippedHeight + 1 }
 }
 
 private struct DetailActions: View {

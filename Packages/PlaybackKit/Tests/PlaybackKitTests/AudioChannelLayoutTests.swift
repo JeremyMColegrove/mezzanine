@@ -22,7 +22,7 @@ struct AudioChannelLayoutTests {
     private func labels(mask: UInt64) -> [AudioChannelLabel] {
         var layout = AVChannelLayout()
         av_channel_layout_from_mask(&layout, mask)
-        return decoded(AudioDecoder.pcmChannelLayout(AudioDecoder.positions(of: layout))).labels
+        return decoded(AudioDecoder.describedLayout(AudioDecoder.positions(of: layout))).labels
     }
 
     @Test func sevenOneUsesSidesAsSurroundsAndBacksAsRears() {
@@ -69,13 +69,46 @@ struct AudioChannelLayoutTests {
         var unspecified = AVChannelLayout()
         unspecified.order = AV_CHANNEL_ORDER_UNSPEC
         unspecified.nb_channels = 6
-        #expect(decoded(AudioDecoder.pcmChannelLayout(AudioDecoder.positions(of: unspecified))).labels.count == 6)
+        // FFmpeg's usual layout for 6: 5.1, by its tag.
+        #expect(decoded(AudioDecoder.pcmChannelLayout(AudioDecoder.positions(of: unspecified))).tag == kAudioChannelLayoutTag_MPEG_5_1_A)
 
         var ambisonic = AVChannelLayout()
         ambisonic.order = AV_CHANNEL_ORDER_AMBISONIC
         ambisonic.nb_channels = 4
         #expect(decoded(AudioDecoder.pcmChannelLayout(AudioDecoder.positions(of: ambisonic))).labels
             == (0..<4).map { kAudioChannelLabel_HOA_SN3D | UInt32($0) })
+    }
+
+    /// Standard layouts go by Core Audio's tag, which must say exactly what the channel-by-channel
+    /// description would: the same labels in the same order.
+    @Test func standardLayoutsUseATagMeaningTheSameLabels() throws {
+        let cases: [(mask: UInt64, tag: AudioChannelLayoutTag)] = [
+            (0x4, kAudioChannelLayoutTag_Mono), (0x3, kAudioChannelLayoutTag_Stereo),
+            (0x60F, kAudioChannelLayoutTag_MPEG_5_1_A), (0x3F, kAudioChannelLayoutTag_MPEG_5_1_A),
+            (0x63F, kAudioChannelLayoutTag_WAVE_7_1),
+        ]
+        for (mask, tag) in cases {
+            var layout = AVChannelLayout()
+            av_channel_layout_from_mask(&layout, mask)
+            let positions = AudioDecoder.positions(of: layout)
+            #expect(decoded(AudioDecoder.pcmChannelLayout(positions)).tag == tag)
+            var tagValue = tag
+            var size: UInt32 = 0
+            try #require(AudioFormatGetPropertyInfo(kAudioFormatProperty_ChannelLayoutForTag, UInt32(MemoryLayout<AudioChannelLayoutTag>.size),
+                                                    &tagValue, &size) == noErr)
+            var expanded = Data(count: Int(size))
+            try expanded.withUnsafeMutableBytes { raw in
+                try #require(AudioFormatGetProperty(kAudioFormatProperty_ChannelLayoutForTag, UInt32(MemoryLayout<AudioChannelLayoutTag>.size),
+                                                    &tagValue, &size, raw.baseAddress!) == noErr)
+            }
+            let described = positions.count <= 2 && mask != 0x3F && mask != 0x60F && mask != 0x63F
+                ? nil : decoded(AudioDecoder.describedLayout(positions)).labels
+            if let described { #expect(decoded(expanded).labels == described, "mask \(String(mask, radix: 16))") }
+        }
+        // Anything else stays described channel by channel.
+        var wide = AVChannelLayout()
+        av_channel_layout_from_mask(&wide, 0x63F | 1 << 12)
+        #expect(decoded(AudioDecoder.pcmChannelLayout(AudioDecoder.positions(of: wide))).tag == kAudioChannelLayoutTag_UseChannelDescriptions)
     }
 
     @Test func stereoAndMonoUseTags() {
@@ -107,7 +140,7 @@ struct AudioChannelLayoutTests {
         #expect(asbd.mChannelsPerFrame == 8)
         var size = 0
         let layout = try #require(CMAudioFormatDescriptionGetChannelLayout(description, sizeOut: &size))
-        #expect(decoded(Data(bytes: layout, count: size)).labels.count == 8)
+        #expect(layout.pointee.mChannelLayoutTag == kAudioChannelLayoutTag_WAVE_7_1, "FFmpeg's 7.1 order, by tag")
 
         for buffer in buffers {
             let block = try #require(CMSampleBufferGetDataBuffer(buffer))
@@ -126,4 +159,39 @@ struct AudioChannelLayoutTests {
             #expect(abs(frequency - Double((index + 1) * 250)) < 10, "channel \(index) carries \(frequency) Hz")
         }
     }
+
+    /// The renderer drops tiny buffers (measured in `AudioDecoder.Pending`): the size sent stays
+    /// well above the smallest one heard clean every time.
+    @Test func audioBuffersStayWellAboveWhatTheRendererDrops() {
+        #expect(AudioDecoder.bufferDuration >= 4 * AudioDecoder.shortestCleanBuffer)
+    }
+
+    /// TrueHD decodes 0.83 ms at a time: it goes to the renderer in buffers of about 20 ms, each
+    /// starting where the last ended, with nothing lost.
+    @Test func trueHDGoesOutInBuffersOfTwentyMilliseconds() throws {
+        let demuxer = Demuxer(interrupt: InterruptFlag())
+        try demuxer.open(url: Fixtures.media("audio_truehd.mkv"), headers: [:], timeout: 5)
+        defer { demuxer.close() }
+        let stream = try #require(demuxer.streams.first { $0.kind == .audio })
+        let decoder = try AudioDecoder(parameters: try #require(demuxer.parameters(of: stream.index)), timeBase: stream.timeBase,
+                                       startTime: demuxer.startTime)
+        var packet = av_packet_alloc()
+        defer { av_packet_free(&packet) }
+        var buffers: [(buffer: CMSampleBuffer, end: TimeInterval)] = []
+        while try demuxer.read(into: packet!) {
+            if packet!.pointee.stream_index == stream.index { buffers += decoder.decode(packet, from: nil, delay: 0) }
+            av_packet_unref(packet)
+        }
+        buffers += decoder.decode(nil, from: nil, delay: 0)
+        try #require(buffers.count > 2)
+        let durations = buffers.map { CMSampleBufferGetDuration($0.buffer).seconds }
+        #expect(durations.dropLast().allSatisfy { $0 >= AudioDecoder.bufferDuration - 0.001 }, "\(durations.prefix(5))")
+        for (previous, next) in zip(buffers, buffers.dropFirst()) {
+            #expect(abs(CMSampleBufferGetPresentationTimeStamp(next.buffer).seconds - previous.end) < 0.0001)
+        }
+        let total = durations.reduce(0, +)
+        let span = buffers.last!.end - CMSampleBufferGetPresentationTimeStamp(buffers[0].buffer).seconds
+        #expect(abs(total - span) < 0.001, "no gaps or overlaps")
+    }
 }
+

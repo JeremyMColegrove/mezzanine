@@ -369,4 +369,31 @@ import Testing
         version.audioChannels = 8
         #expect(ItemText.badges(version) == ["4K", "Dolby Vision", "Atmos", "TrueHD 7.1"])
     }
+
+    /// Captions and audio description are visible before playing (App Store accessibility labels).
+    @Test func accessibilityBadges() {
+        var version = MediaVersion(id: "1")
+        var part = MediaPart(id: "p", key: "/p")
+        var forced = MediaStream(id: "f", kind: .subtitle)
+        forced.forced = true
+        part.streams = [forced]
+        version.parts = [part]
+        #expect(ItemText.badges(version).isEmpty, "forced lines alone aren't subtitles for the whole film")
+
+        part.streams.append(MediaStream(id: "s", kind: .subtitle))
+        version.parts = [part]
+        #expect(ItemText.badges(version) == ["Subtitles"])
+
+        var sdh = MediaStream(id: "sdh", kind: .subtitle)
+        sdh.hearingImpaired = true
+        sdh.displayTitle = "English"
+        var described = MediaStream(id: "ad", kind: .audio)
+        described.title = "English Audio Description"
+        part.streams += [sdh, described]
+        version.parts = [part]
+        #expect(ItemText.badges(version) == ["SDH", "AD"])
+        #expect(ItemText.trackTitle(sdh) == "English · SDH")
+        sdh.displayTitle = "English SDH"
+        #expect(ItemText.trackTitle(sdh) == "English SDH")
+    }
 }

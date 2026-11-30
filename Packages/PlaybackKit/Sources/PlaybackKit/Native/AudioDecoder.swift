@@ -8,8 +8,10 @@ import Libswresample
 /// Decodes one audio stream with FFmpeg to interleaved 32-bit float PCM and wraps it in
 /// `CMSampleBuffer`s for `AVSampleBufferAudioRenderer`. Nothing is lost on the way: every channel the
 /// decoder produces is kept, in its order, at its sample rate (only the sample format changes, and
-/// 32-bit float holds 24-bit integer samples exactly), each labelled with its speaker position so the
-/// system can route it (HDMI LPCM to a receiver) or downmix it (built-in speakers, headphones).
+/// 32-bit float holds 24-bit integer samples exactly), labelled with its speaker positions so the
+/// system can route it (HDMI LPCM to a receiver, an 8-channel interface), spatialise it (AirPods,
+/// MacBook speakers) or mix it down for the device (owner, 2026-11-30: the system knows the output,
+/// so it does the downmix, never the app). Standard layouts go by Core Audio's tag for them.
 /// Used only on the demux thread.
 final class AudioDecoder {
     private var context: UnsafeMutablePointer<AVCodecContext>?
@@ -19,6 +21,8 @@ final class AudioDecoder {
     private let startTime: TimeInterval
     private var formatDescription: CMAudioFormatDescription?
     private var formatKey: FormatKey?
+    /// Channels per sample in what goes to the renderer.
+    private var outputChannels: Int32 = 0
 
     private struct FormatKey: Equatable {
         let rate: Int32
@@ -56,7 +60,35 @@ final class AudioDecoder {
     func flush() {
         if let context { avcodec_flush_buffers(context) }
         nextTime = nil
+        pending = nil
     }
+
+    /// Decoded audio not sent yet: frames are gathered into buffers of `bufferDuration`.
+    ///
+    /// Invariant: no buffer shorter than `bufferDuration` goes to the renderer, except the last one
+    /// before a gap, a format change or the end of the file. `AVSampleBufferAudioRenderer` drops
+    /// audio it has been given when the buffers are tiny: TrueHD decodes 40 samples (0.83 ms) at a
+    /// time, and one buffer each played a blip and then silence on the Mac and Apple TV.
+    ///
+    /// Measured 2026-11-30 (macOS 27, a standalone renderer + synchronizer fed a 48 kHz sine, no app
+    /// code; the feed always 77-164 ms ahead of the clock, so never short of data; heard by the owner,
+    /// stereo and 7.1, each size twice): 40 samples (0.83 ms) silent after a blip 4 of 4 times;
+    /// 80 (1.67 ms) one glitch in 4; 160 samples (3.33 ms) and up clean every time, through 1,536
+    /// (32 ms, AC3's frame). 20 ms is 6x the smallest size that was always clean.
+    private struct Pending {
+        var samples: [Float]
+        var start: TimeInterval
+        var frames: Int
+        let rate: Int32
+        let channels: Int32
+        let format: CMAudioFormatDescription
+        var end: TimeInterval { start + Double(frames) / Double(rate) }
+    }
+    private var pending: Pending?
+    /// How much audio goes into each sample buffer (the last one before a gap or the end may be shorter).
+    static let bufferDuration: TimeInterval = 0.02
+    /// The smallest buffer heard clean every time (`Pending`); `bufferDuration` keeps well above it.
+    static let shortestCleanBuffer: TimeInterval = 160.0 / 48_000
 
     /// Decodes `packet` (nil: drain at the end of the file) into sample buffers.
     /// - Parameters:
@@ -68,16 +100,18 @@ final class AudioDecoder {
         var output: [(CMSampleBuffer, TimeInterval)] = []
         while avcodec_receive_frame(context, frame) >= 0 {
             defer { av_frame_unref(frame) }
-            if let converted = convert(frame, from: from, delay: delay) { output.append(converted) }
+            convert(frame, from: from, delay: delay, into: &output)
         }
+        if packet == nil, let last = takePending(early: true) { output.append(last) }
         return output
     }
 
-    private func convert(_ frame: UnsafeMutablePointer<AVFrame>, from: TimeInterval?, delay: TimeInterval) -> (CMSampleBuffer, TimeInterval)? {
+    private func convert(_ frame: UnsafeMutablePointer<AVFrame>, from: TimeInterval?, delay: TimeInterval,
+                         into output: inout [(CMSampleBuffer, TimeInterval)]) {
         let rate = frame.pointee.sample_rate
-        let channels = frame.pointee.ch_layout.nb_channels
-        guard rate > 0, channels > 0, frame.pointee.nb_samples > 0 else { return nil }
-        guard prepare(rate: rate, frame: frame) else { return nil }
+        guard rate > 0, frame.pointee.ch_layout.nb_channels > 0, frame.pointee.nb_samples > 0 else { return }
+        guard prepare(rate: rate, frame: frame), let formatDescription else { return }
+        let channels = outputChannels
 
         // Frames follow on from the last one. A container timestamp only resets the clock when it
         // is clearly elsewhere (a gap, a jump): Matroska rounds to milliseconds, and TrueHD frames
@@ -93,15 +127,15 @@ final class AudioDecoder {
 
         // Convert (resampling is not needed: same rate, same layout, float interleaved out).
         var samples = [Float](repeating: 0, count: frameCount * Int(channels))
-        guard let planes = frame.pointee.extended_data else { return nil }
+        guard let planes = frame.pointee.extended_data else { return }
         let converted: Int32 = samples.withUnsafeMutableBytes { buffer in
             // Interleaved output: one plane.
             var output: UnsafeMutablePointer<UInt8>? = buffer.baseAddress?.assumingMemoryBound(to: UInt8.self)
-            return planes.withMemoryRebound(to: UnsafePointer<UInt8>?.self, capacity: Int(channels)) { input in
+            return planes.withMemoryRebound(to: UnsafePointer<UInt8>?.self, capacity: Int(frame.pointee.ch_layout.nb_channels)) { input in
                 swr_convert(resampler, &output, Int32(frameCount), input, Int32(frameCount))
             }
         }
-        guard converted > 0 else { return nil }
+        guard converted > 0 else { return }
         var count = Int(converted)
 
         // Trim what lies before `from` (the seek target).
@@ -111,26 +145,50 @@ final class AudioDecoder {
             start += Double(skip) / Double(rate)
             count -= skip
         }
-        guard count > 0 else { return nil }
+        guard count > 0 else { return }
+        start += delay
 
-        let byteCount = count * Int(channels) * MemoryLayout<Float>.size
+        // Onto the pending run if it carries straight on in the same format; else that run goes out first.
+        if let run = pending, run.format !== formatDescription || abs(run.end - start) > 0.5 / Double(rate) {
+            if let sent = takePending(early: true) { output.append(sent) }
+        }
+        let new = samples[(skip * Int(channels))..<((skip + count) * Int(channels))]
+        if pending == nil {
+            pending = Pending(samples: Array(new), start: start, frames: count, rate: rate, channels: channels, format: formatDescription)
+        } else {
+            pending!.samples.append(contentsOf: new)
+            pending!.frames += count
+        }
+        if let run = pending, Double(run.frames) >= Self.bufferDuration * Double(rate), let sent = takePending(early: false) {
+            output.append(sent)
+        }
+    }
+
+    /// The pending run as one sample buffer, and its end; nothing pending after.
+    /// - Parameter early: before a gap, a format change or the end: the only times a buffer may be
+    ///   shorter than `bufferDuration`.
+    private func takePending(early: Bool) -> (CMSampleBuffer, TimeInterval)? {
+        guard let run = pending else { return nil }
+        pending = nil
+        assert(early || Double(run.frames) >= Self.bufferDuration * Double(run.rate) - 0.5,
+               "a \(run.frames)-sample audio buffer: the renderer drops tiny ones (see Pending)")
+        let byteCount = run.samples.count * MemoryLayout<Float>.size
         var blockBuffer: CMBlockBuffer?
-        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: byteCount, blockAllocator: nil,
+        guard byteCount > 0,
+              CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: byteCount, blockAllocator: nil,
                                                  customBlockSource: nil, offsetToData: 0, dataLength: byteCount,
                                                  flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &blockBuffer) == noErr,
               let blockBuffer,
-              samples.withUnsafeBytes({ CMBlockBufferReplaceDataBytes(with: $0.baseAddress! + skip * Int(channels) * MemoryLayout<Float>.size,
-                                                                     blockBuffer: blockBuffer, offsetIntoDestination: 0,
-                                                                     dataLength: byteCount) }) == noErr
+              run.samples.withUnsafeBytes({ CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: blockBuffer,
+                                                                          offsetIntoDestination: 0, dataLength: byteCount) }) == noErr
         else { return nil }
-
-        let presentation = CMTime(seconds: start + delay, preferredTimescale: rate)
+        let presentation = CMTime(seconds: run.start, preferredTimescale: run.rate)
         var sampleBuffer: CMSampleBuffer?
-        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: blockBuffer, formatDescription: formatDescription!,
-                                                                   sampleCount: count, presentationTimeStamp: presentation,
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: blockBuffer, formatDescription: run.format,
+                                                                   sampleCount: run.frames, presentationTimeStamp: presentation,
                                                                    packetDescriptions: nil, sampleBufferOut: &sampleBuffer) == noErr,
               let sampleBuffer else { return nil }
-        return (sampleBuffer, start + delay + Double(count) / Double(rate))
+        return (sampleBuffer, run.end)
     }
 
     /// (Re)creates the converter and format description when the stream's format changes.
@@ -163,6 +221,7 @@ final class AudioDecoder {
                                            formatDescriptionOut: &formatDescription)
         }) == noErr else { return false }
         self.formatDescription = formatDescription
+        outputChannels = channels
         formatKey = key
         return true
     }
@@ -191,11 +250,16 @@ final class AudioDecoder {
     /// pair is Ls/Rs (5.1 "back", quad). A position Core Audio has no label for stays a numbered
     /// discrete channel: kept, just not placed.
     static func pcmChannelLayout(_ positions: [AVChannel]) -> Data {
-        if positions == [AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT] || positions == [AV_CHAN_FRONT_CENTER] {
+        if let tag = standardTag(for: positions) {
             var layout = AudioChannelLayout()
-            layout.mChannelLayoutTag = positions.count == 1 ? kAudioChannelLayoutTag_Mono : kAudioChannelLayoutTag_Stereo
+            layout.mChannelLayoutTag = tag
             return Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size)
         }
+        return describedLayout(positions)
+    }
+
+    /// One channel description per channel, in buffer order (`pcmChannelLayout` without the tags).
+    static func describedLayout(_ positions: [AVChannel]) -> Data {
         let hasSides = positions.contains(AV_CHAN_SIDE_LEFT) || positions.contains(AV_CHAN_SIDE_RIGHT)
         var discrete: UInt32 = 0
         let labels = positions.map { position -> AudioChannelLabel in
@@ -217,6 +281,24 @@ final class AudioDecoder {
             }
         }
         return data
+    }
+
+    /// Core Audio's tag for the layouts whose channel order it names exactly as FFmpeg decodes
+    /// them, labelled as `label(for:hasSides:)` would: the most widely understood way to say the
+    /// same thing. Nil: described channel by channel.
+    static func standardTag(for positions: [AVChannel]) -> AudioChannelLayoutTag? {
+        let (fl, fr, fc, lfe) = (AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY)
+        switch positions {
+        case [fc]: return kAudioChannelLayoutTag_Mono
+        case [fl, fr]: return kAudioChannelLayoutTag_Stereo
+        // 5.1 (side) and 5.1 (back): L R C LFE Ls Rs.
+        case [fl, fr, fc, lfe, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT],
+             [fl, fr, fc, lfe, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT]: return kAudioChannelLayoutTag_MPEG_5_1_A
+        // 7.1: L R C LFE Rls Rrs Ls Rs.
+        case [fl, fr, fc, lfe, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT]:
+            return kAudioChannelLayoutTag_WAVE_7_1
+        default: return nil
+        }
     }
 
     /// Core Audio's label for an FFmpeg position (nil: none fits).

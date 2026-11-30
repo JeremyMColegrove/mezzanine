@@ -8,12 +8,12 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none |  |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 6 channels. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 6 for this output. |
 | GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered |  |
 | HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 6 ch | en pgs (overlayBitmap); 33 of 33 offered |  |
-| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 6 ch | en srt (overlayText); 9 of 9 offered | Audio downmixed from 8 to 6 channels. |
+| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 6 ch | en srt (overlayText); 9 of 9 offered | 8 channels mixed down to 6 for this output. |
 | Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered |  |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 6 channels. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 6 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
 | DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. |
@@ -29,12 +29,12 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none |  |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 6 channels. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 6 for this output. |
 | GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered |  |
 | HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 6 ch | en pgs (overlayBitmap); 33 of 33 offered |  |
-| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 6 ch | en srt (overlayText); 9 of 9 offered | Audio downmixed from 8 to 6 channels. |
+| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 6 ch | en srt (overlayText); 9 of 9 offered | 8 channels mixed down to 6 for this output. |
 | Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered |  |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 6 channels. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 6 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 6 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
 | DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. |
@@ -50,16 +50,16 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Blocks: DV P5 MKV, EAC3 Atmos | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | EAC3 Atmos → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Atmos decoded to PCM, height channels lost: this player engine decodes all audio. |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | TRUEHD Atmos → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 6 channels. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | TRUEHD Atmos → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 6 for this output. |
 | GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | EAC3 Atmos → PCM 6 ch | en mov_text (engine); 31 of 31 offered | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Atmos decoded to PCM, height channels lost: this player engine decodes all audio. |
 | HDR10 MKV, DTS-HD MA, PGS | **mpv** | HDR10 | DCA → PCM 6 ch | en pgs (engine); 33 of 33 offered |  |
-| Movie (server) | **mpv** | SDR | AAC → PCM 6 ch | en srt (engine); 9 of 9 offered | Audio downmixed from 8 to 6 channels. |
+| Movie (server) | **mpv** | SDR | AAC → PCM 6 ch | en srt (engine); 9 of 9 offered | 8 channels mixed down to 6 for this output. |
 | Episode (server) | **mpv** | SDR | EAC3 → PCM 6 ch | en srt (engine); 25 of 25 offered |  |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | TRUEHD Atmos → PCM 6 ch | en pgs (engine); 2 of 2 offered | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 6 channels. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | TRUEHD Atmos → PCM 6 ch | en pgs (engine); 2 of 2 offered | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 6 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **avPlayer** (then mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | AAC → PCM 2 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. |
 | DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 6 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **mpv** | HDR10 | EAC3 Atmos → PCM 6 ch | en ass (engine); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: this player engine decodes all audio. Audio downmixed from 8 to 6 channels. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **mpv** | HDR10 | EAC3 Atmos → PCM 6 ch | en ass (engine); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: this player engine decodes all audio. 8 channels mixed down to 6 for this output. |
 | HLG MKV, AAC | **mpv** | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **avPlayer** (then mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
@@ -91,103 +91,103 @@ Preferences: English audio, English subtitles. Video shows the Dolby Vision hand
 
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
-| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | SDR (tone-mapped: system) | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | HDR10 tone-mapped to SDR for this display. Audio downmixed from 6 to 2 channels. |
-| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | Audio downmixed from 8 to 2 channels. |
-| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | Audio downmixed from 6 to 2 channels. |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
+| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
+| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | SDR (tone-mapped: system) | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | HDR10 tone-mapped to SDR for this display. 6 channels mixed down to 2 for this output. |
+| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | 8 channels mixed down to 2 for this output. |
+| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | 6 channels mixed down to 2 for this output. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → SDR (tone-mapped: system) | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | AAC → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
-| DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → SDR (tone-mapped: mpv) | OPUS → PCM 2 ch | none | Dolby Vision shown as SDR: this file plays in MPV, which tone-maps Dolby Vision itself. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → SDR (tone-mapped: mpv) | OPUS → PCM 2 ch | none | Dolby Vision shown as SDR: this file plays in MPV, which tone-maps Dolby Vision itself. 6 channels mixed down to 2 for this output. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 8 channels mixed down to 2 for this output. |
 | HLG MKV, AAC | **native** (then mpv) | SDR (tone-mapped: system) | AAC → PCM 2 ch | none | HLG tone-mapped to SDR for this display. |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
-| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
-| AV1 HDR10 MKV, Opus | **mpv** | SDR (tone-mapped: mpv) | OPUS → PCM 2 ch | none | HDR10 tone-mapped to SDR for this display. Audio downmixed from 6 to 2 channels. |
+| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |
+| AV1 HDR10 MKV, Opus | **mpv** | SDR (tone-mapped: mpv) | OPUS → PCM 2 ch | none | HDR10 tone-mapped to SDR for this display. 6 channels mixed down to 2 for this output. |
 
 ## Apple TV · DV TV · AirPods
 
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
-| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | Audio downmixed from 6 to 2 channels. |
-| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | Audio downmixed from 8 to 2 channels. |
-| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | Audio downmixed from 6 to 2 channels. |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
+| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
+| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | 6 channels mixed down to 2 for this output. |
+| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | 8 channels mixed down to 2 for this output. |
+| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | 6 channels mixed down to 2 for this output. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
-| DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| DV P10 AV1 MKV, Opus | **mpv** | DV tone-mapped by MPV → HDR10 (tone-mapped: mpv) | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this file plays in MPV, which tone-maps Dolby Vision itself. 6 channels mixed down to 2 for this output. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 8 channels mixed down to 2 for this output. |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
-| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
-| AV1 HDR10 MKV, Opus | **mpv** | HDR10 | OPUS → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
+| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |
+| AV1 HDR10 MKV, Opus | **mpv** | HDR10 | OPUS → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |
 
 ## Mac · HDR (EDR) display
 
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
-| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | Audio downmixed from 6 to 2 channels. |
-| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | Audio downmixed from 8 to 2 channels. |
-| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | Audio downmixed from 6 to 2 channels. |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
+| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
+| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | 6 channels mixed down to 2 for this output. |
+| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | 8 channels mixed down to 2 for this output. |
+| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | 6 channels mixed down to 2 for this output. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
-| DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → HDR10 | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this Dolby Vision profile plays as its base layer. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → HDR10 | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this Dolby Vision profile plays as its base layer. 6 channels mixed down to 2 for this output. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 8 channels mixed down to 2 for this output. |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
-| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
-| AV1 HDR10 MKV, Opus | **native** (then mpv) | HDR10 | OPUS → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
+| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |
+| AV1 HDR10 MKV, Opus | **native** (then mpv) | HDR10 | OPUS → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |
 
 ## Mac · SDR display
 
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
-| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | SDR (tone-mapped: system) | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | HDR10 tone-mapped to SDR for this display. Audio downmixed from 6 to 2 channels. |
-| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | Audio downmixed from 8 to 2 channels. |
-| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | Audio downmixed from 6 to 2 channels. |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
+| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
+| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | SDR (tone-mapped: system) | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | HDR10 tone-mapped to SDR for this display. 6 channels mixed down to 2 for this output. |
+| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | 8 channels mixed down to 2 for this output. |
+| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | 6 channels mixed down to 2 for this output. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → SDR (tone-mapped: system) | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | AAC → PCM 2 ch | none | Dolby Vision shown as SDR: the display doesn't support Dolby Vision. |
-| DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | OPUS → PCM 2 ch | none | Dolby Vision shown as SDR: this Dolby Vision profile plays as its base layer. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → SDR (tone-mapped: system) | OPUS → PCM 2 ch | none | Dolby Vision shown as SDR: this Dolby Vision profile plays as its base layer. 6 channels mixed down to 2 for this output. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | SDR (tone-mapped: system) | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ tone-mapped to SDR for this display. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 8 channels mixed down to 2 for this output. |
 | HLG MKV, AAC | **native** (then mpv) | SDR (tone-mapped: system) | AAC → PCM 2 ch | none | HLG tone-mapped to SDR for this display. |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
-| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
-| AV1 HDR10 MKV, Opus | **native** (then mpv) | SDR (tone-mapped: system) | OPUS → PCM 2 ch | none | HDR10 tone-mapped to SDR for this display. Audio downmixed from 6 to 2 channels. |
+| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |
+| AV1 HDR10 MKV, Opus | **native** (then mpv) | SDR (tone-mapped: system) | OPUS → PCM 2 ch | none | HDR10 tone-mapped to SDR for this display. 6 channels mixed down to 2 for this output. |
 
 ## iPhone
 
 | File | Engine | Video | Audio | Subtitles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
-| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 6 to 2 channels. |
-| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | Audio downmixed from 6 to 2 channels. |
-| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | Audio downmixed from 8 to 2 channels. |
-| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | Audio downmixed from 6 to 2 channels. |
-| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. Audio downmixed from 8 to 2 channels. |
+| Blocks: DV P5 MKV, EAC3 Atmos | **native** (then mpv) | DV 5 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | none | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| Art: DV P7 MKV, TrueHD Atmos 7.1 | **native** (then mpv) | DV 7 → 8.1 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | none | Profile 7 converted to 8.1: the enhancement layer is dropped. Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
+| GOAT: DV P8.1 + HDR10+ MP4 (hev1), EAC3 Atmos | **native** (then mpv) | DV 8 → Dolby Vision | EAC3 Atmos → passthrough (EAC3) | en mov_text (overlayText); 31 of 31 offered | Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 6 channels mixed down to 2 for this output. |
+| HDR10 MKV, DTS-HD MA, PGS | **native** (then mpv) | HDR10 | DCA → PCM 2 ch | en pgs (overlayBitmap); 33 of 33 offered | 6 channels mixed down to 2 for this output. |
+| Movie (server) | **native** (then mpv) | SDR | AAC → PCM 2 ch | en srt (overlayText); 9 of 9 offered | 8 channels mixed down to 2 for this output. |
+| Episode (server) | **native** (then mpv) | SDR | EAC3 → passthrough (EAC3) | en srt (overlayText); 25 of 25 offered | 6 channels mixed down to 2 for this output. |
+| DV P8.1 MKV, TrueHD Atmos, PGS | **native** (then mpv) | DV 8 → Dolby Vision | TRUEHD Atmos → PCM 2 ch | en pgs (overlayBitmap); 2 of 2 offered | Atmos decoded to PCM, height channels lost: Apple devices can't bitstream TrueHD. 8 channels mixed down to 2 for this output. |
 | DV P5 MP4 (dvh1), AAC, SRT sidecar | **native** (then avPlayer, mpv) | DV 5 → Dolby Vision | AAC → PCM 2 ch | en srt (overlayText); 1 of 1 offered |  |
 | DV P8.4 (HLG) MKV, AAC | **native** (then mpv) | DV 8 → Dolby Vision | AAC → PCM 2 ch | none |  |
-| DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → HDR10 | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this Dolby Vision profile plays as its base layer. Audio downmixed from 6 to 2 channels. |
-| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. Audio downmixed from 8 to 2 channels. |
+| DV P10 AV1 MKV, Opus | **native** (then mpv) | DV base layer → HDR10 | OPUS → PCM 2 ch | none | Dolby Vision shown as HDR10: this Dolby Vision profile plays as its base layer. 6 channels mixed down to 2 for this output. |
+| HDR10+ MKV, EAC3 Atmos 7.1, ASS | **native** (then mpv) | HDR10 | EAC3 Atmos → passthrough (EAC3) | en ass (libass); 1 of 1 offered | HDR10+ shown as HDR10: its dynamic metadata isn't used. Atmos decoded to PCM, height channels lost: the current audio output takes PCM only. 8 channels mixed down to 2 for this output. |
 | HLG MKV, AAC | **native** (then mpv) | HLG | AAC → PCM 2 ch | none |  |
 | SDR H.264 MP4, AAC, mov_text + SRT sidecar | **native** (then avPlayer, mpv) | SDR | AAC → PCM 2 ch | en mov_text (overlayText); 2 of 2 offered |  |
 | SDR H.264 High 10 MKV, FLAC, ASS | **mpv** | SDR | FLAC → PCM 2 ch | en ass (engine); 1 of 1 offered |  |
-| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
-| AV1 HDR10 MKV, Opus | **native** (then mpv) | HDR10 | OPUS → PCM 2 ch | none | Audio downmixed from 6 to 2 channels. |
+| VC-1 MKV, DTS 5.1 | **mpv** | SDR | DCA → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |
+| AV1 HDR10 MKV, Opus | **native** (then mpv) | HDR10 | OPUS → PCM 2 ch | none | 6 channels mixed down to 2 for this output. |

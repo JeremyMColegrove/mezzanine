@@ -177,7 +177,7 @@ public final class MPVEngine: PlayerAdapter {
         mpv.setProperty("start", startAt > 0 ? String(format: "%.3f", startAt) : "none")
         mpv.setProperty("pause", flag: true)
         do {
-            try await ResumeOnce<Void>.wait(timeout: Timeouts.load, timeoutError: .openTimedOut) { once in
+            try await ResumeOnce<Void>.wait(timeout: Timeouts.load(for: source), timeoutError: .openTimedOut) { once in
                 loading = once
                 let status = mpv.command(["loadfile", source.source.url.isFileURL ? source.source.url.path : source.source.url.absoluteString, "replace"])
                 if status < 0 {

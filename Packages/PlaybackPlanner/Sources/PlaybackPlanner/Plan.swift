@@ -260,7 +260,7 @@ public enum PlanNote: Sendable, Equatable, Codable {
             }
             return "Atmos decoded to PCM, height channels lost: \(why)."
         case let .downmixed(from, to):
-            return "Audio downmixed from \(from) to \(to) channels."
+            return "\(from) channels mixed down to \(to) for this output."
         case let .mayNotPlay(reason):
             return "This file may not play: \(reason)."
         case let .frameProcessingSkipped(step, reason):

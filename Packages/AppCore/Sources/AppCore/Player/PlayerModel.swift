@@ -206,6 +206,8 @@ public final class PlayerModel: Identifiable {
 
     /// How long the controls stay up without input while a video plays (Settings → Playback).
     public var controlsHideDelay: Duration { .seconds(library.settings.controlsHideDelay) }
+    /// Off: the controls never hide by themselves ("Hide controls after: Never").
+    public var hidesIdleControls: Bool { library.settings.controlsHideDelay != AppSettings.neverHideControls }
 
     /// Hands a changed subtitle style (Settings) to the playing engine.
     public func subtitleStyleChanged() {
@@ -380,7 +382,7 @@ public final class PlayerModel: Identifiable {
                 // The sleep timer was set to stop here: the next episode doesn't start.
                 if self.sleepTimer == .endOfItem { self.sleepTimerFired() } else { self.playNext() }
             }
-            var preferences = settings.playbackPreferences(for: item)
+            var preferences = settings.playbackPreferences(for: item, system: .current)
             preferences.startQuality = await signposter.interval("Start quality") {
                 await startQuality(for: version ?? detail.item.media.first, preferences: preferences, backend: backend)
             }

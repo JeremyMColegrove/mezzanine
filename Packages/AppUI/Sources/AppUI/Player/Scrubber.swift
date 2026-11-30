@@ -88,7 +88,7 @@ struct Scrubber: View {
         .frame(height: 28)
         .accessibilityElement()
         .accessibilityLabel("Playback position")
-        .accessibilityValue("\(ItemText.clock(model.currentTime)) of \(ItemText.clock(model.duration))")
+        .accessibilityValue("\(ItemText.spokenDuration(model.currentTime)) of \(ItemText.spokenDuration(model.duration))")
         .accessibilityAdjustableAction { direction in
             model.seek(by: direction == .increment ? 10 : -10)
         }

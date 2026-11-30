@@ -74,6 +74,9 @@ private struct HomeSkeleton: View {
 }
 
 /// One featured title at a time, crossfading every few seconds (paused while its buttons have focus).
+/// With Reduce Motion or VoiceOver on it never moves by itself (App Store "Reduced Motion": no
+/// auto-advancing carousels; VoiceOver: the title mustn't change while it's being read). The dots
+/// (Mac, iPhone) and the hero's Next/Previous accessibility actions page by hand.
 private struct HeroCarousel: View {
     let items: [MediaItem]
     let height: CGFloat
@@ -83,6 +86,7 @@ private struct HeroCarousel: View {
     @Environment(\.metrics) private var metrics
     @Environment(\.openRoute) private var openRoute
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.pageTopInset) private var pageTopInset
 
     enum HeroButton: Hashable { case play, info }
@@ -120,7 +124,7 @@ private struct HeroCarousel: View {
                 .padding(.top, metrics.bodySize * 0.3)
                 .focusGroup()
                 if items.count > 1 {
-                    PageDots(count: items.count, index: index)
+                    PageDots(count: items.count, index: $index)
                 }
             }
             .padding(.horizontal, metrics.screenMargin)
@@ -133,19 +137,30 @@ private struct HeroCarousel: View {
         .frame(maxWidth: .infinity)
         .clipped()
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.heroCrossfade, value: index)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Featured: \(item.title)")
+        .accessibilityAction(named: "Next featured title") { page(by: 1) }
+        .accessibilityAction(named: "Previous featured title") { page(by: -1) }
         // Never under the player: a full-screen crossfade (and the next title's pictures loading)
         // every few seconds there takes GPU time from the video and the player's controls.
-        .task(id: focusedButton == nil && library.nowPlaying == nil) {
-            guard items.count > 1, library.nowPlaying == nil else { return }
+        .task(id: focusedButton == nil && library.nowPlaying == nil && autoAdvances) {
+            guard items.count > 1, library.nowPlaying == nil, autoAdvances else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: Motion.heroInterval)
-                guard !Task.isCancelled, focusedButton == nil, library.nowPlaying == nil else { return }
+                guard !Task.isCancelled, focusedButton == nil, library.nowPlaying == nil, autoAdvances else { return }
                 index = (index + 1) % items.count
             }
         }
         .onChange(of: items.map(\.id)) { index = 0 }
         // The next title's pictures load while this one shows, so the crossfade has them.
         .task(id: index) { library.prefetchHero(items[(index + 1) % items.count], metrics: metrics) }
+    }
+
+    private var autoAdvances: Bool { !reduceMotion && !voiceOver }
+
+    private func page(by step: Int) {
+        guard items.count > 1 else { return }
+        index = (index + step + items.count) % items.count
     }
 }
 
@@ -159,21 +174,40 @@ extension LibraryModel {
     }
 }
 
+/// Which featured title is showing. Mac and iPhone: each dot is a button to that title (the only
+/// way to page when the hero doesn't move by itself). Apple TV: drawing only, never focusable.
 private struct PageDots: View {
     let count: Int
-    let index: Int
+    @Binding var index: Int
     @Environment(\.metrics) private var metrics
 
     var body: some View {
         HStack(spacing: 8) {
             ForEach(0..<count, id: \.self) { dot in
-                Capsule()
-                    .fill(dot == index ? Palette.text : Palette.text.opacity(0.35))
-                    .frame(width: dot == index ? metrics.captionSize * 1.2 : metrics.captionSize * 0.45, height: metrics.captionSize * 0.26)
+                #if os(tvOS)
+                capsule(dot)
+                #else
+                Button { index = dot } label: {
+                    capsule(dot)
+                        .padding(.vertical, 6)   // a click target taller than the line
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Featured title \(dot + 1) of \(count)")
+                .accessibilityAddTraits(dot == index ? .isSelected : [])
+                #endif
             }
         }
         .padding(.top, metrics.captionSize * 0.4)
+        #if os(tvOS)
         .accessibilityHidden(true)
+        #endif
+    }
+
+    private func capsule(_ dot: Int) -> some View {
+        Capsule()
+            .fill(dot == index ? Palette.text : Palette.text.opacity(0.35))
+            .frame(width: dot == index ? metrics.captionSize * 1.2 : metrics.captionSize * 0.45, height: metrics.captionSize * 0.26)
     }
 }
 

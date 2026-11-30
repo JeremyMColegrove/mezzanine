@@ -722,6 +722,7 @@
                 "forced" : false,
                 "format" : "srt",
                 "hdr10Plus" : false,
+                "hearingImpaired" : true,
                 "id" : "29",
                 "isAtmos" : false,
                 "isDefault" : false,

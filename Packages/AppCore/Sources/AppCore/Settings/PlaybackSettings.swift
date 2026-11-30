@@ -73,7 +73,7 @@ extension AppSettings {
 
     /// The session's preferences for `item`: the settings, overridden by what was chosen last for
     /// the item itself, else in its series, and the item's own subtitle offset.
-    func playbackPreferences(for item: MediaItem) -> PlaybackSession.Preferences {
+    func playbackPreferences(for item: MediaItem, system: SystemMediaAccessibility = SystemMediaAccessibility()) -> PlaybackSession.Preferences {
         var preferences = PlaybackSession.Preferences(
             audioLanguage: audioLanguage, subtitleLanguage: subtitleLanguage, subtitleMode: subtitleMode,
             subtitleOffset: subtitleOffset(for: item.id),
@@ -93,7 +93,14 @@ extension AppSettings {
                 // Turned off: forced lines (foreign dialogue) still show, unless subtitles are off everywhere.
                 preferences.subtitleMode = subtitleMode == .off ? .off : .forcedOnly
             }
+        } else if system.captionsOn && subtitleMode == .automatic {
+            // The system asks for captions and nothing here says otherwise (Automatic is the
+            // default; Off, Forced Only or a choice remembered for this title win).
+            preferences.subtitleMode = .always
+            preferences.subtitleLanguage = subtitleLanguage ?? Self.systemLanguage
         }
+        preferences.prefersSDH = system.prefersSDH
+        preferences.prefersAudioDescription = system.prefersAudioDescription
         return preferences
     }
 

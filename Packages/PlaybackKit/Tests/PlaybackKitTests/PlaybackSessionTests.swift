@@ -997,6 +997,19 @@ enum Episode {
         try await waitUntil("the conversion is stopped on the server", timeout: 2) { server.stoppedTranscodes.count == 1 }
     }
 
+    @Test func aConversionOpensWithoutADeadlineTheOriginalWithOne() async throws {
+        // The server can take its time starting a conversion: only an actual error fails it.
+        let (session, players) = session()
+        try await session.start(Episode.detail(), startAt: 300)
+        let original = try player(session)
+        #expect(original.loaded?.source.isServerConversion == false)
+        #expect(Timeouts.load(for: try #require(original.loaded?.source)) == Timeouts.load)
+        try await session.selectQuality(StreamQuality(maxBitrate: 4_000, maxHeight: 720))
+        let converted = try #require(players().last?.loaded?.source)
+        #expect(converted.isServerConversion)
+        #expect(Timeouts.load(for: converted) == nil)
+    }
+
     @Test func startsStraightOnTheChosenQuality() async throws {
         let (session, players) = session()
         let q4 = StreamQuality(maxBitrate: 4_000, maxHeight: 720)

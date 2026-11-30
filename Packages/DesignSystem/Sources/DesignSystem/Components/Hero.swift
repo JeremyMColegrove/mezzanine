@@ -31,12 +31,16 @@ public struct BackdropView: View {
     /// How much of the width the left fade covers (more on wide screens with text over it).
     let leadingFade: Bool
     @Environment(\.metrics) private var metrics
+    /// Increase Contrast: darker fades, so text over the picture keeps its contrast on any artwork.
+    @Environment(\.colorSchemeContrast) private var contrast
 
     public init(url: URL?, ambient: [Color]?, leadingFade: Bool = true) {
         self.url = url
         self.ambient = ambient
         self.leadingFade = leadingFade
     }
+
+    private var increased: Bool { contrast == .increased }
 
     public var body: some View {
         // Takes exactly the space it is given: the image fills it and is cropped, never the other
@@ -48,16 +52,16 @@ public struct BackdropView: View {
         .overlay {
             if leadingFade {
                 LinearGradient(stops: [
-                    .init(color: Palette.background.opacity(0.92), location: 0),
-                    .init(color: Palette.background.opacity(0.55), location: 0.4),
-                    .init(color: Palette.background.opacity(0), location: 0.72),
+                    .init(color: Palette.background.opacity(increased ? 0.97 : 0.92), location: 0),
+                    .init(color: Palette.background.opacity(increased ? 0.85 : 0.55), location: 0.4),
+                    .init(color: Palette.background.opacity(0), location: increased ? 0.85 : 0.72),
                 ], startPoint: .leading, endPoint: .trailing)
             }
         }
         .overlay {
             LinearGradient(stops: [
                 .init(color: Palette.background, location: 0),
-                .init(color: Palette.background.opacity(0), location: 0.4),
+                .init(color: Palette.background.opacity(0), location: increased ? 0.6 : 0.4),
             ], startPoint: .bottom, endPoint: .top)
         }
         .clipped()

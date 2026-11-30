@@ -84,6 +84,9 @@ public struct MediaStream: Sendable, Equatable, Codable {
     public var selected = false
     public var isDefault = false
     public var forced = false
+    /// Subtitles for the deaf and hard of hearing (SDH/CC: dialogue plus sounds), as the backend
+    /// reports it. Optional so library rows cached before it existed still decode.
+    public var hearingImpaired: Bool?
     public var channels: Int?
     public var audioChannelLayout: String?
     public var bitDepth: Int?
@@ -116,6 +119,26 @@ public struct MediaStream: Sendable, Equatable, Codable {
     public var bitrate: Int?
     /// Dolby Atmos, as reported by the backend.
     public var isAtmos = false
+
+    /// Subtitles with sound descriptions (SDH/CC): the backend's flag, else the track's name.
+    public var isSDH: Bool {
+        guard kind == .subtitle else { return false }
+        if let hearingImpaired { return hearingImpaired }
+        return Self.names(self, contain: ["sdh", "closed caption", "hearing impaired", "deaf"])
+    }
+
+    /// An audio description track (narration of what's on screen, for blind and low-vision
+    /// viewers). No backend flag is verified yet, so this reads the track's name.
+    public var describesVideo: Bool {
+        kind == .audio && Self.names(self, contain: ["audio description", "audio-description", "descriptive",
+                                                     "described video", "visually impaired", "visual impaired"])
+    }
+
+    private static func names(_ stream: MediaStream, contain words: [String]) -> Bool {
+        let text = [stream.title, stream.displayTitle, stream.extendedDisplayTitle].compactMap(\.self)
+            .joined(separator: " ").lowercased()
+        return words.contains { text.contains($0) }
+    }
 
     public init(id: String, kind: Kind) {
         self.id = id

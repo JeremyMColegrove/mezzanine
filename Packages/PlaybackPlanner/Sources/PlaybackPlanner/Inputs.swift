@@ -153,12 +153,19 @@ public struct PlaybackPreferences: Sendable, Equatable {
     /// Bitstream AC3/EAC3 to a receiver when the route accepts it.
     public var allowsPassthrough: Bool
     public var profile7: Profile7Handling
+    /// The system's accessibility media preferences (Settings › Accessibility): subtitles with
+    /// sound descriptions (SDH/CC) over plain ones, and audio description tracks. Off: plain
+    /// subtitles win, and an audio description track is never picked by itself.
+    public var prefersSDH: Bool
+    public var prefersAudioDescription: Bool
     /// Picture steps wanted for every file, in order (`VideoPlan.processing` keeps those that fit).
     public var frameProcessing: [FrameProcessing]
 
     public init(audioLanguage: String? = nil, subtitleLanguage: String? = nil, subtitleMode: SubtitleMode = .always,
                 allowsPassthrough: Bool = true, profile7: Profile7Handling = .convertToProfile8,
-                frameProcessing: [FrameProcessing] = []) {
+                frameProcessing: [FrameProcessing] = [], prefersSDH: Bool = false, prefersAudioDescription: Bool = false) {
+        self.prefersSDH = prefersSDH
+        self.prefersAudioDescription = prefersAudioDescription
         self.audioLanguage = audioLanguage
         self.subtitleLanguage = subtitleLanguage
         self.subtitleMode = subtitleMode
