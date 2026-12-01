@@ -135,6 +135,25 @@ public final class LibraryStore: Sendable {
         }
     }
 
+    /// The songs of these albums, album by album in the order given, each disc by disc. Albums
+    /// not in the cache (or without cached songs) add nothing. For mixes built from album rows.
+    public func tracks(inAlbums albums: [ItemID]) async throws -> [MediaItem] {
+        guard !albums.isEmpty else { return [] }
+        let pairs = albums.map { _ in "(item.serverID = ? AND item.parentKey = ?)" }.joined(separator: " OR ")
+        let order = albums.enumerated().map { _ in "WHEN item.serverID = ? AND item.parentKey = ? THEN ?" }.joined(separator: " ")
+        var values: [(any DatabaseValueConvertible)?] = albums.flatMap { [$0.serverID, $0.key] as [(any DatabaseValueConvertible)?] }
+        for (index, album) in albums.enumerated() { values += [album.serverID, album.key, index] }
+        let arguments = StatementArguments(values)
+        let sql = """
+            SELECT \(QueryBuilder.itemColumns) FROM item
+            WHERE item.type = 'track' AND (\(pairs))
+            ORDER BY CASE \(order) END, item.parentIndex IS NULL, item.parentIndex, item.itemIndex IS NULL, item.itemIndex, item.sortKey, item.id
+            """
+        return try await writer.read { db in
+            try Self.decodeItems(Row.fetchCursor(db, sql: sql, arguments: arguments))
+        }
+    }
+
     /// "Up next": for each show with an episode played since `since`, the first unwatched, unstarted
     /// episode after the most recently played one (specials, season 0, skipped). Shows with an
     /// episode in progress are left out: that episode is in Continue Watching. Most recently

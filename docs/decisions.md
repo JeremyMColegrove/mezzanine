@@ -739,3 +739,332 @@ with `includesMusic`, Recently Played, round artists) and playlists follow as st
 - **Not yet:** the Music home and playlists (steps 2 and 3); reordering Up Next by drag;
   remembering the queue across launches; the owner's listening pass on each device (gapless by
   ear, background play, Control Center, the Mac's media keys, AirPlay).
+
+## Watch and Listen: one app, two modes (owner, 2026-11-30)
+
+Owner: a music app and a video app are different things; one tab bar holding Movies, TV Shows and
+Music conflated them, and music playing on while browsing movies mixed the two. Two separate apps
+(six targets) were turned down as too much to maintain.
+
+- **Two modes, a hard switch.** Watch: Home · Movies · TV Shows. Listen: Home · Songs · Albums ·
+  Artists (Playlists joins after Home with M9 step 3, when playlists sync). The switch sits at the
+  end of the top bar's sections after a hairline, with an icon and a faint outline in the tabs'
+  own grey (`ModeSwitchButtonStyle`; a glass fill when focused, like a tab), so it reads as changing
+  the app rather than the section without standing out (owner: amber at rest was too loud). iPhone: a
+  tab after the sections that switches instead of being selected. Accounts with only one kind of
+  library see no switch, and a mode without libraries falls back to the other.
+- **The boundary is the launch logo.** Switching fades out what plays (music over 0.7 s via the
+  output's volume; a video closes), shows the launch logo animating in again, reads the new mode's
+  Home under it, and swaps in a fresh shell (`MainShell.id(mode)`) no sooner than the launch
+  logo's time (`LibraryModel.switchMode`). Nothing from one mode plays in the other: Watch has no
+  mini player or Now Playing button. The mode is remembered (`AppSettings.mode`); the app opens
+  in it, its Home read while the logo shows. A Top Shelf link opened in Listen switches to Watch
+  first.
+- **Shared screens.** Both modes use the same top bar, search page, grids (`BrowseScreen`, with a
+  song-list layout for Songs), shelves, hero and cards; only the sections, search scopes
+  (Watch: All · Movies · TV Shows; Listen: All · Songs · Albums · Artists) and prompts differ.
+  Search no longer crosses modes. Listen's Home is `MusicHomeScreen` over `MusicHomeModel`:
+  On Repeat and new albums in the hero, then Recently Played, Mixes for You (the planner's album
+  genre, decade and artist rows played as shuffled songs), Your Top Songs, Recently Added,
+  Artists You've Played, Forgotten Favourites and album rows. A song played to its end now counts
+  in the cache at once (play count, last played), so these follow along without a sync.
+- **Supersedes** "Music is not on Home" above: music has its own Home, in Listen.
+- **Tabs are never amber** (owner, 2026-11-30): amber is for primary buttons (Play: white, amber
+  when focused). A focused tab (and the mode switch) gets a glass fill and white text; the
+  selected tab stays white, and in-page tabs (seasons, Extras) underline the selected one in white.
+
+## Now Playing is a presentation screen (owner, 2026-11-30)
+
+Owner: Now Playing is the screen on the TV at parties and events; it should be beautiful, and it
+opens whenever music starts.
+
+- **Opens on play, every device.** `MusicPlayer.play(_:startingAt:shuffled:)` (every way music
+  starts: a song, album, artist, mix, shuffle, or Play Next / Add to Queue with nothing loaded)
+  sets `showsNowPlaying`. Moving within the queue (next, previous, jump) leaves it as it is.
+- **Look.** The cover large on the left, as tall as the screen allows (TV ≈ 740 pt); beside it a
+  "Now Playing" eyebrow with dancing amber bars ("Paused" and still when paused), the title big
+  (84 pt TV, 44 Mac), artist, album · year, and the format in a hairline capsule (a waveform marks
+  lossless). Behind: the cover's colours, blurred once into a 96 px bitmap (`BlurredArtwork`) and
+  drawn huge, two copies turning against each other and drifting, under a dark veil (darker with
+  Increase Contrast); still with Reduce Motion. A new album crossfades; the next song's cover is
+  prefetched so the change is one crossfade. iPhone keeps its vertical layout with the same backdrop.
+- **Presentation when idle.** While music plays, the controls and close button fade after 6 s
+  without input; what's up next (cover, title · artist) takes their place. Any input brings them
+  back: on Apple TV a wake surface takes focus while they're hidden, so the first press or swipe
+  only wakes (play/pause still plays/pauses); the pointer on the Mac, a tap elsewhere. Never while
+  paused, with Up Next open, with VoiceOver, or on iPhone. Up Next opens in place of the song's
+  details; Back closes it first. Mac: Space, ⌘← / ⌘→.
+- **The screen stays on** while Now Playing shows and music plays (`ScreenAwake`, now held per
+  reason: video and Now Playing). Supersedes "music never holds the screen awake" for this screen
+  only; music in the background still never does.
+
+## Buttons fit their text (owner, 2026-11-30)
+
+`ActionButtonStyle` labels keep their natural width (`fixedSize`): a row of buttons in a narrow
+column (heroes, title pages) no longer truncates one ("Go to Albu…"). Full-width buttons still
+grow, but never below their text.
+
+## Focused tabs get the white ring; a chosen tab keeps focus (owner, 2026-11-30)
+
+- A focused top-bar tab (and the Watch / Listen switch) shows the white focus ring of a focused
+  secondary button, over its glass fill. On the selected tab, already a white pill, the ring
+  stands just outside it. Still never amber.
+- **Apple TV:** each tab's page has its own top bar (`stack(for:).id(tab)`), so the pill that was
+  pressed went away with the old page and focus fell to the avatar. Choosing a tab now records it
+  (`MainShell.tabToFocus`), and the new page's bar focuses that tab as it appears. Only after a
+  choice in the bar: returning from a title's page still lands on the poster that opened it.
+
+## Now Playing controls: simple (owner, 2026-11-30, from a mockup)
+
+One evenly spread row of bare icons, no glass: shuffle, previous, a large solid white play/pause
+circle (amber when focused, like Play everywhere), next, repeat, Up Next (`music.note.list`, the
+row's last control on every device; iPhone's separate Up Next button is gone). A toggle that's on
+is amber with a dot under it. Apple TV shows the focused control's name under it ("Pause").
+The time is a white bar on a faint track (thicker while dragged; drag to seek where there's a
+pointer or touch, VoiceOver adjusts by 10 s), with monospaced times under it. The "Now Playing" /
+"Paused" eyebrow with its bars stays.
+
+## Now Playing, closer to the mockup (owner, 2026-11-30)
+
+- The "Now Playing" eyebrow, its bars, and toggles that are on take the cover's colour,
+  brightened (`BlurredArtwork.Made.tint`: the blur's average colour at full brightness and a
+  moderate saturation; near-grey covers give off-white). Play still turns amber when focused.
+- The backdrop is darker: a deep wash of the cover's colours.
+- No file format (FLAC, AAC) on the screen.
+- Smaller controls (play circle 88 pt on TV, 50 on the Mac), and one block beside the cover,
+  centred, with equal gaps from the song to the time and from the time to the controls.
+
+## Now Playing, calmer (owner, 2026-11-30)
+
+Supersedes parts of "Now Playing is a presentation screen" above:
+- **Still, darker background:** the cover's blur no longer turns or drifts; the veil over it is
+  darker (64 %, 78 % with Increase Contrast, plus a darker edge).
+- **"Now Playing" in the cover's colour:** the eyebrow and its bars take the cover's average
+  colour at near-full brightness (`BlurredArtwork.tint`); a cover with little colour keeps the grey.
+- **No format** (FLAC / AAC, bit depth, rate) on the screen.
+- **Song details sit low,** just above the time bar, rather than centred in the column.
+- **Close** is a plain white chevron at the top left (briefly top centre), not a glass button.
+- **Up Next has no Clear button.**
+
+## Up Next: a system list; choosing a song plays only it (owner, 2026-11-30)
+
+- Up Next is a `List`: swipe a song left for a red Remove (Mac trackpad, iPhone, iPad); Apple TV
+  keeps the context menu (long press). Its look is unchanged (clear rows, no separators).
+- **Choosing a song plays it and takes only it out of Up Next** (`MusicQueue.playNow`): it moves
+  to just after the current song and becomes current; the songs that were before it stay to come.
+  Before, it jumped ahead, sending everything before it to history. (`jump(to:)` stays for the
+  engine moving on by itself.)
+- Now Playing's close chevron is drawn at 55 % white.
+
+## Mini player: Apple Music's pill (owner, 2026-11-30)
+
+- **iPhone, iOS 26.1+:** the mini player is the tab bar's accessory (`tabViewBottomAccessory`), and
+  the tab bar shrinks while scrolling down (`.onScrollDown`), so the pill slides in beside it with
+  the cover, the song's name and play/pause. Listen only; Watch's tab bar is unchanged.
+- **Mac, iPad, older iPhone:** a floating glass pill only as wide as its content (the song's name
+  grows it up to 220 pt, then truncates). Scrolling a page down shrinks it a little: the cover,
+  the song and artist (up to 170 pt) and play/pause; scrolling up, being back at the top, changing tab or (Mac) pointing at it opens it.
+- **Stop (■, `stop.fill`, drawn like Play and Next)** after Next stops the music and clears the queue; the pill goes away.
+- Swiping the pill sideways changes the song; the song cross-fades and play/pause morphs.
+
+## Now Playing, after a design review (owner, 2026-11-30)
+
+- **Two control rows.** Transport (previous, play/pause, next) centred under the time bar with
+  even gaps. Below: shuffle and repeat on the left; Up Next on the right, with the output picker
+  (AirPlay, Bluetooth: `AVRoutePickerView`, iPhone and iPad) before it; the Mac's volume slider in
+  the middle. The on-dot and Apple TV's focused-name caption hang under an icon without taking
+  layout room, so icons share a centre line.
+- **Volume** (`MusicPlayer.volume`, Mac): the music's own level under the system's, applied at the
+  output; fading out scales from it. Not remembered across launches yet. iPhone, iPad and Apple TV
+  use the hardware / system volume.
+- **The column lines up with the cover:** status and song at the cover's top edge, the controls
+  ending at its bottom edge. Supersedes "song details sit low" above.
+- **No "Now Playing" label** (redundant on this screen): the tinted bars alone while playing,
+  "Paused" beside them when paused.
+- **The cover is centred vertically** (equal padding above and below).
+- **Not yet:** a favourite / like button (needs rating support in the backend: PlexKit, MediaCore,
+  the store) and a "…" menu (Go to Album / Artist: Now Playing sits outside the shell, so it needs
+  a way to close and navigate the current tab).
+
+## Now Playing, review partly undone (owner, 2026-11-30)
+
+Supersedes parts of "after a design review" above (owner: the two-row layout looked wrong):
+- **One control row again**, level with play/pause: previous, play/pause and next centred under
+  the time bar (laid over the rest, so play/pause stays centred); shuffle and repeat at its left
+  end, the output picker (iPhone, iPad) and Up Next at its right. iPhone: shuffle, previous,
+  play, next, repeat spread evenly, with the output picker and Up Next beneath.
+- **The song sits low again**, just above the time bar.
+- **No volume slider** (and no `MusicPlayer.volume`): the system's volume only.
+- Kept from the review: no "Now Playing" label (bars; "Paused" when paused), the cover centred
+  vertically, the AirPlay picker on iPhone and iPad.
+
+## Now Playing: the cover makes room for the controls (owner, 2026-11-30)
+
+On Apple TV the controls row was narrower than shuffle + repeat beside the centred transport, so
+repeat overlapped previous. The row now has a minimum width worked out from its own sizes
+(`NowPlayingControls.minimumWidth`: the transport plus, each side, two controls and a gap; 8 %
+more on Apple TV for the focus lift), and the cover shrinks to leave it (TV ≈ 670 pt). When that
+would leave the cover under 40 % of the height (or 200 pt), the screen uses the iPhone layout, as
+a narrow window already does.
+
+## Now Playing: the cover is the screen (owner, 2026-11-30)
+
+Supersedes the side-by-side layout above (cover left, song and controls right) on TV, Mac and iPad.
+- **Centred cover**, about 62 % of the height, a little above the middle, over its dark blur.
+  Under it, hanging (so the cover never moves): the song on one small line right under the cover
+  (bars in the cover's colour · title · artist), the time bar, one row of controls; the bar and the
+  controls span nearly the screen's width, shuffle and repeat at the far left, Up Next at the far
+  right (owner, 2026-11-30) (play circle
+  76 pt TV / 46 pt Mac; previous, play, next centred; shuffle, repeat left; output picker and
+  Up Next right). No album, year, format or status text.
+- **Idle (playing, no input for 6 s):** the cover and the song's line only; the time bar fades
+  with the controls. The time bar runs nearly the screen's width (inside the margins), not the
+  cover's (owner, 2026-11-30).
+- **Apple TV with the controls hidden:** click plays/pauses, left/right skip (the cover slides in
+  the way the music went; a fade with Reduce Motion), down opens Up Next, up shows the controls.
+  Up Next is the same list as on Mac and iPad, on the right beside the cover (owner, 2026-11-30:
+  not a row of covers along the bottom); long press to remove. Mac and iPad swipe to remove.
+- **Mac / iPad / iPhone:** clicking or tapping the cover plays/pauses; swiping it sideways skips.
+- **iPhone** keeps its vertical layout, with the song trimmed to title and artist.
+- Not built: covers of the previous/next song peeking at the edges (option to try later).
+
+## Now Playing: neighbouring covers, centred close (owner, 2026-11-30)
+
+- **Previous and next covers peek beside the current one** (TV, Mac, iPad): 72 % of its size,
+  at a third opacity, at its height; they crossfade as the queue moves. Click or tap one to go
+  there (Apple TV: left/right on the remote). Hidden while Up Next is open and at the queue's ends.
+  A button in the controls' right group (before Up Next) turns them on and off; remembered
+  (`AppSettings.nowPlayingShowsNeighbours`, on by default). Supersedes "Not built: covers peeking".
+- **The close chevron is at the top centre.**
+
+## Now Playing: more vibrant, a crate of covers (owner, 2026-11-30)
+
+- **Lighter, livelier background:** the veil over the blurred cover is 34 % (60 % with Increase
+  Contrast) with a lighter edge, and the blur is more saturated. Supersedes "still, darker".
+- **Up to three covers each side**, nearest first (72 %, 58 %, 47 % of the cover; 60 %, 40 %,
+  24 % opacity), each tucked a little under the one inside it, the outer ones running off the
+  screen. They keep their identity, so the row glides along as songs change. Clicking one plays
+  that song (`playNow`: only it leaves Up Next; one already played is jumped back to).
+- The close chevron stays: hidden on Apple TV and in idle; Esc closes on the Mac, and it's
+  iPhone's only way out.
+
+- **Revised:** the neighbouring covers sit side by side with an even gap (no overlap), smaller
+  (50 %, 44 %, 38 % of the cover), and solid: darkened by a veil (35 %, 50 %, 62 %) instead of
+  transparency, so no cover shows through another.
+
+- **The background moves again, gently** (owner): the blur wanders about 4 % of the screen and
+  breathes in scale (1.17–1.27) on 41 / 47 / 59 s periods; no rotation; 30 fps; still with Reduce
+  Motion. Supersedes "no movement".
+
+- **The chevron puts away what's on top** (owner: with Up Next open it looked like it would close
+  Up Next, and closed the player): Up Next first, then Now Playing, like Back; Esc the same. The
+  Up Next panel's own ✕ is gone.
+
+## Playlists: the backend layer (M9 step 3, 2026-11-30)
+
+Owner: playlists will be a large part of the app and must work flawlessly, so the abstraction
+comes first, before any store or UI. Plex behaviour it relies on: docs/plex-api-notes.md, "Playlists".
+
+- **MediaCore owns the vocabulary** (`Models/Playlist.swift`): `Playlist` (`PlaylistID`, its own
+  type so it can't be passed as an item; `kind` audio/video; `isSmart`; `image` = the user's
+  picture, else the server's mosaic, whose path changes with every edit), `PlaylistEntry`
+  (`PlaylistEntryID` is the entry's handle, not the item's ID: the same song can be two entries on
+  backends that allow it), `PlaylistAddResult` (requested / added / skipped) and
+  `PlaylistCapabilities` (Plex: no duplicates, pictures yes, creates audio and video).
+- **`MediaServerBackend.playlists`** returns a `PlaylistBackend`, nil by default, so fakes and
+  future backends opt in. Reading takes IDs; edits to contents take the `Playlist`, so they're
+  checked before anything is sent.
+- **Refusals are checked locally first** (`Playlist.rejection(for:)`): smart playlist, wrong
+  kind (a song into a video playlist is HTTP 400 on Plex), item from another server, empty title,
+  nothing to add. They throw `PlaylistRejection` (MediaCore's own error, worded in `UserMessage`),
+  and the same check lets the UI offer only playlists that take an item. `MediaError` gained no
+  case.
+- **Reordering:** Plex moves one entry per request (after another, or first). `PlaylistReorder`
+  turns any new order into the fewest moves (keep the longest run already in order, move the
+  rest after their new predecessor, in order; one drag = one move) and can apply moves locally for
+  showing an edit before the server confirms it. Tested on all 720 orders of six and random
+  orders of up to 120, and live (a full reverse).
+- **Plex quirks handled in PlexKit, not callers:** one playlist is read from the list, never
+  `GET /playlists/{id}` (which marks it changed); an empty playlist is created with the library
+  root as `uri`; "to the start" sends no `after`; removing an entry that's already gone is
+  success; adds of more than 100 items go out in batches (create, then adds); smart playlist
+  entries get stable, non-numeric IDs (`item-<key>`) since Plex gives them none.
+- **Not built yet:** the local copy and sync (compare each playlist's `updatedAt`, which has
+  whole-second resolution: a playlist whose `updatedAt` isn't before the last fetch minus a
+  second counts as changed; smart playlists refetch when opened), the UI, smart-playlist rule
+  editing, and removing a custom picture (no verified Plex call).
+
+## Playlists: the local copy (M9 step 3a, 2026-11-30)
+
+Owner's calls for the playlist UI to come: modelled on Spotify where Plex allows it. "Add to
+Playlist" in every song, album and artist menu, with a picker (search, New Playlist on top, most
+recently changed first) that **greys out playlists already holding the item** (Plex can't hold a
+song twice, so there's no "add anyway"); a toast confirms. Playlists get a **row on the Music
+home** as well as their own section in Listen. Removing a song has Undo; deleting a playlist asks.
+
+- **LibraryStore keeps every server's playlists** (`v3-playlists`): `playlist` (the `Playlist` as
+  JSON plus columns to sort and compare) and `playlistEntry` (position, the entry's handle, the
+  item's key, and the entry's own `MediaItem` JSON so a video playlist's episodes or a song outside
+  the cache still play; reading overlays the library's watch state where the item is cached).
+  Rows hang off `server`, so forgetting a server or erasing the cache (user switch) takes them too.
+- **Sync rides on each server's library sync** (`LibrarySync`, after the libraries): list all,
+  delete what's gone, fetch the entries only of playlists whose `updatedAt`, item count or duration
+  differ from the listing they were last fetched with. That replaces the earlier note's "updatedAt
+  not before the last fetch minus a second": the fetch time is the device's clock and `updatedAt`
+  the server's, so comparing them breaks with clock skew. The count/duration check catches most
+  same-second edits; a move in the same second as the previous fetch is the one change it can
+  miss, until the next edit. A playlist failure is logged and leaves the library sync successful
+  (`SyncReport.playlists` nil).
+- **Edits made here win over an older sync.** AppCore will write its edits straight to the store
+  (`savePlaylist`, `saveEntries`), which stamps `editedAt`; a listing or fetch that started before
+  that stamp doesn't overwrite the playlist, and the next sync fetches it again (by then the
+  server has the edit).
+- **"Already in it"**: `playlistMembership(of:)` says how many of some items each playlist holds:
+  the picker greys out a playlist holding all of them (an album's songs, say).
+- **Smart playlists** are fetched with the rest, and again whenever one is opened
+  (`LibrarySync.refreshEntries`, which also forgets a playlist deleted elsewhere).
+- **Recently played**: Plex doesn't count a playlist as played when its songs are sent one by
+  one, so the app notes plays started here (`markPlaylistPlayed`) and orders by the later of that
+  and the server's `lastViewedAt`.
+- **Tests**: `PlaylistStoreTests` against `FakePlaylistServer` (MediaCoreTestSupport, Plex's
+  behaviour: no duplicates, whole-second `updatedAt` bumped by every edit, smart playlists not
+  editable by entry), which the AppCore model tests will reuse.
+- **Next (3b):** `PlaylistsModel` in AppCore: check, apply locally, send, store what the server
+  returns, roll back with a message on failure; one playlist's edits in order; Undo for remove.
+
+## Playlists: the model (M9 step 3b, 2026-11-30)
+
+`PlaylistsModel` (AppCore, `library.playlists`) is everything the playlist UI calls.
+
+- **Edits show at once.** Each playlist opened or edited keeps the entries the server last
+  confirmed (`base`) and the edits on their way (`pending`); the screen shows the base with the
+  pending edits applied. A failed edit is dropped from `pending`, which takes it back on screen
+  without disturbing later edits (a failed move followed by a good add leaves the add), and an
+  alert says why. A playlist deleted elsewhere (404) is fetched again and goes away.
+- **One playlist's edits go in order** (each waits for the one before), so a drag's several
+  moves and a quick add-then-move can't interleave. Different playlists don't wait for each other.
+- **Songs added here get stand-in entry IDs** (`local-…`) until the server gives theirs (after
+  the add, the entries are fetched and matched by item); later edits naming the stand-in are sent
+  with the real ID, and stand-ins never reach the server.
+- **Undo for removal** adds the songs again and moves them back to their old indices among what's
+  there now (`PlaylistReorder`, so few moves). Plex gives re-added songs new entry IDs; the old IDs
+  become stand-ins for them. Works also when Undo comes before the removal was sent.
+- **What's shown is saved to the store** (one save after another), so the picker's "already in it",
+  rows and other screens agree, and `editedAt` keeps an older sync from overwriting it. Only the
+  confirmed fields are saved: a rename that fails doesn't stick in the cache.
+- **Albums and artists go to the server as one request** (Plex adds their songs); locally their
+  songs (from the cache, else the server) are shown at once. The notice counts what the server
+  says it added: "Added 3 songs to …", "Added 2 of 3 songs to …", "Already in …".
+- **Picker** (`choices(for:)`): the items' server's playlists of the right kind, not smart, most
+  recently changed first, each with `alreadyHoldsAll` (owner: greyed out, not "add anyway").
+- **Lists:** `playlists` in a chosen order (default recently played) and `recent` (music, most
+  recently played, 20) for the Music home row. Playing a playlist notes the play.
+- Renames show at once and revert on failure; deleting hides at once and comes back on failure.
+- **Tests:** `PlaylistsModelTests` (19) against `FakePlaylistServer`, which can hold requests to
+  check what's shown while they're on their way.
+- **Noticed, not fixed:** running several AppCore suites together sometimes crashes in
+  `PlayerModel`'s `unowned let library` (a test's `LibraryModel` released while a player still
+  refers to it); it happens without the playlist changes too.
+- **Next (3c):** the UI: Playlists section in Listen, the Music home row, the playlist page, Add to
+  Playlist in menus with the picker and toasts, the edit sheet (Move on Apple TV), Save Queue as
+  Playlist.

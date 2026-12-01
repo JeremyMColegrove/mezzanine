@@ -67,6 +67,13 @@ public final class MusicPlayer {
         self.makeOutput = makeOutput
     }
 
+    /// Now Playing is on screen with music playing: the screen stays on (no screen saver, no
+    /// display sleep), since it's the TV everyone watches at a party. Music in the background never
+    /// holds the screen. The Now Playing screen calls this as it appears, plays, pauses and closes.
+    public func keepScreenOn(_ on: Bool) {
+        ScreenAwake.hold(on, for: .nowPlaying)
+    }
+
     // MARK: Starting
 
     /// Plays `items` (songs) from the one at `index`; shuffled, from a random one when `index` is nil.
@@ -80,6 +87,9 @@ public final class MusicPlayer {
         failed = []
         sources = [:]
         if let entry = queue.current { start(entry) }
+        // Starting music opens Now Playing, on every device (owner, 2026-11-30): it's the screen
+        // for music, made to be seen.
+        showsNowPlaying = true
     }
 
     /// An album, an artist (all their albums, oldest first) or a song.
@@ -202,6 +212,15 @@ public final class MusicPlayer {
         start(entry)
     }
 
+    /// A song chosen in Up Next plays now; the rest of Up Next stays as it was.
+    public func playNow(_ id: MusicQueue.Entry.ID) {
+        guard id != queue.current?.id, let entry = queue.entry(id) else { return }
+        reportStopped()
+        failed.remove(id)
+        queue.playNow(id)
+        start(entry)
+    }
+
     public func remove(_ id: MusicQueue.Entry.ID) {
         queue.remove(id)
         prepareNext()
@@ -246,6 +265,21 @@ public final class MusicPlayer {
         showsNowPlaying = false
         playingTrackID = nil
         system.deactivate()
+    }
+
+    /// Fades the music out, then stops (switching to Watch).
+    public func fadeOutAndStop(over duration: Duration = .milliseconds(700)) async {
+        guard isActive else { return }
+        if isPlaying, let output {
+            let steps = 14
+            for step in 1...steps {
+                output.volume = Float(steps - step) / Float(steps)
+                try? await Task.sleep(for: duration / steps)
+            }
+        }
+        let output = output
+        stop()
+        output?.volume = 1
     }
 
     // MARK: Video
@@ -441,6 +475,24 @@ public final class MusicPlayer {
         guard let item = current, playingTrackID != nil else { return }
         let length = duration
         send(PlaybackProgress(item: item.id, state: .stopped, position: atEnd ? length : currentTime, duration: length))
+        if atEnd { countPlayed(item) }
+    }
+
+    /// A song played to its end counts in the cache now (the server counts it from the report;
+    /// the next sync agrees), so the Music home's Recently Played and top songs follow along.
+    private func countPlayed(_ item: MediaItem) {
+        guard let library else { return }
+        Task {
+            let cached = try? await library.store.item(item.id)
+            do {
+                try await library.store.updateWatchState(item.id, playCount: ((cached ?? item).playCount ?? 0) + 1,
+                                                         resumePosition: nil, lastPlayedAt: Date())
+            } catch {
+                Self.logger.info("Couldn't count a song as played: \(String(describing: error), privacy: .public)")
+                return
+            }
+            await library.musicHome.reloadListening()
+        }
     }
 
     private func send(_ progress: PlaybackProgress) {

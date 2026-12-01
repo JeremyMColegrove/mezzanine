@@ -92,6 +92,8 @@ public final class NativeEngine: PlayerAdapter {
     /// One frame of the picture the renderer shows (the output rate, after any frame stage).
     public private(set) var frameDuration: TimeInterval?
     private var videoFlushObserver: NSObjectProtocol?
+    /// The sound went to another output (`AudioOutputMonitor`).
+    private var outputObserver: NSObjectProtocol?
     /// When the video side recovered recently (`recoverVideo`): too many and playback fails.
     private var recoveries: [ContinuousClock.Instant] = []
     static let maxRecoveries = 3
@@ -123,6 +125,10 @@ public final class NativeEngine: PlayerAdapter {
             forName: .AVSampleBufferAudioRendererWasFlushedAutomatically, object: audioRenderer, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.audioWasFlushed() }
         }
+        AudioOutputMonitor.start()
+        outputObserver = NotificationCenter.default.addObserver(forName: AudioOutputMonitor.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.audioWasFlushed(reason: "audio output changed") }
+        }
         videoFlushObserver = NotificationCenter.default.addObserver(
             forName: AVSampleBufferVideoRenderer.requiresFlushToResumeDecodingDidChangeNotification,
             object: displayLayer.sampleBufferRenderer, queue: .main) { [weak self] _ in
@@ -136,6 +142,7 @@ public final class NativeEngine: PlayerAdapter {
     isolated deinit {
         if let audioFlushObserver { NotificationCenter.default.removeObserver(audioFlushObserver) }
         if let videoFlushObserver { NotificationCenter.default.removeObserver(videoFlushObserver) }
+        if let outputObserver { NotificationCenter.default.removeObserver(outputObserver) }
         tickTask?.cancel()
         pipeline?.stop()
         continuation.finish()
@@ -323,12 +330,15 @@ public final class NativeEngine: PlayerAdapter {
     /// (`restartAudio`, as a track change does): the picture and the clock carry on untouched. A
     /// full re-seek (`reposition`) froze the picture and showed the spinner at every switch up to
     /// the original; it is kept only for when the restarted audio doesn't arrive.
-    private func audioWasFlushed() {
+    ///
+    /// Also when the output device changes (headphones plugged in): the renderer may stay silent
+    /// on the new device until it is flushed and fed again, which this does.
+    private func audioWasFlushed(reason: String = "audio renderer flushed by the system") {
         guard let pipeline, state != .idle, state != .loading else { return }
         audioFlushID += 1
         let flush = audioFlushID
         guard selectedAudioTrack != nil else { return }
-        tracer.log("audio renderer flushed by the system: restarting the audio alone")
+        tracer.log("\(reason): restarting the audio alone")
         pipeline.restartAudio(tracks.audioStream(selectedAudioTrack), delay: audioDelay, at: audioRestartTime)
         Task { [weak self] in
             try? await Task.sleep(for: Self.audioRestartCheck)

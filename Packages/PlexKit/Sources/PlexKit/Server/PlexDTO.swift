@@ -14,6 +14,9 @@ struct MetadataContainer: Decodable {
     let totalSize: Int?
     let offset: Int?
     let Metadata: [Failable<MetadataDTO>]?
+    /// A `children` listing's kind of child (`album` for an artist) and the item's library.
+    let viewGroup: Failable<String>?
+    let librarySectionID: Failable<Int>?
 }
 
 struct DirectoryContainer: Decodable {
@@ -169,7 +172,8 @@ struct StreamDTO: Decodable {
 }
 
 struct PartDTO: Decodable {
-    let id: Int
+    /// Absent on some extras (Plex's online trailers): the key stands in.
+    let id: Int?
     let key: String
     let duration: Int?
     let size: Int64?
@@ -182,7 +186,8 @@ struct PartDTO: Decodable {
 }
 
 struct MediaDTO: Decodable {
-    let id: Int
+    /// Absent on some extras (Plex's online trailers): the position stands in.
+    let id: Int?
     let duration: Int?
     let bitrate: Int?
     let width: Int?
@@ -248,6 +253,8 @@ struct MetadataDTO: Decodable {
     let Review: [Failable<ReviewDTO>]?
     let UltraBlurColors: UltraBlurColorsDTO?
     let Extras: ExtrasDTO?
+    /// Only in playlist listings: the entry's own ID, for moving and removing it.
+    let playlistItemID: Int?
 }
 
 // MARK: - Mapping to MediaCore
@@ -357,7 +364,7 @@ extension MetadataDTO {
         item.cast = (Role ?? []).compactValues().compactMap { role in
             role.tag.map { Person(name: $0, role: role.role, image: image(role.thumb)) }
         }
-        item.media = (Media ?? []).compactValues().map(\.version)
+        item.media = (Media ?? []).compactValues().enumerated().map { $0.element.version(fallbackID: "media-\($0.offset)") }
         item.logo = image((Image ?? []).compactValues().first { $0.type == "clearLogo" }?.url)
         item.tagline = tagline.flatMap { $0.isEmpty ? nil : $0 }
         let ratings = (Rating ?? []).compactValues().compactMap(\.rating)
@@ -434,8 +441,8 @@ extension ExtraKind {
 }
 
 extension MediaDTO {
-    var version: MediaVersion {
-        var version = MediaVersion(id: String(id))
+    func version(fallbackID: String) -> MediaVersion {
+        var version = MediaVersion(id: id.map(String.init) ?? fallbackID)
         version.duration = TimeInterval(plexMilliseconds: duration)
         version.bitrate = bitrate
         version.width = width
@@ -458,7 +465,7 @@ extension MediaDTO {
 
 extension PartDTO {
     var part: MediaPart {
-        var part = MediaPart(id: String(id), key: key)
+        var part = MediaPart(id: id.map(String.init) ?? key, key: key)
         part.duration = TimeInterval(plexMilliseconds: duration)
         part.size = size
         part.container = container

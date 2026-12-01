@@ -17,11 +17,11 @@ import Testing
             try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger') ORDER BY name")
         }
         for table in ["server", "library", "syncState", "item", "genre", "itemGenre", "person", "credit",
-                      "collection", "itemCollection", "mediaVersion", "externalID", "itemSearch", "item_deleted"] {
+                      "collection", "itemCollection", "mediaVersion", "externalID", "itemSearch", "item_deleted", "playlist", "playlistEntry"] {
             #expect(tables.contains(table), "missing \(table)")
         }
         let applied = try await store.writer.read { try Schema.migrator.appliedMigrations($0) }
-        #expect(applied == ["v1", "v2-search-titles"])
+        #expect(applied == ["v1", "v2-search-titles", "v3-playlists"])
     }
 
     @Test func reopeningKeepsTheCache() async throws {

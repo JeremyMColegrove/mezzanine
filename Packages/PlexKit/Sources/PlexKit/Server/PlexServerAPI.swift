@@ -134,9 +134,20 @@ struct PlexServerAPI: MediaServerBackend {
     }
 
     func children(of id: ItemID) async throws -> [MediaItem] {
-        let response = try await http.decode(ContainerResponse<MetadataContainer>.self,
-                                             from: Endpoint.children(self, ratingKey: id.key), using: JSONDecoder())
-        return (response.MediaContainer.Metadata ?? []).compactValues().map { $0.item(serverID: serverID) }
+        let container = try await http.decode(ContainerResponse<MetadataContainer>.self,
+                                              from: Endpoint.children(self, ratingKey: id.key), using: JSONDecoder()).MediaContainer
+        let items = (container.Metadata ?? []).compactValues().map { $0.item(serverID: serverID) }
+        // An artist's `children` leaves albums out: some artists get none (`size: 0`), others only
+        // some, although every one of those albums names them as its artist (verified 2026-11-30:
+        // 38 of 85 artists on the owner's server). The library's album listing, filtered by artist,
+        // has them all, so artists use that.
+        if container.viewGroup?.value == "album", let section = container.librarySectionID?.value {
+            let response = try await http.decode(ContainerResponse<MetadataContainer>.self,
+                                                 from: Endpoint.artistAlbums(self, section: section, artistKey: id.key),
+                                                 using: JSONDecoder())
+            return (response.MediaContainer.Metadata ?? []).compactValues().map { $0.item(serverID: serverID) }
+        }
+        return items
     }
 
     // MARK: URLs for players and image loaders (token in the query; never log these)
@@ -158,6 +169,9 @@ struct PlexServerAPI: MediaServerBackend {
     /// error instead of a silent player failure, and a server that ignores `Range` can't make us
     /// download the whole file.
     func playbackSource(for part: MediaPart) async throws -> PlaybackSource {
+        // Plex's online extras (trailers) can point straight at their host: play that as is, and
+        // never send the server's token there.
+        if let external = Self.externalURL(part.key) { return PlaybackSource(url: external) }
         do {
             try await http.checkStatus(of: Endpoint.directPlayProbe(self, part: part))
         } catch let error as MediaError {
@@ -169,6 +183,12 @@ struct PlexServerAPI: MediaServerBackend {
     /// Plex refuses remote playback of personal media when neither the owner nor the viewer has the
     /// required subscription. NOT VERIFIED (the owner has Plex Pass, so it can't be reproduced): we
     /// assume the refusal is HTTP 403 on a non-local connection. Local playback is never affected.
+    /// A part key that is a whole web address rather than a path on the server.
+    static func externalURL(_ key: String) -> URL? {
+        guard key.hasPrefix("http://") || key.hasPrefix("https://"), let url = URL(string: key), url.host != nil else { return nil }
+        return url
+    }
+
     static func playbackError(_ error: MediaError, over kind: ServerConnection.Kind) -> MediaError {
         if error == .http(status: 403), kind != .local { return .remoteStreamingNotAllowed }
         return error
@@ -256,6 +276,15 @@ struct PlexServerAPI: MediaServerBackend {
                 query += [URLQueryItem(name: "includeExtras", value: "1"), URLQueryItem(name: "includeReviews", value: "1")]
             }
             return request(api, "/library/metadata/\(ratingKey)", query)
+        }
+
+        /// An artist's albums from its library's listing (where `children` comes back empty).
+        static func artistAlbums(_ api: PlexServerAPI, section: Int, artistKey: String) -> PlexRequest {
+            request(api, "/library/sections/\(section)/all", [
+                URLQueryItem(name: "type", value: String(ItemType.album.plexTypeNumber ?? 9)),
+                URLQueryItem(name: "artist.id", value: artistKey),
+                URLQueryItem(name: "includeGuids", value: "1"),
+            ])
         }
 
         static func children(_ api: PlexServerAPI, ratingKey: String) -> PlexRequest {

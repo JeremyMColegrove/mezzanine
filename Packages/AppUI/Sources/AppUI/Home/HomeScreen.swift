@@ -115,10 +115,10 @@ private struct HeroCarousel: View {
                 }
                 HStack(spacing: metrics.cardSpacing * 0.5) {
                     Button { library.playTitle(item) } label: { Label("Play", systemImage: "play.fill") }
-                        .buttonStyle(ActionButtonStyle(.primary, fillsWidth: metrics.layout == .compact))
+                        .actionButton(.primary, fillsWidth: metrics.layout == .compact)
                         .focused($focusedButton, equals: .play)
                     Button { openRoute(.item(item.id)) } label: { Label("More Info", systemImage: "info.circle") }
-                        .buttonStyle(ActionButtonStyle(.secondary, fillsWidth: metrics.layout == .compact))
+                        .actionButton(.secondary, fillsWidth: metrics.layout == .compact)
                         .focused($focusedButton, equals: .info)
                 }
                 .padding(.top, metrics.bodySize * 0.3)
@@ -176,7 +176,7 @@ extension LibraryModel {
 
 /// Which featured title is showing. Mac and iPhone: each dot is a button to that title (the only
 /// way to page when the hero doesn't move by itself). Apple TV: drawing only, never focusable.
-private struct PageDots: View {
+struct PageDots: View {
     let count: Int
     @Binding var index: Int
     @Environment(\.metrics) private var metrics
@@ -281,7 +281,7 @@ struct PosterLink: View {
                     }
                 }
         case .album, .artist:
-            NavigationLink(value: Route.item(item.id)) { ItemPoster(item: item) }
+            RouteLink(.item(item.id)) { ItemPoster(item: item) }
                 .buttonStyle(TileButtonStyle())
                 .contextMenu {
                     Button { Task { await library.music.play(item) } } label: { Label("Play", systemImage: "play.fill") }
@@ -289,7 +289,7 @@ struct PosterLink: View {
                     QueueMenuItems(item: item)
                 }
         default:
-            NavigationLink(value: Route.item(item.id)) { ItemPoster(item: item) }
+            RouteLink(.item(item.id)) { ItemPoster(item: item) }
                 .buttonStyle(TileButtonStyle())
         }
     }

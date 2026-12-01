@@ -201,6 +201,7 @@ final class FakeMusicOutput: MusicOutput {
     var currentTime: TimeInterval = 0
     var duration: TimeInterval?
     var format: MusicFormat?
+    var volume: Float = 1
     private(set) var loads: [(track: MusicTrack, startAt: TimeInterval, play: Bool)] = []
     private(set) var next: MusicTrack?
     private(set) var seeks: [TimeInterval] = []

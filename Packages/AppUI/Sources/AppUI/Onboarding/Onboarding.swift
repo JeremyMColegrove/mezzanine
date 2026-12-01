@@ -3,28 +3,6 @@ import DesignSystem
 import MediaCore
 import SwiftUI
 
-/// The launch logo: the mark settles in while the cache loads (about 2 s). Reduce Motion shows it still.
-struct LaunchLogoView: View {
-    /// The logo animates in once per launch: the signed-in root shows its own copy right after the
-    /// launching one, and it mustn't start again from nothing.
-    @MainActor private static var hasAppeared = false
-    @State private var settled = LaunchLogoView.hasAppeared
-    @Environment(\.metrics) private var metrics
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        LogoMark(size: metrics.layout == .tv ? 160 : metrics.layout == .regular ? 96 : 84)
-            .scaleEffect(settled || reduceMotion ? 1 : 0.82)
-            .opacity(settled || reduceMotion ? 1 : 0)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onAppear {
-                Self.hasAppeared = true
-                withAnimation(.spring(duration: 0.9, bounce: 0.3)) { settled = true }
-            }
-            .accessibilityLabel("Mezzanine is starting")
-    }
-}
-
 /// Signed out: the welcome screen, then the link-code sign-in.
 struct OnboardingFlow: View {
     @Environment(AppModel.self) private var model
@@ -70,7 +48,7 @@ struct WelcomeScreen: View {
                     .foregroundStyle(Palette.textSecondary)
                     .multilineTextAlignment(.center)
                 Button("Sign in with \(serviceName)", action: signIn)
-                    .buttonStyle(ActionButtonStyle(.accent, fillsWidth: metrics.layout == .compact))
+                    .actionButton(.accent, fillsWidth: metrics.layout == .compact)
                     .focused($focused)
                     .defaultAction()
                     .padding(.top, metrics.bodySize * 1.5)
@@ -161,7 +139,7 @@ struct SignInScreen: View {
         case let .failed(message):
             StatusPanel(systemImage: "exclamationmark.triangle", title: "Couldn't Sign In", message: message) {
                 Button("Try Again") { model.signIn?.start() }
-                    .buttonStyle(ActionButtonStyle(.primary, fillsWidth: true))
+                    .actionButton(.primary, fillsWidth: true)
                     .defaultAction()
             }
         }
@@ -212,7 +190,7 @@ private struct BrowserLinkLayout: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 460)
             Button(action: open) { Label("Open \(link.displayText)", systemImage: "safari") }
-                .buttonStyle(ActionButtonStyle(.primary, fillsWidth: metrics.layout == .compact))
+                .actionButton(.primary, fillsWidth: metrics.layout == .compact)
                 .defaultAction()
             CodeBox(link: link)
                 .frame(maxWidth: 460)
@@ -222,7 +200,7 @@ private struct BrowserLinkLayout: View {
                         PlatformActions.copy(link.code)
                         copied = true
                     }
-                    .buttonStyle(ActionButtonStyle(.secondary))
+                    .actionButton(.secondary)
                     .shortcut("c")
                 }
             }

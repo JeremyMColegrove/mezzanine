@@ -24,6 +24,8 @@ public struct RemoteImage<Placeholder: View>: View {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
+                    // A new picture cross-fades over the old one rather than replacing it.
+                    .id(ObjectIdentifier(image))
                     .transition(.opacity)
             } else {
                 placeholder
@@ -32,23 +34,33 @@ public struct RemoteImage<Placeholder: View>: View {
         .task(id: url) {
             guard let url else {
                 image = nil
+                loadedURL = nil
                 return
             }
-            if loadedURL != url { image = ImagePipeline.shared.cachedImage(for: url, maxPixelSize: maxPixelSize) }
-            guard image == nil || loadedURL != url else { return }
+            guard loadedURL != url else { return }
+            if let cached = ImagePipeline.shared.cachedImage(for: url, maxPixelSize: maxPixelSize) {
+                image = cached
+                loadedURL = url
+                return
+            }
+            // The picture already showing (an earlier URL for the same thing, such as a playlist's
+            // mosaic before a song went in) stays until the new one is ready, then fades into it.
             let loaded = await ImagePipeline.shared.image(for: url, maxPixelSize: maxPixelSize)
             guard !Task.isCancelled else { return }
             withAnimation(Motion.imageFade) {
-                image = loaded
+                image = loaded ?? image
                 loadedURL = url
             }
         }
     }
 
-    /// A memory-cached image shows in the very first frame, without a placeholder flash.
+    /// A memory-cached image shows in the very first frame, without a placeholder flash; otherwise
+    /// the last picture shown, until the new one has loaded.
     private var currentImage: CGImage? {
-        if let image { return image }
-        return url.flatMap { ImagePipeline.shared.cachedImage(for: $0, maxPixelSize: maxPixelSize) }
+        if loadedURL != url, let cached = url.flatMap({ ImagePipeline.shared.cachedImage(for: $0, maxPixelSize: maxPixelSize) }) {
+            return cached
+        }
+        return image
     }
 }
 

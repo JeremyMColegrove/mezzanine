@@ -59,7 +59,7 @@ struct SettingsScreen: View {
             Section {
                 ForEach(SettingsCategory.allCases) { category in
                     // Through the shell's routes, like every other page (see `SettingsChoiceScreen`).
-                    NavigationLink(value: Route.settingsCategory(category)) {
+                    RouteLink(.settingsCategory(category), isRow: true) {
                         Label(category.title, systemImage: category.systemImage)
                     }
                 }
@@ -97,8 +97,8 @@ struct SettingsSections: View {
     }
 }
 
-/// The page title, centred: on the Mac in the back button's row (measured from the window's top
-/// edge), on Apple TV at the top margin. Drawn above the back button's shade so it stays bright.
+/// The page title, centred: on the Mac just under the window toolbar (measured from the window's
+/// top edge), on Apple TV at the top margin. Drawn above the page's shade so it stays bright.
 struct SettingsTitleRow: View {
     let title: String
     @Environment(\.metrics) private var metrics
@@ -112,7 +112,7 @@ struct SettingsTitleRow: View {
             .padding(.top, metrics.screenMarginVertical)
             #else
             .frame(height: PlatformActions.topRowHeight)
-            .padding(.top, PlatformActions.topRowInset)
+            .padding(.top, Self.topInset)
             .macWindowTop()
             #endif
             .allowsHitTesting(false)
@@ -122,8 +122,19 @@ struct SettingsTitleRow: View {
     static func clearance(_ metrics: Metrics) -> CGFloat {
         #if os(tvOS)
         metrics.screenMarginVertical + 90
+        #elseif os(macOS)
+        topInset + PlatformActions.topRowHeight + 14
         #else
         PlatformActions.backButtonClearance
+        #endif
+    }
+
+    /// Mac: just under the window toolbar (its tabs and search). iPhone: the top row's inset.
+    private static var topInset: CGFloat {
+        #if os(macOS)
+        PlatformActions.topBarHeight
+        #else
+        PlatformActions.topRowInset
         #endif
     }
 }
@@ -161,8 +172,7 @@ private struct SettingsSidebarPage: View {
         .padding(.top, SettingsTitleRow.clearance(metrics))
         .macWindowTop()
         .background(Palette.background)
-        .hidesNavigationChrome()
-        .navigationBackButton()
+        .systemBackButton()
         .overlay(alignment: .top) { SettingsTitleRow(title: category.title) }
     }
 }
@@ -194,8 +204,7 @@ struct SettingsPage<Content: View>: View {
             }
         }
         .background(Palette.background)
-        .hidesNavigationChrome()
-        .navigationBackButton()
+        .systemBackButton()
         .overlay(alignment: .top) {
             if metrics.layout != .compact { SettingsTitleRow(title: title) }
         }

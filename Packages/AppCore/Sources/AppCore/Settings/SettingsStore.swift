@@ -61,11 +61,18 @@ public final class AppSettings {
         autoSkipIntro = store.value(Bool.self, forKey: Keys.autoSkipIntro) ?? false
         autoSkipCredits = store.value(Bool.self, forKey: Keys.autoSkipCredits) ?? false
         autoplayNext = store.value(Bool.self, forKey: Keys.autoplayNext) ?? true
+        nowPlayingShowsNeighbours = store.value(Bool.self, forKey: Keys.nowPlayingShowsNeighbours) ?? true
         matchSampleRate = store.value(Bool.self, forKey: Keys.matchSampleRate) ?? true
         autoQuality = store.value(Bool.self, forKey: Keys.autoQuality) ?? true
         offerLowerQuality = store.value(Bool.self, forKey: Keys.offerLowerQuality) ?? true
         controlsHideDelay = store.value(Int.self, forKey: Keys.controlsHideDelay)
             .flatMap { Self.controlsHideDelays.contains($0) ? $0 : nil } ?? Self.defaultControlsHideDelay
+        mode = store.value(AppMode.self, forKey: Keys.mode) ?? .watch
+    }
+
+    /// Watch or Listen: the app opens in the one used last.
+    public var mode: AppMode {
+        didSet { store.setValue(mode, forKey: Keys.mode) }
     }
 
     // MARK: Playback
@@ -103,6 +110,12 @@ public final class AppSettings {
     /// Play the next episode when the next-up countdown ends.
     public var autoplayNext: Bool {
         didSet { store.setValue(autoplayNext, forKey: Keys.autoplayNext) }
+    }
+
+    /// Now Playing shows the previous and next songs' covers peeking beside the current one
+    /// (TV, Mac, iPad; its own button turns them off).
+    public var nowPlayingShowsNeighbours: Bool {
+        didSet { store.setValue(nowPlayingShowsNeighbours, forKey: Keys.nowPlayingShowsNeighbours) }
     }
 
     /// Set the audio output to the playing track's sample rate (on by default), so decoded audio
@@ -153,6 +166,7 @@ public final class AppSettings {
     }
 
     enum Keys {
+        static let mode = "app.mode"
         static let allowInsecure = "connections.allowInsecure"
         static let knownServers = "servers.known"
         static let subtitleStyle = "playback.subtitleStyle"
@@ -162,6 +176,7 @@ public final class AppSettings {
         static let autoSkipIntro = "playback.autoSkipIntro"
         static let autoSkipCredits = "playback.autoSkipCredits"
         static let autoplayNext = "playback.autoplayNext"
+        static let nowPlayingShowsNeighbours = "music.nowPlayingShowsNeighbours"
         static let matchSampleRate = "playback.matchSampleRate"
         static let autoQuality = "playback.autoQuality"
         static let offerLowerQuality = "playback.offerLowerQuality"
@@ -179,4 +194,19 @@ struct KnownServer: Codable, Equatable, Sendable {
     let id: String
     let name: String
     let owned: Bool
+}
+
+/// The app's two halves, each with its own sections: movies and shows, or music. Only one is open
+/// at a time; switching closes what's playing (owner, 2026-11-30).
+public enum AppMode: String, Codable, Sendable, CaseIterable {
+    case watch, listen
+
+    public var other: AppMode { self == .watch ? .listen : .watch }
+
+    public var title: String {
+        switch self {
+        case .watch: "Watch"
+        case .listen: "Listen"
+        }
+    }
 }

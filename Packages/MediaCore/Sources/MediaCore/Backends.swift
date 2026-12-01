@@ -69,6 +69,44 @@ public protocol MediaServerBackend: Sendable {
     func convertsVideo() async -> Bool?
     /// Tells the server it can stop converting (best effort).
     func stopTranscode(_ source: PlaybackSource) async
+    /// The server's playlists, or nil when this backend has none.
+    var playlists: (any PlaylistBackend)? { get }
+}
+
+/// Lists and edits one server's playlists, as the signed-in user. Every call is one or a few
+/// requests; nothing is cached here (AppCore keeps the copy the UI shows).
+///
+/// Edits to a playlist's contents take the `Playlist` itself, so they can be checked against its
+/// kind and smartness (`Playlist.rejection(for:)`) before anything is sent: those throw
+/// `PlaylistRejection`. Everything else throws `MediaError`; a playlist or entry that no longer
+/// exists is `MediaError.notFound`.
+public protocol PlaylistBackend: Sendable {
+    var capabilities: PlaylistCapabilities { get }
+    /// Every playlist the user can see on this server.
+    func playlists() async throws -> [Playlist]
+    /// One playlist's current fields. Throws `MediaError.notFound` when it's gone.
+    func playlist(_ id: PlaylistID) async throws -> Playlist
+    /// The entries in order, a page at a time. Entries the backend can't read are left out.
+    func entries(of id: PlaylistID) -> AsyncThrowingStream<[PlaylistEntry], Error>
+    /// A new playlist holding `items` (containers add what they hold), or empty. Items that
+    /// `kind` doesn't take are refused before anything is created.
+    func create(title: String, kind: Playlist.Kind, items: [MediaItem]) async throws -> Playlist
+    /// Appends `items` (containers add what they hold).
+    func add(_ items: [MediaItem], to playlist: Playlist) async throws -> PlaylistAddResult
+    /// Puts `entry` right after `after`, or first when `after` is nil. For a whole new order, send
+    /// the moves `PlaylistReorder.moves(from:to:)` gives.
+    func move(_ entry: PlaylistEntryID, after: PlaylistEntryID?, in playlist: Playlist) async throws
+    /// Removes entries, one request each, in order. An entry already gone is skipped.
+    func remove(_ entries: [PlaylistEntryID], from playlist: Playlist) async throws
+    /// Empties the playlist, keeping the playlist itself.
+    func removeAll(from playlist: Playlist) async throws
+    /// Renames and/or redescribes the playlist (nil leaves a field as it is; an empty summary
+    /// clears it). Returns the playlist as the server now has it.
+    func update(_ id: PlaylistID, title: String?, summary: String?) async throws -> Playlist
+    /// Sets the playlist's picture (JPEG or PNG data). `MediaError.unsupported` when the backend can't.
+    func setImage(_ imageData: Data, for id: PlaylistID) async throws
+    /// Deletes the playlist (not its items).
+    func delete(_ id: PlaylistID) async throws
 }
 
 public extension MediaServerBackend {
@@ -77,6 +115,7 @@ public extension MediaServerBackend {
     func transcodedSource(_ request: TranscodeRequest) async throws -> PlaybackSource { throw MediaError.unsupported }
     func convertsVideo() async -> Bool? { nil }
     func stopTranscode(_ source: PlaybackSource) async {}
+    var playlists: (any PlaylistBackend)? { nil }
 
     func items(in library: Library) -> AsyncThrowingStream<[MediaItem], Error> {
         items(in: library, type: nil, updatedSince: nil)

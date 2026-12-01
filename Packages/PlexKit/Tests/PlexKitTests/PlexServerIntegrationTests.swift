@@ -87,6 +87,21 @@ struct PlexServerIntegrationTests {
         #expect(count == 0, "the updatedAt filter must be applied, not ignored")
     }
 
+    /// An artist's page lists every album that names them as its artist. Plex's own `children`
+    /// for an artist leaves some out (none at all for some artists), so the page went blank.
+    @Test func artistChildrenAreEveryAlbumOfTheArtist() async throws {
+        let api = try await backend()
+        guard let music = try await api.libraries().first(where: { $0.type == .artist }) else { return }
+        var artists: [MediaItem] = [], albums: [MediaItem] = []
+        for try await page in api.items(in: music) { artists += page }
+        for try await page in api.items(in: music, type: .album, updatedSince: nil) { albums += page }
+        for artist in artists {
+            let children = try await api.children(of: artist.id)
+            #expect(Set(children.map(\.id)) == Set(albums.filter { $0.parentID == artist.id }.map(\.id)), "\(artist.title)")
+            #expect(children.allSatisfy { $0.type == .album })
+        }
+    }
+
     /// Listing HDR (from Plex's filters) agrees with what item detail says, and counts match listings.
     @Test func listingDynamicRangeAndCount() async throws {
         let api = try await backend()

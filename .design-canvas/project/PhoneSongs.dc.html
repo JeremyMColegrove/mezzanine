@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Songs (iPhone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0C0F}
+a{color:#F4F4F6;text-decoration:none}a:hover{color:#F2A516}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0F; color: #F4F4F6; font-family: -apple-system, 'SF Pro Text', Inter, system-ui, sans-serif">
+  <div style="padding: 60px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Music</h1>
+      <button aria-label="Search music" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: rgba(255,255,255,0.12); color: #F4F4F6; display: grid; place-items: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      </button>
+    </div>
+    <div style="display: flex; gap: 8px; overflow-x: auto">
+      <a href="PhoneHome.dc.html" style="flex: none; background: rgba(255,255,255,0.12); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">For you</a>
+      <button style="flex: none; background: #F2A516; color: #1B1300; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600; min-height: 36px">Songs</button>
+      <button style="flex: none; background: rgba(255,255,255,0.12); color: #F4F4F6; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Albums</button>
+      <button style="flex: none; background: rgba(255,255,255,0.12); color: #F4F4F6; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Artists</button>
+      <button style="flex: none; background: rgba(255,255,255,0.12); color: #F4F4F6; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Mixes</button>
+    </div>
+
+    <!-- Play / Shuffle + sort -->
+    <div style="display: flex; gap: 10px; align-items: center">
+      <button style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; background: #F4F4F6; color: #0B0C0F; border: 0; border-radius: 999px; min-height: 44px; font-size: 15px; font-weight: 700">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg>Play
+      </button>
+      <button style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,0.16); color: #F4F4F6; border: 0; border-radius: 999px; min-height: 44px; font-size: 15px; font-weight: 600">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>Shuffle
+      </button>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #A8ABB3">
+      <span>[SONG COUNT] songs</span>
+      <button style="display: flex; align-items: center; gap: 6px; background: transparent; border: 0; color: #F4F4F6; font-size: 13px; font-weight: 600; min-height: 36px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"></path></svg>Most played
+      </button>
+    </div>
+  </div>
+
+  <ul style="list-style: none; margin: 4px 0 0; padding: 0 16px; display: flex; flex-direction: column">
+    <sc-for list="{{ songs }}" as="s" hint-placeholder-count="8">
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 60px">
+        <div style="width: 48px; height: 48px; border-radius: 4px; flex: none; background: {{ s.cover }}"></div>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 15px; font-weight: 600; color: {{ s.color }}">{{ s.title }}</span>
+          <span style="font-size: 13px; color: #A8ABB3">{{ s.sub }}</span>
+        </div>
+        <button aria-label="More for {{ s.title }}" style="width: 44px; height: 44px; border: 0; background: transparent; color: #9A9EA7; display: grid; place-items: center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+        </button>
+      </li>
+    </sc-for>
+  </ul>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 12px 28px; background: linear-gradient(180deg, rgba(11,12,15,0) 0%, #0B0C0F 30%); display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 8px; background: rgba(30,32,38,0.92); border: 1px solid rgba(255,255,255,0.12); border-radius: 999px">
+      <div style="width: 40px; height: 40px; border-radius: 999px; background: linear-gradient(135deg, #F2A516 0 50%, #2E6B63 50% 100%)"></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; font-weight: 600">Salt on the Wires</span><span style="font-size: 13px; color: #A8ABB3">Lantern Coast</span></div>
+      <button aria-label="Pause" style="width: 44px; height: 44px; border: 0; background: transparent; color: #F4F4F6; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg></button>
+    </div>
+    <nav aria-label="Tabs" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); font-size: 10px; font-weight: 600; text-align: center">
+      <a href="#" style="color: #9A9EA7">Home</a><a href="#" style="color: #9A9EA7">Movies</a><a href="#" style="color: #9A9EA7">Shows</a><a href="#" aria-current="page" style="color: #F2A516">Music</a><a href="#" style="color: #9A9EA7">Search</a>
+    </nav>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var C = {
+      amberTeal: 'linear-gradient(135deg, #F2A516 0 50%, #2E6B63 50% 100%)',
+      plum: 'radial-gradient(circle at 70% 30%, #E58AAE 0 22%, #4A2742 23% 100%)',
+      navy: 'linear-gradient(0deg, #3A9BD9 0 35%, #17263A 35% 100%)',
+      rust: 'radial-gradient(circle at 30% 70%, #F2E3C6 0 18%, #A3452A 19% 100%)',
+      moss: 'linear-gradient(90deg, #2F4A3A 0 60%, #C9D96B 60% 100%)',
+      violet: 'linear-gradient(135deg, #7D6BD8 0 40%, #241D45 40% 100%)',
+      sand: 'radial-gradient(circle at 80% 80%, #3DB08A 0 25%, #E9DFC8 26% 100%)'
+    };
+    var rows = [
+      ['Salt on the Wires', 'Lantern Coast · 64 plays', C.amberTeal, true],
+      ['Paper Satellites', 'Ida Wren · 51 plays', C.plum],
+      ['Undertow', 'The Harbour Lights · 47 plays', C.rust],
+      ['Glasshouse', 'Mara Quill · 40 plays', C.moss],
+      ['Northbound', 'Lantern Coast · 38 plays', C.navy],
+      ['Small Hours', 'Ida Wren · 33 plays', C.plum],
+      ['Cinder Road', 'Okon & The Field · 31 plays', C.sand],
+      ['Halogen', 'Velvet Static · 29 plays', C.violet]
+    ];
+    return {
+      songs: rows.map(function (r) { return { title: r[0], sub: r[1], cover: r[2], color: r[3] ? '#F2A516' : '#F4F4F6' }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

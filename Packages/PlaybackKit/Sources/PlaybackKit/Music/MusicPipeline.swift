@@ -14,6 +14,9 @@ import os
 /// demand, on `queue`, when the renderer asks), and the next file is opened in advance on
 /// `openQueue`, so the join waits for nothing.
 ///
+/// **One download at a time:** the next track opens early but downloads only what opening needs
+/// until the current file is all here, so the current one has the whole connection.
+///
 /// Thread use: the feed state is confined to `queue`; `shared` (under `lock`) is what the main
 /// actor reads and sets.
 final class MusicPipeline: @unchecked Sendable {
@@ -41,6 +44,9 @@ final class MusicPipeline: @unchecked Sendable {
         var prerolled: Bool
         /// The feed is waiting on a read (the network): with little fed ahead, playback must wait.
         var reading: Bool
+        /// The track being fed downloads fast enough that playing on won't catch up with it
+        /// (`TrackReader.downloadKeepsUp`): starting or resuming the clock waits for this.
+        var downloadKeepsUp: Bool
     }
 
     enum Event: Sendable {
@@ -84,6 +90,8 @@ final class MusicPipeline: @unchecked Sendable {
     private var interrupt = InterruptFlag()
     private var replacing = false
     private var reading = false
+    /// The feed's reader (the last one, between tracks), for its download.
+    private var downloading: TrackReader?
 
     // MARK: Feed (on `queue`)
 
@@ -117,8 +125,9 @@ final class MusicPipeline: @unchecked Sendable {
 
     func snapshot() -> Snapshot {
         lock.withLock {
-            Snapshot(generation: generation, segments: segments, fedEnd: fedEnd, waitingForNext: waitingForNext, prerolled: prerolled,
-                     reading: reading)
+            releaseNextDownload()
+            return Snapshot(generation: generation, segments: segments, fedEnd: fedEnd, waitingForNext: waitingForNext,
+                            prerolled: prerolled, reading: reading, downloadKeepsUp: downloading?.downloadKeepsUp ?? true)
         }
     }
 
@@ -137,6 +146,7 @@ final class MusicPipeline: @unchecked Sendable {
             self.next = next
             let stale = prepared
             prepared = nil
+            downloading = nil
             self.interrupt = InterruptFlag()
             return (self.generation, self.interrupt, stale)
         }
@@ -214,6 +224,7 @@ final class MusicPipeline: @unchecked Sendable {
             next = nil
             let stale = prepared
             prepared = nil
+            downloading = nil
             return stale
         }
         stale?.close()
@@ -259,7 +270,12 @@ final class MusicPipeline: @unchecked Sendable {
         self.seekFrom = seekFrom
         let segment = Segment(trackID: opened.track.id, origin: origin, start: start, end: nil,
                               format: opened.format, duration: opened.duration)
-        lock.withLock { segments.append(segment) }
+        // A prepared next track's download was held: now it is the one to download.
+        opened.holdDownload(false)
+        lock.withLock {
+            segments.append(segment)
+            downloading = opened
+        }
     }
 
     private func feed() {
@@ -383,17 +399,26 @@ final class MusicPipeline: @unchecked Sendable {
         return true
     }
 
-    /// Opens `track` ahead of time, so the join to it waits for no network.
+    /// Opens `track` ahead of time, so the join to it waits for no network. Its download is held
+    /// until the current track's is done (`releaseNextDownload`).
     private func prepare(_ track: MusicTrack, generation: Int, interrupt: InterruptFlag) {
         openQueue.async { [self] in
-            let opened = try? TrackReader(track: track, stopping: interrupt)
+            let opened = try? TrackReader(track: track, stopping: interrupt, holdingDownload: true)
             let kept = lock.withLock { () -> Bool in
                 guard let opened, self.generation == generation, next == track, prepared == nil else { return false }
                 prepared = opened
+                releaseNextDownload()
                 return true
             }
             if !kept { opened?.close() }
         }
+    }
+
+    /// With `lock` held: once the current file is all here, the prepared next track downloads.
+    /// Checked whenever the engine takes a snapshot (ten times a second) and as one is prepared.
+    private func releaseNextDownload() {
+        guard let prepared, let downloading, downloading.isDownloaded else { return }
+        prepared.holdDownload(false)
     }
 
     private func fail(_ trackID: String, _ error: Error, generation: Int) {

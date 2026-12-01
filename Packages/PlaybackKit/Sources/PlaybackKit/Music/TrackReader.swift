@@ -26,9 +26,12 @@ final class TrackReader {
     nonisolated(unsafe) static var cacheConfiguration: @Sendable () -> URLSessionConfiguration = { .default }
 
     /// Opens the file and its first audio stream. Throws `PlaybackError`.
-    /// - Parameter stopping: stopping it stops this reader too (all of one playback's readers);
-    ///   `close` stops only this one.
-    init(track: MusicTrack, stopping parent: InterruptFlag? = nil) throws {
+    /// - Parameters:
+    ///   - stopping: stopping it stops this reader too (all of one playback's readers); `close`
+    ///     stops only this one.
+    ///   - holdingDownload: download only what opening the file needs (and what is read), not the
+    ///     rest, until `holdDownload(false)`: a next track waiting for the current one's download.
+    init(track: MusicTrack, stopping parent: InterruptFlag? = nil, holdingDownload: Bool = false) throws {
         self.track = track
         let interrupt = InterruptFlag(parent: parent)
         self.interrupt = interrupt
@@ -36,7 +39,8 @@ final class TrackReader {
         // Songs are small: a modest disk window still holds most files whole.
         cache = track.url.isFileURL ? nil
             : try? ReadAheadCache(url: track.url, headers: track.headers, capacity: 96 << 20,
-                                  configuration: Self.cacheConfiguration())
+                                  configuration: Self.cacheConfiguration(), heldLead: 2 << 20)
+        if holdingDownload { cache?.setHeld(true) }
         do {
             try demuxer.open(url: track.url, headers: track.headers, timeout: 15, cache: cache)
         } catch {
@@ -95,6 +99,22 @@ final class TrackReader {
             if !buffers.isEmpty { return buffers.map(\.buffer) }
         }
     }
+
+    // MARK: Download (thread-safe)
+
+    /// Holds or resumes downloading the rest of the file.
+    func holdDownload(_ held: Bool) {
+        cache?.setHeld(held)
+    }
+
+    /// The whole file is here (or it is a local file).
+    var isDownloaded: Bool { cache?.reachedEnd ?? true }
+
+    /// Playing on from here won't catch up with the download (`ReadAheadCache.keepsUp`).
+    var downloadKeepsUp: Bool { cache?.keepsUp(duration: duration, margin: Self.keepUpMargin) ?? true }
+
+    /// Seconds of spare time the download must have over playback.
+    static let keepUpMargin: TimeInterval = 3
 
     func close() {
         interrupt.stop()

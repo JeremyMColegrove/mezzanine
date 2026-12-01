@@ -65,6 +65,9 @@ public actor LibrarySync {
                                                      options: options, started: started))
             }
         }
+        if let playlists = backend.playlists {
+            report.playlists = try await syncPlaylists(playlists, serverID: backend.serverID, store: store, now: now)
+        }
         try await store.finishSync(serverID: backend.serverID, at: started)
         LibraryStore.logger.info("Synced \(backend.serverID, privacy: .private): \(report.summary, privacy: .public)")
         return report
@@ -113,6 +116,17 @@ public actor LibrarySync {
 }
 
 public struct SyncReport: Sendable, Equatable {
+    public struct Playlists: Sendable, Equatable {
+        /// Playlists the server listed.
+        public var listed = 0
+        /// Playlists whose entries were fetched (new or changed).
+        public var fetched = 0
+        /// Playlists the server no longer has, deleted here.
+        public var removed = 0
+        /// Fetched, but not saved because they were edited here meanwhile.
+        public var skipped = 0
+    }
+
     public enum Mode: Sendable, Equatable {
         case full, incremental
     }
@@ -130,9 +144,12 @@ public struct SyncReport: Sendable, Equatable {
     public var entries: [Entry] = []
     /// Libraries the server no longer has, deleted with their items.
     public var removedLibraries = 0
+    /// Nil when the backend has no playlists or they couldn't be synced (the libraries still were).
+    public var playlists: Playlists?
 
     var summary: String {
-        entries.map { "\($0.library.libraryID)/\($0.type.rawValue) \($0.mode) +\($0.upserted) -\($0.deleted)" }
-            .joined(separator: ", ")
+        let libraries = entries.map { "\($0.library.libraryID)/\($0.type.rawValue) \($0.mode) +\($0.upserted) -\($0.deleted)" }
+        let playlists = playlists.map { ["playlists \($0.listed) listed, \($0.fetched) fetched, -\($0.removed)"] } ?? []
+        return (libraries + playlists).joined(separator: ", ")
     }
 }

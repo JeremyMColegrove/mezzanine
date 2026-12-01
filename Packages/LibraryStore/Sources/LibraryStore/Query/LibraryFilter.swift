@@ -30,6 +30,12 @@ public struct LibraryFilter: Sendable, Equatable {
     public var atmos = false
     public var addedAfter: Date?
     public var addedBefore: Date?
+    /// Last played at or after this date (never-played items don't match).
+    public var playedAfter: Date?
+    /// Last played before this date (never-played items don't match).
+    public var playedBefore: Date?
+    /// Played at least this many times.
+    public var minimumPlayCount: Int?
     public var sort: LibrarySort = .relevance
 
     public init(text: String? = nil) {
@@ -56,6 +62,8 @@ public struct LibrarySort: Sendable, Equatable {
         /// Best search match first; without search text, the same as `.title`.
         case relevance
         case title, year, addedAt, releaseDate, lastPlayedAt, audienceRating, criticRating, duration
+        /// How many times it was played (never played counts as 0).
+        case playCount
     }
 
     public var field: Field

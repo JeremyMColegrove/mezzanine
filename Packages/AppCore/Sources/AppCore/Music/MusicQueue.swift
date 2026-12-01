@@ -2,9 +2,10 @@ import Foundation
 import MediaCore
 
 /// What plays, in order: the songs already played, the current one, and up next. Pure, so its rules
-/// are tests: shuffle reorders only what's still to come (and turning it off puts the original order
-/// back), repeat one / all decide what follows a song that ends on its own, and a song can be in the
-/// queue twice (each entry has its own ID).
+/// are tests: shuffle never reorders the queue (owner, 2026-11-30) — with it on, each next song is
+/// taken at random out of Up Next, and with it off Up Next plays top to bottom; repeat one / all
+/// decide what follows a song that ends on its own; and a song can be in the queue twice (each
+/// entry has its own ID).
 public struct MusicQueue: Equatable, Sendable {
     public struct Entry: Identifiable, Equatable, Sendable {
         public let id: Int
@@ -24,35 +25,41 @@ public struct MusicQueue: Equatable, Sendable {
         }
     }
 
-    /// Every entry, in play order.
+    /// Every entry: played, current, then up next. Songs move only when one is taken out of Up
+    /// Next to play (shuffle, Play Now), so the played part reads in the order it was heard.
     public private(set) var entries: [Entry] = []
     public private(set) var currentIndex: Int?
     public var repeatMode: RepeatMode = .off
     public private(set) var isShuffled = false
-    /// The order before shuffling, kept up to date with additions and removals.
-    private var unshuffled: [Entry]?
+    /// How many songs right after the current one were already heard: Previous was pressed, and
+    /// Next walks forward through them again before shuffle picks anything new.
+    public private(set) var replayCount = 0
+    /// Added with Play Next: they play next even when shuffled (the first of them in Up Next).
+    private var playNextIDs: Set<Entry.ID> = []
+    /// Decides the shuffled pick, so what the engine readies (`following`) is what then plays.
+    /// Moves on with every song change.
+    private var seed: UInt64 = 0
     private var lastID = 0
 
     public init() {}
 
-    /// `items` with the one at `startAt` current. Shuffled: that one first, the rest in random order
-    /// (`startAt` nil: a random first song).
+    /// `items` with the one at `startAt` current. Shuffled: that one (`startAt` nil: a random one)
+    /// moves to the front and plays first; the rest keep their order.
     public init(_ items: [MediaItem], startAt: Int? = 0, shuffled: Bool = false) {
         var generator = SystemRandomNumberGenerator()
         self.init(items, startAt: startAt, shuffled: shuffled, using: &generator)
     }
 
     public init(_ items: [MediaItem], startAt: Int?, shuffled: Bool, using generator: inout some RandomNumberGenerator) {
+        seed = generator.next()
         entries = items.map { makeEntry($0) }
         guard !entries.isEmpty else { return }
         let start = startAt.map { min(max(0, $0), entries.count - 1) }
         if shuffled {
-            unshuffled = entries
             isShuffled = true
-            var rest = entries
-            let first = start.map { rest.remove(at: $0) }
-            rest.shuffle(using: &generator)
-            entries = (first.map { [$0] } ?? []) + rest
+            let first = start ?? pick(entries.count)
+            entries.insert(entries.remove(at: first), at: 0)
+            stir()
             currentIndex = 0
         } else {
             currentIndex = start ?? 0
@@ -68,7 +75,7 @@ public struct MusicQueue: Equatable, Sendable {
 
     public var isEmpty: Bool { entries.isEmpty }
     public var current: Entry? { currentIndex.map { entries[$0] } }
-    /// Still to come, in order.
+    /// Still to come, in order (with shuffle on, the next one is taken from anywhere in it).
     public var upNext: ArraySlice<Entry> {
         guard let currentIndex else { return entries[...] }
         return entries[(currentIndex + 1)...]
@@ -78,21 +85,82 @@ public struct MusicQueue: Equatable, Sendable {
         guard let currentIndex else { return [] }
         return entries[..<currentIndex]
     }
+    /// Heard after the current song (Previous was pressed): Next goes through these again first.
+    public var replay: ArraySlice<Entry> {
+        guard let currentIndex else { return [] }
+        return entries[(currentIndex + 1)..<(currentIndex + 1 + replayCount)]
+    }
 
     public func entry(_ id: Entry.ID) -> Entry? { entries.first { $0.id == id } }
 
     /// What plays when the current song ends on its own, skipping `excluded` (songs that failed).
     public func following(excluding excluded: Set<Entry.ID> = []) -> Entry? {
-        guard let currentIndex else { return nil }
         if repeatMode == .one, let current, !excluded.contains(current.id) { return current }
-        return nextIndex(after: currentIndex, wrapping: repeatMode != .off, excluding: excluded).map { entries[$0] }
+        return step(wrapping: repeatMode != .off, excluding: excluded).map { entries[$0.index] }
     }
 
-    /// The first playable index after `index`, wrapping round to the start if `wrapping`.
-    private func nextIndex(after index: Int, wrapping: Bool, excluding excluded: Set<Entry.ID>) -> Int? {
-        let order = Array((index + 1)..<entries.count) + (wrapping ? Array(0...index) : [])
-        return order.first { !excluded.contains(entries[$0].id) }
+    /// How the queue moves on: to the song at `index`, taken out of its place first when `moves`
+    /// (to just after the songs heard, or to the front when the queue starts over).
+    private struct Step {
+        var index: Int
+        var moves = false
+        var wraps = false
     }
+
+    private func step(wrapping: Bool, excluding excluded: Set<Entry.ID>) -> Step? {
+        guard let currentIndex else { return nil }
+        let playable = { (index: Int) in !excluded.contains(entries[index].id) }
+        let heard = currentIndex + replayCount
+        if let index = ((currentIndex + 1)..<(heard + 1)).first(where: playable) { return Step(index: index) }
+        let ahead = Array((heard + 1)..<entries.count).filter(playable)
+        if !isShuffled {
+            if let index = ahead.first { return Step(index: index) }
+            guard wrapping else { return nil }
+            return (0...currentIndex).first(where: playable).map { Step(index: $0, wraps: true) }
+        }
+        if let first = ahead.first {
+            if playNextIDs.contains(entries[first].id) { return Step(index: first, moves: true) }
+            return Step(index: ahead[pick(ahead.count)], moves: true)
+        }
+        guard wrapping else { return nil }
+        // Starting over: any song but this one (unless it's the only one).
+        var again = Array(0...currentIndex).filter(playable)
+        if again.count > 1 { again.removeAll { $0 == currentIndex } }
+        guard !again.isEmpty else { return nil }
+        return Step(index: again[pick(again.count)], moves: true, wraps: true)
+    }
+
+    private mutating func take(_ step: Step) -> Entry {
+        guard let currentIndex else { return entries[step.index] }
+        let heard = currentIndex + replayCount
+        if !step.moves {
+            replayCount = step.wraps ? 0 : max(0, heard - step.index)
+            self.currentIndex = step.index
+        } else if step.wraps {
+            entries.insert(entries.remove(at: step.index), at: 0)
+            self.currentIndex = 0
+            replayCount = 0
+        } else {
+            entries.insert(entries.remove(at: step.index), at: heard + 1)
+            self.currentIndex = heard + 1
+            replayCount = 0
+        }
+        stir()
+        let entry = entries[self.currentIndex!]
+        playNextIDs.remove(entry.id)
+        return entry
+    }
+
+    /// A number below `count` from the seed.
+    private func pick(_ count: Int) -> Int {
+        var z = seed &+ 0x9E37_79B9_7F4A_7C15
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return Int((z ^ (z >> 31)) % UInt64(count))
+    }
+
+    /// A new seed for the next pick.
+    private mutating func stir() { seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407 }
 
     // MARK: Moving through
 
@@ -100,17 +168,16 @@ public struct MusicQueue: Equatable, Sendable {
     /// last song stays current).
     @discardableResult
     public mutating func advance(excluding excluded: Set<Entry.ID> = []) -> Entry? {
-        guard let next = following(excluding: excluded) else { return nil }
-        currentIndex = entries.firstIndex { $0.id == next.id }
-        return next
+        if repeatMode == .one, let current, !excluded.contains(current.id) { return current }
+        guard let step = step(wrapping: repeatMode != .off, excluding: excluded) else { return nil }
+        return take(step)
     }
 
     /// Next, pressed: the next song even with repeat one; past the end only with repeat on.
     @discardableResult
     public mutating func skipForward(excluding excluded: Set<Entry.ID> = []) -> Entry? {
-        guard let currentIndex, let index = nextIndex(after: currentIndex, wrapping: repeatMode != .off, excluding: excluded) else { return nil }
-        self.currentIndex = index
-        return entries[index]
+        guard let step = step(wrapping: repeatMode != .off, excluding: excluded) else { return nil }
+        return take(step)
     }
 
     /// Previous, pressed (the caller restarts the song instead when it's a few seconds in): the
@@ -120,8 +187,10 @@ public struct MusicQueue: Equatable, Sendable {
         guard let currentIndex else { return nil }
         if currentIndex > 0 {
             self.currentIndex = currentIndex - 1
+            replayCount += 1
         } else if repeatMode == .all, entries.count > 1 {
             self.currentIndex = entries.count - 1
+            replayCount = 0
         } else {
             return nil
         }
@@ -131,25 +200,40 @@ public struct MusicQueue: Equatable, Sendable {
     /// Makes `id` the current song (picked from the queue, or the engine moved on to it).
     @discardableResult
     public mutating func jump(to id: Entry.ID) -> Entry? {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return nil }
-        currentIndex = index
+        guard let currentIndex, let index = entries.firstIndex(where: { $0.id == id }) else { return nil }
+        replayCount = max(0, currentIndex + replayCount - index)
+        self.currentIndex = index
+        playNextIDs.remove(id)
         return entries[index]
+    }
+
+    /// Picked from Up Next: that song plays now and only it leaves Up Next; the songs before it
+    /// stay to come (owner, 2026-11-30). It moves to just after the songs heard and becomes
+    /// current. A song already heard is simply jumped to.
+    @discardableResult
+    public mutating func playNow(_ id: Entry.ID) -> Entry? {
+        guard let currentIndex, let index = entries.firstIndex(where: { $0.id == id }),
+              index > currentIndex + replayCount else {
+            return jump(to: id)
+        }
+        return take(Step(index: index, moves: true))
     }
 
     // MARK: Editing
 
-    /// Right after the current song (or at the front of an empty queue, the first becoming current).
+    /// Right after the current song (or at the front of an empty queue, the first becoming
+    /// current). They play next, shuffled or not.
     public mutating func playNext(_ items: [MediaItem]) {
         let new = items.map { makeEntry($0) }
         guard !new.isEmpty else { return }
         let at = currentIndex.map { $0 + 1 } ?? 0
         entries.insert(contentsOf: new, at: at)
-        if let currentID = current?.id, let position = unshuffled?.firstIndex(where: { $0.id == currentID }) {
-            unshuffled?.insert(contentsOf: new, at: position + 1)
-        } else {
-            unshuffled?.insert(contentsOf: new, at: 0)
+        playNextIDs.formUnion(new.map(\.id))
+        replayCount = 0
+        if currentIndex == nil {
+            currentIndex = 0
+            playNextIDs.remove(new[0].id)
         }
-        if currentIndex == nil { currentIndex = 0 }
     }
 
     /// At the end of the queue.
@@ -157,16 +241,19 @@ public struct MusicQueue: Equatable, Sendable {
         let new = items.map { makeEntry($0) }
         guard !new.isEmpty else { return }
         entries += new
-        unshuffled? += new
         if currentIndex == nil { currentIndex = 0 }
     }
 
     /// Takes a song out of the queue. The current song can't be removed this way (skip it).
     public mutating func remove(_ id: Entry.ID) {
-        guard let index = entries.firstIndex(where: { $0.id == id }), index != currentIndex else { return }
+        guard let currentIndex, let index = entries.firstIndex(where: { $0.id == id }), index != currentIndex else { return }
         entries.remove(at: index)
-        unshuffled?.removeAll { $0.id == id }
-        if let currentIndex, index < currentIndex { self.currentIndex = currentIndex - 1 }
+        playNextIDs.remove(id)
+        if index < currentIndex {
+            self.currentIndex = currentIndex - 1
+        } else if index <= currentIndex + replayCount {
+            replayCount -= 1
+        }
     }
 
     /// Reorders up next: offsets count from the first song after the current one (as a list of
@@ -176,18 +263,19 @@ public struct MusicQueue: Equatable, Sendable {
         var upcoming = Array(entries[base...])
         upcoming.move(fromOffsets: source, toOffset: destination)
         entries.replaceSubrange(base..., with: upcoming)
+        replayCount = 0
     }
 
     /// Everything after the current song goes.
     public mutating func clearUpNext() {
         let base = currentIndex.map { $0 + 1 } ?? 0
-        let gone = Set(entries[base...].map(\.id))
+        for entry in entries[base...] { playNextIDs.remove(entry.id) }
         entries.removeSubrange(base...)
-        unshuffled?.removeAll { gone.contains($0.id) }
+        replayCount = 0
     }
 
-    /// Shuffle on: what's still to come is reordered at random (played songs and the current one
-    /// stay put). Off: the original order comes back, from the current song on.
+    /// Shuffle on: each next song is taken at random from Up Next. Off: Up Next plays top to
+    /// bottom. Either way nothing in the queue moves.
     public mutating func setShuffled(_ on: Bool) {
         var generator = SystemRandomNumberGenerator()
         setShuffled(on, using: &generator)
@@ -196,18 +284,6 @@ public struct MusicQueue: Equatable, Sendable {
     public mutating func setShuffled(_ on: Bool, using generator: inout some RandomNumberGenerator) {
         guard on != isShuffled else { return }
         isShuffled = on
-        if on {
-            unshuffled = entries
-            let base = currentIndex.map { $0 + 1 } ?? 0
-            var upcoming = Array(entries[base...])
-            upcoming.shuffle(using: &generator)
-            entries.replaceSubrange(base..., with: upcoming)
-        } else {
-            let original = unshuffled ?? entries
-            unshuffled = nil
-            let currentID = current?.id
-            entries = original
-            currentIndex = currentID.flatMap { id in entries.firstIndex { $0.id == id } } ?? (entries.isEmpty ? nil : 0)
-        }
+        if on { seed = generator.next() }
     }
 }

@@ -263,7 +263,7 @@ public struct PinPad: View {
         Button(action: action) {
             Text(text).frame(maxWidth: .infinity)
         }
-        .buttonStyle(ActionButtonStyle(.secondary, fillsWidth: true))
+        .actionButton(.secondary, fillsWidth: true)
         .accessibilityLabel(label ?? text)
     }
 }

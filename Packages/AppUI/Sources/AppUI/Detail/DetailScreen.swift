@@ -15,18 +15,25 @@ struct DetailScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
-                VStack(alignment: .leading, spacing: metrics.rowSpacing) {
-                    if let item {
-                        DetailHeader(model: model, item: item, height: headerHeight(geometry.size))
-                        sections(for: item)
-                    } else {
-                        Color.clear.frame(height: headerHeight(geometry.size))
+            Group {
+                if let item, item.type == .album {
+                    // An album is rows of songs: one system list, like a playlist's page.
+                    AlbumList(model: model, item: item, topSafeInset: geometry.safeAreaInsets.top)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: metrics.rowSpacing) {
+                            if let item {
+                                DetailHeader(model: model, item: item, height: headerHeight(geometry.size))
+                                sections(for: item)
+                            } else {
+                                Color.clear.frame(height: headerHeight(geometry.size))
+                            }
+                        }
+                        .padding(.bottom, metrics.screenMarginVertical * 2)
                     }
+                    .scrollIndicators(.hidden)
                 }
-                .padding(.bottom, metrics.screenMarginVertical * 2)
             }
-            .scrollIndicators(.hidden)
             .reportsScrollOffset()
             .ignoresSafeArea(edges: .top)
         }
@@ -35,7 +42,7 @@ struct DetailScreen: View {
                 if let error = model.loadError, !model.isLoading {
                     StatusPanel(systemImage: "exclamationmark.triangle", title: error.title, message: error.message) {
                         Button("Try Again") { Task { await model.load() } }
-                            .buttonStyle(ActionButtonStyle(.primary, fillsWidth: true))
+                            .actionButton(.primary, fillsWidth: true)
                     }
                 } else if showsSpinner {
                     LoadingView()
@@ -44,8 +51,7 @@ struct DetailScreen: View {
             }
         }
         .background(Palette.background)
-        .hidesNavigationChrome()
-        .navigationBackButton()
+        .systemBackButton()
         .task { await model.load() }
         .task {
             try? await Task.sleep(for: .milliseconds(400))
@@ -73,9 +79,7 @@ struct DetailScreen: View {
             EpisodeList(model: model, episodes: model.episodes)
             CreditsSections(item: item, cast: model.cast)
         case .artist:
-            MusicChildren(items: model.children, isAlbumList: true)
-        case .album:
-            TrackList(items: model.children)
+            MusicChildren(items: model.children)
         default:
             StackedSections(model: model, item: item)
         }
@@ -189,10 +193,13 @@ private struct DetailHeader: View {
 
 /// The summary, three lines; the rest on request (Mac and iPhone) or in full on TV (where there's room).
 /// "More"/"Less" is a real button, so the keyboard, VoiceOver and Voice Control can open it too;
-/// it shows only when the text doesn't fit. Clicking the text still toggles it.
-private struct SummaryText: View {
+/// it shows only when the text doesn't fit. Clicking the text still toggles it. Also a playlist's
+/// description.
+struct SummaryText: View {
     let text: String
-    let tagline: String?
+    var tagline: String?
+    /// Lines shown before More (default: 4, or 3 on TV).
+    var lines: Int?
     @State private var expanded = false
     /// The text's height in full and as clipped: different means there's more to show.
     @State private var fullHeight: CGFloat = 0
@@ -234,7 +241,7 @@ private struct SummaryText: View {
         }
     }
 
-    private var lineLimit: Int { metrics.layout == .tv ? 3 : 4 }
+    private var lineLimit: Int { lines ?? (metrics.layout == .tv ? 3 : 4) }
     private var truncates: Bool { expanded || fullHeight > clippedHeight + 1 }
 }
 
@@ -249,7 +256,7 @@ private struct DetailActions: View {
         VStack(alignment: .leading, spacing: metrics.cardSpacing * 0.6) {
             if let target = model.playTarget {
                 Button { model.play() } label: { Label(model.playButtonTitle, systemImage: "play.fill") }
-                    .buttonStyle(ActionButtonStyle(.primary, fillsWidth: compact))
+                    .actionButton(.primary, fillsWidth: compact)
                     .defaultAction()
                     .frame(maxWidth: compact ? .infinity : nil)
                     .overlay(alignment: .bottom) {
@@ -269,18 +276,18 @@ private struct DetailActions: View {
     private func secondaryButtons(target: MediaItem?) -> some View {
         if let target, (target.resumePosition ?? 0) > 0, !target.isWatched {
             Button { model.play(fromStart: true) } label: { Label("From the Start", systemImage: "backward.end.fill") }
-                .buttonStyle(ActionButtonStyle(.secondary))
+                .actionButton(.secondary)
         }
         if let trailer = model.trailer {
-            Button { library.play(PlayRequest(item: trailer.id)) } label: { Label("Trailer", systemImage: "film") }
-                .buttonStyle(ActionButtonStyle(.secondary))
+            Button { library.play(PlayRequest(extra: trailer)) } label: { Label("Trailer", systemImage: "film") }
+                .actionButton(.secondary)
         }
         if [.movie, .episode, .show, .season].contains(item.type) {
             let watched = ItemText.isWatched(item)
             Button { Task { await model.setWatched(!watched) } } label: {
                 Label(watched ? "Unwatched" : "Watched", systemImage: watched ? "eye.slash" : "checkmark")
             }
-            .buttonStyle(ActionButtonStyle(.secondary))
+            .actionButton(.secondary)
             .help(watched ? "Mark as unwatched" : "Mark as watched")
         }
         if model.sources.count > 1 {
@@ -317,7 +324,7 @@ private struct VersionMenu: View {
     let model: ItemDetailModel
 
     var body: some View {
-        Menu {
+        GlassMenu {
             Picker("Version", selection: Binding(get: { model.selectedSource?.id ?? "" }, set: { model.selectedSourceID = $0 })) {
                 ForEach(model.sources) { source in
                     Text(model.sources.contains { $0.serverName != source.serverName } ? "\(source.title) — \(source.serverName)" : source.title)
@@ -328,9 +335,6 @@ private struct VersionMenu: View {
         } label: {
             Label(shortTitle, systemImage: "square.stack")
         }
-        .menuStyle(.button)
-        .buttonStyle(ActionButtonStyle(.secondary))
-        .fixedSize()
         .help("Version")
     }
 
@@ -593,7 +597,7 @@ private struct ExtrasShelf: View {
 
     var body: some View {
         Shelf(title, data: extras, cardWidth: metrics.landscapeCardWidth * 0.9) { extra in
-            Button { library.play(PlayRequest(item: extra.id)) } label: {
+            Button { library.play(PlayRequest(extra: extra)) } label: {
                 LandscapeCard(title: extra.title, caption: [ItemText.extraKind(extra.extraKind), ItemText.runtime(extra.duration)]
                                 .compactMap(\.self).joined(separator: " · "),
                               imageURL: library.imageURL(extra.primaryImage, serverID: extra.id.serverID, width: metrics.pixels(640), height: metrics.pixels(360)))
@@ -603,32 +607,96 @@ private struct ExtrasShelf: View {
     }
 }
 
+/// Critics' cards; choosing one shows the whole review in a sheet (Apple TV can't open web pages).
 private struct ReviewsShelf: View {
     let reviews: [Review]
+    @State private var reading: Int?
     @Environment(\.metrics) private var metrics
 
     var body: some View {
         Shelf("Critics", data: Array(reviews.prefix(20).enumerated()), id: \.offset, cardWidth: metrics.landscapeCardWidth * 1.25) { entry in
-            ReviewCard(review: entry.element)
+            ReviewCard(review: entry.element) { reading = entry.offset }
         }
+        .sheet(isPresented: Binding(get: { reading != nil }, set: { if !$0 { reading = nil } })) {
+            if let reading, reviews.indices.contains(reading) {
+                ReviewSheet(review: reviews[reading])
+                    .adaptiveMetrics()
+                    .preferredColorScheme(.dark)
+            }
+        }
+    }
+}
+
+private struct ReviewVerdict: View {
+    let review: Review
+    let size: CGFloat
+
+    var body: some View {
+        HStack(spacing: size * 0.5) {
+            if let positive = review.isPositive {
+                Image(systemName: positive ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
+                    .foregroundStyle(positive ? Palette.accent : Palette.textTertiary)
+                    .accessibilityLabel(positive ? "Fresh" : "Rotten")
+            }
+            Text(review.author ?? "Critic").font(.system(size: size, weight: .semibold)).lineLimit(1)
+        }
+    }
+}
+
+/// One review in full: the critic, the verdict, the text and the publication. Where the system
+/// can open web pages (not Apple TV), also a link to the original.
+private struct ReviewSheet: View {
+    let review: Review
+    @Environment(\.metrics) private var metrics
+    @Environment(\.dismiss) private var dismiss
+    #if !os(tvOS)
+    @Environment(\.openURL) private var openURL
+    #endif
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: metrics.rowSpacing * 0.4) {
+                ReviewVerdict(review: review, size: metrics.headlineSize)
+                if let source = review.source {
+                    Text(source).textRole(.caption).foregroundStyle(Palette.textTertiary)
+                }
+                Text(review.text)
+                    .textRole(.body)
+                    .foregroundStyle(Palette.textBody)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: metrics.cardSpacing * 0.5) {
+                    #if !os(tvOS)
+                    if let link = review.link {
+                        Button { openURL(link) } label: { Label("Read Full Review", systemImage: "safari") }
+                            .actionButton(.secondary)
+                    }
+                    #endif
+                    Button("Done") { dismiss() }
+                        .actionButton(.secondary)
+                }
+                .padding(.top, metrics.rowSpacing * 0.3)
+            }
+            .padding(metrics.screenMargin)
+            .frame(maxWidth: metrics.layout == .tv ? 1100 : 640, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Palette.background)
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 280)
+        #endif
     }
 }
 
 private struct ReviewCard: View {
     let review: Review
+    let open: () -> Void
     @Environment(\.metrics) private var metrics
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button { if let link = review.link { openURL(link) } } label: {
+        Button(action: open) {
             VStack(alignment: .leading, spacing: metrics.captionSize * 0.6) {
-                HStack(spacing: 8) {
-                    if let positive = review.isPositive {
-                        Image(systemName: positive ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-                            .foregroundStyle(positive ? Palette.accent : Palette.textTertiary)
-                    }
-                    Text(review.author ?? "Critic").font(.system(size: metrics.captionSize + 1, weight: .semibold)).lineLimit(1)
-                }
+                ReviewVerdict(review: review, size: metrics.captionSize + 1)
                 Text(review.text)
                     .textRole(.caption)
                     .foregroundStyle(Palette.textBody)
@@ -652,20 +720,15 @@ private struct ReviewCard: View {
 
 // MARK: Music
 
-/// An artist's albums (an album's songs are a `TrackList`).
+/// An artist's albums.
 private struct MusicChildren: View {
     let items: [MediaItem]
-    let isAlbumList: Bool
     @Environment(\.metrics) private var metrics
 
     var body: some View {
-        if isAlbumList {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.posterWidth), spacing: metrics.cardSpacing)], spacing: metrics.cardSpacing) {
-                ForEach(items) { album in PosterLink(item: album) }
-            }
-            .padding(.horizontal, metrics.screenMargin)
-        } else {
-            TrackList(items: items)
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.posterWidth), spacing: metrics.cardSpacing)], spacing: metrics.cardSpacing) {
+            ForEach(items) { album in PosterLink(item: album) }
         }
+        .padding(.horizontal, metrics.screenMargin)
     }
 }

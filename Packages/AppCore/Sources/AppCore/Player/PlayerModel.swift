@@ -358,8 +358,17 @@ public final class PlayerModel: Identifiable {
                 try await library.backend(for: request.item.serverID)
             }
             self.backend = backend
-            let detail = try await signposter.interval("Item detail") {
-                try await backend.item(request.item)
+            let detail: MediaItemDetail
+            if let known = request.known {
+                let paths = known.media.flatMap(\.parts).map { URLComponents(string: $0.key)?.path ?? "?" }
+                Self.logger.debug("Extra \(known.id.key, privacy: .public): \(known.media.count) versions, parts \(paths, privacy: .public)")
+            }
+            if let known = request.known, !known.media.isEmpty {
+                detail = MediaItemDetail(item: known)
+            } else {
+                detail = try await signposter.interval("Item detail") {
+                    try await backend.item(request.item)
+                }
             }
             guard !closed else { return }
             library.remember(detail)

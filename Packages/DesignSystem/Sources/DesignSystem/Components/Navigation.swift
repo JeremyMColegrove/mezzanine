@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// Top tabs on TV and Mac (Home · Movies · TV Shows · Search): pills, the selected one white.
+/// Top tabs on TV and Mac (Home · Movies · TV Shows · Search): pills on one glass bubble, the
+/// selected one white. Hovered (Mac) or focused (Apple TV), a tab takes the system's interactive
+/// Liquid Glass, like the glass buttons beside it (owner, 2026-11-30). (Separate glass buttons
+/// blended in a container pinch into necks between tabs, so the bubble is one shape.)
 /// In a compact window each tab is its icon alone.
 public struct PillTabBar<Tab: Hashable>: View {
     public struct Item {
@@ -21,13 +24,17 @@ public struct PillTabBar<Tab: Hashable>: View {
     let items: [Item]
     @Binding var selection: Tab
     let focus: FocusState<Tab?>.Binding?
+    let minHeight: CGFloat
     @Environment(\.metrics) private var metrics
 
-    /// - Parameter focus: which tab has focus, for a bar that steers focus (Apple TV).
-    public init(_ items: [Item], selection: Binding<Tab>, focus: FocusState<Tab?>.Binding? = nil) {
+    /// - Parameters:
+    ///   - focus: which tab has focus, for a bar that steers focus (Apple TV).
+    ///   - minHeight: the bubble's least height (the top bar matches its glass buttons).
+    public init(_ items: [Item], selection: Binding<Tab>, focus: FocusState<Tab?>.Binding? = nil, minHeight: CGFloat = 0) {
         self.items = items
         _selection = selection
         self.focus = focus
+        self.minHeight = minHeight
     }
 
     public var body: some View {
@@ -54,6 +61,9 @@ public struct PillTabBar<Tab: Hashable>: View {
                 .accessibilityAddTraits(selection == item.tab ? .isSelected : [])
             }
         }
+        .padding(metrics.layout == .tv ? 8 : 4)
+        .frame(minHeight: minHeight)
+        .glassSurface(in: Capsule())
         .focusGroup()
     }
 }
@@ -84,20 +94,65 @@ private struct PillBody: View {
     let selected: Bool
     @Environment(\.metrics) private var metrics
     @Environment(\.isFocused) private var isFocused
+    #if !os(tvOS)
+    @State private var hovered = false
+    #endif
+
+    /// Hovered (pointer) or focused (remote, keyboard), and not the selected tab.
+    private var highlighted: Bool {
+        #if os(tvOS)
+        !selected && isFocused
+        #else
+        !selected && (isFocused || hovered)
+        #endif
+    }
 
     var body: some View {
         configuration.label
             .font(.system(size: metrics.headlineSize, weight: .semibold))
-            .foregroundStyle(selected || isFocused ? Palette.onPrimary : Palette.textSecondary)
-            // TV: slimmer pills than before, so the bar doesn't look cramped.
+            .foregroundStyle(selected ? Palette.onPrimary : highlighted ? Palette.text : Palette.text.opacity(0.9))
+            // TV: slimmer pills, so the bar doesn't look cramped.
             .padding(.horizontal, metrics.headlineSize * (metrics.layout == .tv ? 0.65 : 0.8))
             .padding(.vertical, metrics.headlineSize * (metrics.layout == .tv ? 0.3 : 0.38))
+            .modifier(PillGlass(highlighted: highlighted))
             .background {
-                Capsule().fill(isFocused ? Palette.accent : selected ? Palette.primaryFill : .clear)
+                if selected { Capsule().fill(Palette.primaryFill) }
+            }
+            // Before OS 26 a focused tab has no glass to show it: the white ring then. On 26 the
+            // glass is the focus, as on the system's glass buttons (owner, 2026-11-30).
+            .overlay {
+                if isFocused, !Self.hasGlass {
+                    Capsule()
+                        .strokeBorder(Palette.focusRing, lineWidth: metrics.focusRingWidth)
+                        .padding(selected ? -(metrics.focusRingWidth + 3) : 0)
+                }
             }
             .scaleEffect(isFocused && metrics.layout == .tv ? 1.05 : 1)
             .animation(Motion.focus, value: isFocused)
+            .animation(Motion.focus, value: highlighted)
             .contentShape(Capsule())
+            #if !os(tvOS)
+            .onHover { hovered = $0 }
+            #endif
+    }
+
+    private static var hasGlass: Bool {
+        if #available(iOS 26, macOS 26, tvOS 26, *) { true } else { false }
+    }
+}
+
+/// The system's interactive glass on a highlighted pill (OS 26); before that, a translucent fill.
+private struct PillGlass: ViewModifier {
+    let highlighted: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, tvOS 26, *) {
+            content.glassEffect(highlighted ? .regular.interactive() : .identity, in: Capsule())
+        } else {
+            content.background {
+                if highlighted { Capsule().fill(Palette.glass) }
+            }
+        }
     }
 }
 
@@ -154,7 +209,7 @@ private struct UnderlineBody: View {
             }
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(selected ? Palette.accent : .clear)
+                    .fill(selected ? Palette.text : .clear)
                     .frame(height: metrics.layout == .tv ? 3 : 2)
             }
             .animation(Motion.focus, value: isFocused)

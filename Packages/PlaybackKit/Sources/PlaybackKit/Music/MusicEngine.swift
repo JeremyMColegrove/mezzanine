@@ -34,6 +34,15 @@ public final class MusicEngine: MusicOutput {
     private var tick: Task<Void, Never>?
     /// A next track that couldn't replace the old one in the renderer: cut over to it at this time.
     private var pendingCut: (at: TimeInterval, track: MusicTrack?)?
+    /// The output is changing rate for the playing track: the clock waits (`switchOutputRate`).
+    private var settlingRate = false
+    /// The track rate the output was last set for.
+    private var matchedRate: Int?
+    /// Stops the clock where the next track's rate differs, so the output switches in silence.
+    private var rateBoundary: (at: TimeInterval, observer: Any)?
+    private var outputObservers: [NSObjectProtocol] = []
+    /// When the audio was last re-sent because the output changed (one change can be reported twice).
+    private var lastOutputRestart: ContinuousClock.Instant?
 
     /// Below this much audio ahead of the clock while the feed waits on the network, the clock
     /// waits too (buffering)… The renderer itself lets its queue run low between requests (it
@@ -54,6 +63,24 @@ public final class MusicEngine: MusicOutput {
         pipeline = MusicPipeline(renderer: renderer, clockTime: { playbackClock.time }) { [weak self] event in
             Task { @MainActor in self?.handle(event) }
         }
+        // The output changed (headphones plugged in, another device): the renderer may have dropped
+        // what it held, or gone quiet on the old device. Either way the audio is sent again.
+        AudioOutputMonitor.start()
+        outputObservers = [
+            NotificationCenter.default.addObserver(forName: .AVSampleBufferAudioRendererWasFlushedAutomatically,
+                                                   object: renderer, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.outputChanged("the renderer was flushed by the system") }
+            },
+            NotificationCenter.default.addObserver(forName: AudioOutputMonitor.didChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.outputChanged("the audio output changed") }
+            },
+        ]
+    }
+
+    isolated deinit {
+        for observer in outputObservers { NotificationCenter.default.removeObserver(observer) }
+        if let rateBoundary { playbackClock.removeObserver(rateBoundary.observer) }
+        tick?.cancel()
     }
 
     // MARK: MusicOutput
@@ -65,6 +92,11 @@ public final class MusicEngine: MusicOutput {
         guard now.isFinite else { return loadedAt }
         let local = now - segment.origin
         return max(0, segment.end.map { min(local, $0 - segment.origin) } ?? local)
+    }
+
+    public var volume: Float {
+        get { renderer.volume }
+        set { renderer.volume = newValue }
     }
 
     public var duration: TimeInterval? {
@@ -87,6 +119,8 @@ public final class MusicEngine: MusicOutput {
         segment = nil
         buffering = false
         pendingCut = nil
+        settlingRate = false
+        clearRateBoundary()
         loadedAt = max(0, startAt)
         playbackClock.hold(at: loadedAt)
         generation = pipeline.start(track, at: loadedAt, next: next)
@@ -118,7 +152,7 @@ public final class MusicEngine: MusicOutput {
         wantsToPlay = true
         switch state {
         case .paused:
-            startClock()
+            startClockOrWait(pipeline.snapshot())
             // A video may have set the audio session up for itself meanwhile.
             Task { await PlaybackAudioSession.activateForMusic() }
         case .ended:
@@ -159,6 +193,9 @@ public final class MusicEngine: MusicOutput {
         currentTrackID = nil
         wantsToPlay = false
         pendingCut = nil
+        settlingRate = false
+        matchedRate = nil
+        clearRateBoundary()
         sampleRate?.restore()
         setState(.idle)
     }
@@ -169,8 +206,76 @@ public final class MusicEngine: MusicOutput {
 
     private func startClock() {
         let now = clock.isFinite ? clock : loadedAt
-        playbackClock.run(at: now, rate: 1)
+        // Mid-switch the clock stays put: the switch starts it when the output is ready.
+        if !settlingRate { playbackClock.run(at: now, rate: 1) }
         setState(.playing)
+    }
+
+    /// Sets the output to `rate` (the track's). If the device has to change rate, the clock waits
+    /// until it has: audio sent during the switch comes out as a pop or a stutter.
+    private func switchOutputRate(to rate: Int) {
+        matchedRate = rate
+        guard let sampleRate else { return }
+        sampleRate.match(Double(rate))
+        guard sampleRate.isSwitching else { return }
+        if state == .playing { playbackClock.hold(at: clock) }
+        settlingRate = true
+        let generation = generation
+        Task { [weak self] in
+            await sampleRate.settled()
+            guard let self, self.generation == generation, self.settlingRate else { return }
+            self.settlingRate = false
+            if self.state == .playing, self.wantsToPlay {
+                self.playbackClock.run(at: self.clock.isFinite ? self.clock : self.loadedAt, rate: 1)
+            }
+        }
+    }
+
+    /// Where the fed audio moves on to a track at another rate, the clock stops right there
+    /// (rather than up to a tick later), so the old track ends cleanly and the switch is silent.
+    private func armRateBoundary(_ snapshot: MusicPipeline.Snapshot, now: TimeInterval) {
+        guard sampleRate != nil, let matchedRate,
+              let coming = snapshot.segments.first(where: { $0.start > now + 0.001 && $0.format.sampleRate != matchedRate }) else {
+            return
+        }
+        guard rateBoundary?.at != coming.start else { return }
+        clearRateBoundary()
+        let generation = generation
+        let at = coming.start
+        let observer = playbackClock.observe(reaching: at) { [weak self] in
+            guard let self, self.generation == generation, self.state == .playing else { return }
+            self.switchOutputRate(to: coming.format.sampleRate)
+        }
+        rateBoundary = (at, observer)
+    }
+
+    private func clearRateBoundary() {
+        guard let rateBoundary else { return }
+        playbackClock.removeObserver(rateBoundary.observer)
+        self.rateBoundary = nil
+    }
+
+    /// The output went elsewhere or dropped its audio: play on from here, fed again from scratch
+    /// (and at the new device's rate). Twice within a moment is one change.
+    private func outputChanged(_ reason: String) {
+        guard current != nil, state != .idle, state != .ended else { return }
+        let now = ContinuousClock.now
+        if let last = lastOutputRestart, now - last < .seconds(1) { return }
+        lastOutputRestart = now
+        Self.logger.info("Re-sending the audio: \(reason, privacy: .public)")
+        seek(to: currentTime)
+    }
+
+    /// Starts the clock if the download will stay ahead of it from here, else buffers until it
+    /// will (`update`): a slow connection waits once, up front, instead of stopping every so often.
+    private func startClockOrWait(_ snapshot: MusicPipeline.Snapshot) {
+        if snapshot.waitingForNext || snapshot.downloadKeepsUp {
+            startClock()
+        } else {
+            playbackClock.hold(at: clock.isFinite ? clock : loadedAt)
+            buffering = true
+            setState(.buffering)
+        }
     }
 
     private func handle(_ event: MusicPipeline.Event) {
@@ -180,13 +285,14 @@ public final class MusicEngine: MusicOutput {
             let snapshot = pipeline.snapshot()
             if let first = snapshot.segments.first {
                 adopt(first)
-                sampleRate?.match(Double(first.format.sampleRate))
+                // Before the clock starts (below), which then waits for the switch.
+                switchOutputRate(to: first.format.sampleRate)
             }
             if snapshot.segments.isEmpty, snapshot.waitingForNext {
                 // Nothing in the queue could be opened.
                 return setState(.ended)
             }
-            if wantsToPlay { startClock() } else { setState(.paused) }
+            if wantsToPlay { startClockOrWait(snapshot) } else { setState(.paused) }
         case let .trackFailed(id, error, generation):
             guard generation == self.generation else { return }
             continuation.yield(.trackFailed(id: id, error))
@@ -239,14 +345,16 @@ public final class MusicEngine: MusicOutput {
         }
         if let playing = snapshot.segments.last(where: { $0.start <= now + 0.001 }) {
             if playing.trackID != segment?.trackID || playing.origin != segment?.origin {
-                let changedRate = segment.map { $0.format.sampleRate != playing.format.sampleRate } ?? true
                 if playing.trackID != segment?.trackID { segment = nil }
                 adopt(playing)
-                if changedRate { sampleRate?.match(Double(playing.format.sampleRate)) }
+                // Normally done already, at the boundary (`armRateBoundary`).
+                if playing.format.sampleRate != matchedRate { switchOutputRate(to: playing.format.sampleRate) }
             } else {
                 segment = playing   // its end may have become known
             }
         }
+
+        if state == .playing { armRateBoundary(snapshot, now: now) }
 
         let ahead = snapshot.fedEnd - now
         switch state {
@@ -259,7 +367,8 @@ public final class MusicEngine: MusicOutput {
                 setState(.buffering)
             }
         case .buffering:
-            if snapshot.waitingForNext || !snapshot.reading || ahead >= Self.resumeAhead {
+            // Back to playing once enough is fed and the download will stay ahead of it.
+            if snapshot.waitingForNext || (snapshot.downloadKeepsUp && (!snapshot.reading || ahead >= Self.resumeAhead)) {
                 buffering = false
                 if wantsToPlay { startClock() } else { setState(.paused) }
             }

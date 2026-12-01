@@ -8,8 +8,8 @@ import os
 
 /// Music's part in the system: Now Playing (Control Center, the lock screen, the Mac's menu bar and
 /// media keys, the Apple TV remote app) with next/previous, shuffle and repeat, and pausing for
-/// audio interruptions (resuming after one when the system says to). Unlike video it never holds
-/// the screen awake. Given up while a video plays, and taken back after.
+/// audio interruptions (resuming after one when the system says to). It holds no screen awake
+/// itself (Now Playing does, through `MusicPlayer.keepScreenOn`). Given up while a video plays, and taken back after.
 @MainActor
 final class MusicSystem {
     private let center = NowPlayingCenter()

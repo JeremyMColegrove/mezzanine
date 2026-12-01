@@ -66,6 +66,29 @@ import Testing
         #expect(detail.item.extraKind == nil)
     }
 
+    /// An extra whose media and part have no IDs, streaming from another host, is still playable.
+    @Test func extraWithoutMediaIDsKeepsItsStream() throws {
+        let json = #"""
+        {"MediaContainer":{"Metadata":[{"ratingKey":"1","type":"movie","title":"T",
+          "Extras":{"size":1,"Metadata":[{"ratingKey":"9","type":"clip","subtype":"trailer","title":"Trailer",
+            "Media":[{"container":"mp4","videoCodec":"h264","Part":[{"key":"https://cdn.example.com/t.mp4"}]}]}]}}]}}
+        """#
+        let response = try JSONDecoder().decode(ContainerResponse<MetadataContainer>.self, from: Data(json.utf8))
+        let detail = try #require(response.MediaContainer.Metadata?.first?.value).detail(serverID: "s")
+        let part = try #require(detail.extras.first?.media.first?.parts.first)
+        #expect(part.key == "https://cdn.example.com/t.mp4")
+        #expect(PlexServerAPI.externalURL(part.key) == URL(string: "https://cdn.example.com/t.mp4"))
+        #expect(PlexServerAPI.externalURL("/library/parts/1/file.mkv") == nil)
+    }
+
+    /// A key with its own query (online trailers) keeps it as a query, next to the token.
+    @Test func keyWithQueryStaysAQuery() throws {
+        let base = try #require(URL(string: "http://10.0.0.2:32400"))
+        let url = base.plexURL(path: "/services/iva/assets/785881/video.mp4?fmt=4&bitrate=750", query: [URLQueryItem(name: "X-Plex-Token", value: "t")])
+        #expect(url.absoluteString == "http://10.0.0.2:32400/services/iva/assets/785881/video.mp4?fmt=4&bitrate=750&X-Plex-Token=t")
+        #expect(base.plexURL(path: "/library/parts/1/file.mkv", query: []).absoluteString == "http://10.0.0.2:32400/library/parts/1/file.mkv")
+    }
+
     @Test func plexTypeNumbers() {
         #expect([ItemType.movie, .show, .season, .episode, .artist, .album, .track].map(\.plexTypeNumber) == [1, 2, 3, 4, 8, 9, 10])
         #expect(ItemType.other("photo").plexTypeNumber == nil)

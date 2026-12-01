@@ -126,11 +126,11 @@ struct AboutSettingsSections: View {
             SettingsFooter("Mezzanine is open source under the Apache License 2.0.")
         }
         Section {
-            NavigationLink(value: Route.legal(.appLicense)) {
+            RouteLink(.legal(.appLicense), isRow: true) {
                 LabeledContent("Licence", value: "Apache 2.0")
             }
-            NavigationLink("Terms of Use", value: Route.legal(.termsOfUse))
-            NavigationLink("Acknowledgements", value: Route.legal(.acknowledgements))
+            RouteLink("Terms of Use", route: .legal(.termsOfUse), isRow: true)
+            RouteLink("Acknowledgements", route: .legal(.acknowledgements), isRow: true)
         }
     }
 }
@@ -145,7 +145,7 @@ struct AcknowledgementsScreen: View {
         SettingsPage(title: "Acknowledgements", side: .symbol("text.book.closed")) {
             Section {
                 ForEach(Legal.components) { component in
-                    NavigationLink(value: Route.legal(.component(component.id))) {
+                    RouteLink(.legal(.component(component.id)), isRow: true) {
                         LabeledContent(component.name, value: component.license)
                     }
                 }
@@ -254,8 +254,7 @@ struct LegalTextScreen: View {
         .reportsScrollOffset()
         .macWindowTop()
         .background(Palette.background)
-        .hidesNavigationChrome()
-        .navigationBackButton()
+        .systemBackButton()
         .overlay(alignment: .top) {
             if !compact { SettingsTitleRow(title: document.title) }
         }

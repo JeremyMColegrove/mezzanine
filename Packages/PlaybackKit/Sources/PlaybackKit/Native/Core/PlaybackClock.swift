@@ -54,6 +54,19 @@ final class PlaybackClock: TransportClock, @unchecked Sendable {   // The synchr
         return time.isNumeric ? time.seconds : nil
     }
 
+    /// Calls `handler` on the main queue when the running clock reaches `time`. Pass the result to
+    /// `removeObserver`.
+    func observe(reaching time: TimeInterval, _ handler: @escaping @MainActor () -> Void) -> Any {
+        synchronizer.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: time, preferredTimescale: 90_000))],
+                                             queue: .main) {
+            MainActor.assumeIsolated { handler() }
+        }
+    }
+
+    func removeObserver(_ observer: Any) {
+        synchronizer.removeTimeObserver(observer)
+    }
+
     /// A read-only view for the feeds (late-frame checks, the decode lead).
     var reader: NativePipeline.Clock { NativePipeline.Clock(clock: self) }
 

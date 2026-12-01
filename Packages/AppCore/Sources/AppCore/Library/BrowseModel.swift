@@ -112,10 +112,18 @@ public final class BrowseModel {
         }
     }
 
-    /// Call as items appear: reads the next page when `item` is near the end.
+    /// Call as items appear: reads the next page when `item` is near the end. Searches `items`
+    /// for it; lists that know the row's position call `itemAppeared(at:)` instead.
     public func itemAppeared(_ item: MediaItem) async {
+        guard let index = items.lastIndex(where: { $0.id == item.id }) else { return }
+        await itemAppeared(at: index)
+    }
+
+    /// Call as the row at `index` of `items` appears: reads the next page when it's near the end.
+    /// No search, so it stays cheap however many rows are loaded.
+    public func itemAppeared(at index: Int) async {
         guard perTypeLimit == nil, !loadingMore, loadedRows < total,
-              let index = items.lastIndex(where: { $0.id == item.id }), index >= items.count - min(24, max(1, pageSize / 2)) else { return }
+              index >= items.count - min(24, max(1, pageSize / 2)) else { return }
         loadingMore = true
         defer { loadingMore = false }
         let generation = generation
@@ -245,19 +253,20 @@ public struct BrowseOptions: Equatable, Sendable {
 
 public extension LibraryFilter {
     /// One library's top-level items (movies, shows, artists).
-    static func library(_ library: Library) -> LibraryFilter {
+    /// `listing`: another kind of item in it (a music library's albums or songs).
+    static func library(_ library: Library, listing: ItemType? = nil) -> LibraryFilter {
         var filter = LibraryFilter()
         filter.libraries = [LibraryRef(library)]
-        filter.types = [library.type]
+        filter.types = [listing ?? library.type]
         filter.sort = .title
         return filter
     }
 
     /// Every library of a kind, on every server (merged browsing).
-    static func allLibraries(ofType type: ItemType) -> LibraryFilter {
+    static func allLibraries(ofType type: ItemType, listing: ItemType? = nil) -> LibraryFilter {
         var filter = LibraryFilter()
         filter.libraryTypes = [type]
-        filter.types = [type]
+        filter.types = [listing ?? type]
         filter.sort = .title
         return filter
     }

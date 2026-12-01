@@ -38,6 +38,15 @@ func song(_ number: Int, album: String = "a1", disc: Int = 1, server: String = "
         #expect(titles(queue.upNext) == ["Song 4", "Song 5"])
     }
 
+    @Test func playingFromUpNextTakesOnlyThatSong() throws {
+        var queue = MusicQueue(songs, startAt: 0)
+        let fourth = try #require(queue.upNext.first { $0.item.title == "Song 4" })
+        #expect(queue.playNow(fourth.id)?.id == fourth.id)
+        #expect(queue.current?.item.title == "Song 4")
+        #expect(titles(queue.history) == ["Song 1"])
+        #expect(titles(queue.upNext) == ["Song 2", "Song 3", "Song 5"], "the songs before it are still to come")
+    }
+
     @Test func whatFollowsDependsOnRepeat() {
         var queue = MusicQueue(songs, startAt: 4)
         #expect(queue.following() == nil, "off: the queue ends")
@@ -74,19 +83,57 @@ func song(_ number: Int, album: String = "a1", disc: Int = 1, server: String = "
         #expect(queue.following(excluding: failed)?.item.title == "Song 4")
     }
 
-    @Test func shuffleKeepsTheCurrentSongAndHistory() {
+    @Test func shuffleLeavesTheQueueInOrder() {
         var generator = SeededGenerator(state: 7)
         var queue = MusicQueue(songs, startAt: 1)
         queue.setShuffled(true, using: &generator)
         #expect(queue.isShuffled)
+        #expect(titles(queue.entries) == songs.map(\.title), "turning shuffle on moves nothing")
         #expect(queue.current?.item.title == "Song 2")
         #expect(titles(queue.history) == ["Song 1"])
-        #expect(Set(titles(queue.upNext)) == ["Song 3", "Song 4", "Song 5"])
+    }
+
+    @Test func shuffledNextIsTakenFromUpNext() throws {
+        var generator = SeededGenerator(state: 7)
+        var queue = MusicQueue((1...20).map { song($0) }, startAt: 0)
+        queue.setShuffled(true, using: &generator)
+        var heard = [try #require(queue.current?.item.title)]
+        while let following = queue.following() {
+            let before = titles(queue.upNext)
+            let advanced = queue.advance()
+            let next = try #require(advanced)
+            #expect(next.id == following.id, "what the engine readied is what plays")
+            heard.append(next.item.title)
+            #expect(titles(queue.upNext) == before.filter { $0 != next.item.title }, "the rest keep their order")
+            #expect(titles(queue.history) == Array(heard.dropLast()), "played songs read in the order heard")
+        }
+        #expect(Set(heard) == Set((1...20).map { "Song \($0)" }))
+        #expect(heard != (1...20).map { "Song \($0)" }, "the picks are random")
+    }
+
+    @Test func shuffleOffPlaysUpNextTopToBottom() {
+        var generator = SeededGenerator(state: 7)
+        var queue = MusicQueue(songs, startAt: 0)
+        queue.setShuffled(true, using: &generator)
         queue.skipForward()
-        let playing = queue.current?.id
+        let rest = titles(queue.upNext)
         queue.setShuffled(false)
-        #expect(titles(queue.entries) == titles(songs.map { MusicQueue.Entry(id: 0, item: $0) }), "original order back")
-        #expect(queue.current?.id == playing, "the song playing stays current")
+        #expect(titles(queue.upNext) == rest)
+        #expect(queue.skipForward()?.item.title == rest.first)
+    }
+
+    @Test func nextAfterPreviousRetracesWhatWasHeard() throws {
+        var generator = SeededGenerator(state: 5)
+        var queue = MusicQueue(songs, startAt: 0, shuffled: true, using: &generator)
+        queue.skipForward()
+        queue.skipForward()
+        let heard = titles(queue.history) + [queue.current!.item.title]
+        queue.skipBack()
+        queue.skipBack()
+        #expect(titles(queue.replay) == Array(heard.dropFirst()))
+        #expect(queue.skipForward()?.item.title == heard[1])
+        #expect(queue.skipForward()?.item.title == heard[2])
+        #expect(queue.replay.isEmpty)
     }
 
     @Test func shuffledStartPutsTheChosenSongFirst() {
@@ -94,7 +141,7 @@ func song(_ number: Int, album: String = "a1", disc: Int = 1, server: String = "
         let queue = MusicQueue(songs, startAt: 3, shuffled: true, using: &generator)
         #expect(queue.current?.item.title == "Song 4")
         #expect(queue.currentIndex == 0)
-        #expect(Set(titles(queue.entries)) == Set(songs.map(\.title)))
+        #expect(titles(queue.upNext) == ["Song 1", "Song 2", "Song 3", "Song 5"], "the rest in order")
         let random = MusicQueue(songs, startAt: nil, shuffled: true, using: &generator)
         #expect(random.currentIndex == 0)
         #expect(random.entries.count == 5)
@@ -106,8 +153,20 @@ func song(_ number: Int, album: String = "a1", disc: Int = 1, server: String = "
         queue.setShuffled(true, using: &generator)
         queue.playNext([song(9)])
         #expect(queue.upNext.first?.item.title == "Song 9")
+        #expect(queue.following()?.item.title == "Song 9", "Play Next plays next even shuffled")
         queue.setShuffled(false)
         #expect(titles(queue.entries) == ["Song 1", "Song 2", "Song 9", "Song 3", "Song 4", "Song 5"])
+    }
+
+    @Test func shuffledRepeatAllStartsOver() {
+        var generator = SeededGenerator(state: 2)
+        var queue = MusicQueue(songs, startAt: 4)
+        queue.setShuffled(true, using: &generator)
+        queue.repeatMode = .all
+        let next = queue.advance()
+        #expect(next != nil && next?.item.title != "Song 5")
+        #expect(queue.currentIndex == 0)
+        #expect(queue.upNext.count == 4)
     }
 
     @Test func editingUpNext() {
@@ -256,6 +315,30 @@ func song(_ number: Int, album: String = "a1", disc: Int = 1, server: String = "
         #expect(await eventually { player.phase == .ready })
         player.close()
         #expect(await eventually { library.nowPlaying == nil })
+    }
+
+    /// Watch ↔ Listen: the music fades out and stops, the mode is remembered, and the switch takes
+    /// at least the time asked for (the logo covering it).
+    @Test func switchingModeStopsMusicAndIsRemembered() async throws {
+        let box = MusicBox()
+        let library = try await library(FakeLibraryServer(id: "s1"), music: box)
+        await library.switchMode(to: .listen)
+        #expect(library.mode == .listen)
+        #expect(library.settings.mode == .listen)
+        library.music.play([song(1)])
+        let engine = try await output(box)
+        #expect(await eventually { library.music.isPlaying && library.music.state == .playing })
+        let clock = ContinuousClock()
+        let started = clock.now
+        await library.switchMode(minimumDuration: .milliseconds(300))
+        #expect(clock.now - started >= .milliseconds(300))
+        #expect(library.mode == .watch)
+        #expect(!library.isSwitchingMode)
+        #expect(!library.music.isActive, "the queue is gone")
+        #expect(engine.volume == 1, "the fade is undone for next time")
+        // Switching to the mode already in use does nothing.
+        await library.switchMode(to: .watch)
+        #expect(library.mode == .watch)
     }
 
     @Test func artistSongsGoAlbumByAlbumOldestFirst() async throws {

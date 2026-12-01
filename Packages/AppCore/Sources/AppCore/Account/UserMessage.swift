@@ -14,6 +14,7 @@ enum UserMessage {
     ///   - service: who we were talking to, for account-level failures (e.g. "Plex").
     static func alert(for error: Error, serverName: String? = nil, service: String = "the server") -> AlertContent {
         let server = serverName.map { "“\($0)”" } ?? "This server"
+        if let rejection = error as? PlaylistRejection { return alert(for: rejection) }
         guard let error = error as? MediaError else {
             return AlertContent(title: "Something Went Wrong", message: "Something went wrong. Please try again.", retryTitle: "Try Again")
         }
@@ -45,6 +46,25 @@ enum UserMessage {
         case let .http(status):
             return AlertContent(title: "Something Went Wrong", message: "The server returned an error (\(status)). Please try again.",
                                 retryTitle: "Try Again")
+        }
+    }
+
+    /// Playlist edits refused before reaching the server. The UI should mostly not offer these.
+    static func alert(for rejection: PlaylistRejection) -> AlertContent {
+        switch rejection {
+        case .smartPlaylist:
+            AlertContent(title: "Smart Playlist", message: "This playlist fills itself from your library, so its songs can't be added, moved or removed here.")
+        case let .wrongKind(type):
+            AlertContent(title: "Can't Add This",
+                         message: [.track, .album, .artist].contains(type)
+                             ? "Music can only go in a music playlist."
+                             : "Movies and episodes can only go in a video playlist.")
+        case .otherServer:
+            AlertContent(title: "Can't Add This", message: "A playlist can only hold items from its own server.")
+        case .emptyTitle:
+            AlertContent(title: "Name Needed", message: "Give the playlist a name.")
+        case .noItems:
+            AlertContent(title: "Nothing to Add", message: "There's nothing here to add to the playlist.")
         }
     }
 }

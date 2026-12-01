@@ -12,15 +12,12 @@ struct TracksMenu: View {
     let model: PlayerModel
 
     var body: some View {
-        Menu {
+        GlassMenu(round: true) {
             Section("Audio") { AudioPicker(model: model) }
             Section("Subtitles") { SubtitlePicker(model: model) }
         } label: {
             GlassIcon("Audio and subtitles", systemImage: "captions.bubble")
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .glassIconButton()
         .help("Audio and Subtitles (A, S)")
     }
 }
@@ -33,7 +30,7 @@ struct SubtitlesMenu: View {
     let adjustTiming: () -> Void
 
     var body: some View {
-        Menu {
+        GlassMenu(round: true) {
             Section("Subtitles") { SubtitlePicker(model: model) }
             if !model.subtitlesOff {
                 Section {
@@ -45,9 +42,6 @@ struct SubtitlesMenu: View {
         } label: {
             GlassIcon("Subtitles", systemImage: model.subtitlesOff ? "captions.bubble" : "captions.bubble.fill")
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .glassIconButton()
     }
 }
 
@@ -57,7 +51,7 @@ struct AudioMenu: View {
     let adjustDelay: () -> Void
 
     var body: some View {
-        Menu {
+        GlassMenu(round: true) {
             Section("Audio") { AudioPicker(model: model) }
             if model.supportsAudioDelay {
                 Section {
@@ -69,9 +63,6 @@ struct AudioMenu: View {
         } label: {
             GlassIcon("Audio", systemImage: "speaker.wave.2")
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .glassIconButton()
     }
 }
 
@@ -80,7 +71,7 @@ struct QualityMenu: View {
     let model: PlayerModel
 
     var body: some View {
-        Menu {
+        GlassMenu(round: true) {
             Section("Quality") {
                 Picker("Quality", selection: Binding(get: { model.selectedQualityOption }, set: { model.selectQualityOption($0) })) {
                     ForEach(model.qualityOptions) { Text(model.title(for: $0)).tag($0) }
@@ -91,9 +82,6 @@ struct QualityMenu: View {
         } label: {
             GlassIcon("Quality", systemImage: "gauge.with.dots.needle.67percent")
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .glassIconButton()
     }
 }
 
@@ -143,7 +131,7 @@ struct PlaybackOptionsMenu: View {
     @Binding var showsSync: Bool
 
     var body: some View {
-        Menu {
+        GlassMenu(round: true) {
             if !model.qualityOptions.isEmpty {
                 Section("Quality") {
                     Picker("Quality", selection: Binding(get: { model.selectedQualityOption }, set: { model.selectQualityOption($0) })) {
@@ -159,9 +147,6 @@ struct PlaybackOptionsMenu: View {
         } label: {
             GlassIcon("Playback options", systemImage: "gearshape")
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .glassIconButton()
         .help("Quality and Sync")
     }
 }
@@ -219,7 +204,7 @@ struct SleepTimerMenu: View {
     let model: PlayerModel
 
     var body: some View {
-        Menu {
+        GlassMenu(round: true) {
             Section {
                 Picker("Sleep Timer", selection: Binding(get: { model.sleepTimer }, set: { model.setSleepTimer($0) })) {
                     Text("Off").tag(PlayerModel.SleepTimer?.none)
@@ -233,9 +218,6 @@ struct SleepTimerMenu: View {
         } label: {
             GlassIcon("Sleep timer", systemImage: model.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill")
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .glassIconButton()
         .help("Sleep Timer")
     }
 

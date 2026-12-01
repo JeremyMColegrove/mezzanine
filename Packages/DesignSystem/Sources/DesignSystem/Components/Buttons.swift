@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The app's buttons. Primary is white at rest and turns amber when focused (TV, keyboard focus);
-/// secondary is translucent glass over artwork. Every size comes from `Metrics`.
+/// The app's buttons before OS 26 (see `actionButton`): primary is white at rest and turns amber
+/// when focused (TV, keyboard focus); secondary is translucent. Every size comes from `Metrics`.
 public struct ActionButtonStyle: ButtonStyle {
     public enum Kind: Sendable {
         /// The main action on a screen: Play, Sign in.
@@ -39,6 +39,9 @@ private struct ActionButtonBody: View {
             .font(.system(size: metrics.headlineSize, weight: kind == .secondary ? .semibold : .bold))
             .labelStyle(ActionLabelStyle())
             .lineLimit(1)
+            // As wide as its text, always: a row of buttons in a narrow column (a hero, a title's
+            // page) must never squeeze one to "Go to Albu…". Full-width buttons still grow.
+            .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(foreground)
             .padding(.horizontal, metrics.buttonPadding)
             .frame(minHeight: metrics.buttonHeight)
@@ -85,18 +88,98 @@ private struct ActionButtonBody: View {
     }
 }
 
+private struct ActionButton: ViewModifier {
+    let kind: ActionButtonStyle.Kind
+    let fillsWidth: Bool
+    @Environment(\.metrics) private var metrics
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, tvOS 26, *) {
+            content
+                .labelStyle(ActionLabelStyle())
+                .lineLimit(1)
+                .glassControl()
+                .modifier(GlassAction(kind: kind))
+                .buttonBorderShape(.capsule)
+                .modifier(ActionWidth(fillsWidth: fillsWidth))
+        } else {
+            content.buttonStyle(ActionButtonStyle(kind, fillsWidth: fillsWidth))
+        }
+    }
+}
+
+/// Primary and accent: glass tinted with the accent colour, see-through like the rest (owner,
+/// 2026-11-30: an opaque tint made it a flat yellow button); the label is the system's, which the
+/// glass keeps legible. Secondary: clear glass.
+@available(iOS 26, macOS 26, tvOS 26, *)
+private struct GlassAction: ViewModifier {
+    let kind: ActionButtonStyle.Kind
+
+    /// How strongly the glass takes the accent: enough to read as the main action, not so much
+    /// that it turns solid.
+    private static let tint = Palette.accent.opacity(0.7)
+
+    func body(content: Content) -> some View {
+        switch kind {
+        case .primary, .accent:
+            if #available(iOS 26.1, macOS 26.1, tvOS 26.1, *) {
+                content
+                    .buttonStyle(.glass(.regular.tint(Self.tint).interactive()))
+                    .foregroundStyle(.primary)
+            } else {
+                content
+                    .buttonStyle(.glassProminent)
+                    .tint(Self.tint)
+                    .foregroundStyle(.primary)
+            }
+        case .secondary:
+            content
+                .buttonStyle(.glass)
+                .tint(nil)
+                .foregroundStyle(.primary)
+        }
+    }
+}
+
+/// Full width (stacked on iPhone, setup), else as wide as its label, always: a row of buttons in a
+/// narrow column must never squeeze one to "Go to Albu…".
+@available(iOS 26, macOS 26, tvOS 26, *)
+private struct ActionWidth: ViewModifier {
+    let fillsWidth: Bool
+
+    func body(content: Content) -> some View {
+        if fillsWidth {
+            content
+                .buttonSizing(.flexible)
+                .frame(maxWidth: .infinity)
+        } else {
+            content.fixedSize(horizontal: true, vertical: false)
+        }
+    }
+}
+
 private struct ActionLabelStyle: LabelStyle {
     @Environment(\.metrics) private var metrics
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: metrics.headlineSize * 0.45) {
-            configuration.icon.imageScale(.small)
+            configuration.icon
             configuration.title
         }
     }
 }
 
 public extension View {
+    /// The app's action buttons, in the system's Liquid Glass on OS 26 (owner, 2026-11-30): the
+    /// primary action (Play, Sign In) prominent glass in the accent colour, everything else
+    /// (Shuffle, Go to Album, More Info) clear glass. Both come from the system's sizing, so a
+    /// primary and a secondary side by side always match; hover, focus and pressing are the
+    /// system's. Type, icon scale and control size are `glassControl`'s, as on every glass control.
+    /// Earlier systems: `ActionButtonStyle`.
+    func actionButton(_ kind: ActionButtonStyle.Kind = .primary, fillsWidth: Bool = false) -> some View {
+        modifier(ActionButton(kind: kind, fillsWidth: fillsWidth))
+    }
+
     /// A keyboard shortcut where there is a keyboard (not on tvOS).
     @ViewBuilder
     func shortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View {

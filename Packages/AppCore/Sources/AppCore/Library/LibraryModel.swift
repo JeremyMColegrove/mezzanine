@@ -56,12 +56,18 @@ public final class LibraryModel {
     }
     /// Every cached library, in server order.
     public private(set) var libraries: [Library] = []
+    /// Watch (movies and shows) or Listen (music): one at a time, the last one used at launch.
+    public private(set) var mode: AppMode
+    /// A switch is under way: the logo covers the app while the old mode closes and the new one loads.
+    public private(set) var isSwitchingMode = false
     /// Bumped whenever the cache changes (a sync, a watch-state change): screens re-read on it.
     public private(set) var revision = 0
     /// The title being played, if any; the app shows the player over everything while it is set.
     public private(set) var nowPlaying: PlayerModel?
     /// Music (M9): its queue and player, alongside browsing; paused while a video plays.
     public private(set) var music: MusicPlayer!
+    /// Every server's playlists and their edits.
+    public private(set) var playlists: PlaylistsModel!
     /// An error for the UI to show as an alert.
     public var alert: AlertContent?
 
@@ -70,6 +76,9 @@ public final class LibraryModel {
     /// Home's rows: loaded from the cache in `start()` (while the launch logo shows) and again on
     /// every cache change, so Home has its content the moment it appears, and keeps it across tabs.
     public let home: HomeModel
+    /// The Music tab's home. Read when the tab shows (and on cache changes while it does), and its
+    /// listening rows again whenever a song finishes.
+    public let musicHome: MusicHomeModel
     public let settings: AppSettings
     /// Connection speed per server, shared by every title played (Auto quality).
     let network: NetworkEstimates
@@ -103,9 +112,27 @@ public final class LibraryModel {
         network = NetworkEstimates(watchesNetwork: playback.watchesNetwork)
         sync = SyncCoordinator(store: store, policy: syncPolicy)
         home = HomeModel(store: store)
+        musicHome = MusicHomeModel(store: store)
+        mode = settings.mode
         self.topShelf = topShelf
         sync.didChange = { [weak self] _ in self?.cacheChanged() }
         music = MusicPlayer(library: self, makeOutput: playback.makeMusicOutput)
+        playlists = PlaylistsModel(
+            store: store,
+            backend: { [weak self] serverID in
+                guard let self else { throw MediaError.serverUnreachable }
+                guard let playlists = try await backend(for: serverID).playlists else { throw MediaError.unsupported }
+                return playlists
+            },
+            leaves: { [weak self] item in
+                switch item.type {
+                case .track, .movie, .episode: [item]
+                case .album, .artist: await self?.music.tracks(of: item) ?? []
+                default: []
+                }
+            },
+            play: { [weak self] songs, index, shuffled in self?.music.play(songs, startingAt: index, shuffled: shuffled) }
+        )
     }
 
     /// Shows the cache, then fetches the server list and connects to every server (each syncs as it
@@ -116,9 +143,11 @@ public final class LibraryModel {
         let warmUp = playback.warmUp
         Task.detached(priority: .utility) { await warmUp() }
         servers = settings.knownServers.map { Server(id: $0.id, name: $0.name, owned: $0.owned, status: .connecting) }
-        async let homeLoaded: Void = home.reload()
+        async let homeLoaded: Void = reloadHome(for: mode)
+        async let playlistsLoaded: Void = playlists.reload()
         await reloadLibraries()
         await homeLoaded
+        await playlistsLoaded
         publishTopShelf()
         await refreshServers()
         sync.startPeriodic { [weak self] in self?.connectedBackends ?? [] }
@@ -268,6 +297,10 @@ public final class LibraryModel {
             await home.reload()
             publishTopShelf()
         }
+        if mode == .listen {
+            Task { await musicHome.reload() }
+        }
+        Task { await playlists.reload() }
     }
 
     /// Continue Watching (with next episodes), as Home shows it, for the Top Shelf. Artwork needs the
@@ -299,6 +332,56 @@ public final class LibraryModel {
         return model
     }
 
+    // MARK: Watch and Listen
+
+    /// The modes the account has libraries for (none until the libraries are read).
+    public var availableModes: [AppMode] {
+        let types = Set(libraries.map(\.type))
+        return AppMode.allCases.filter { mode in
+            switch mode {
+            case .watch: types.contains(.movie) || types.contains(.show)
+            case .listen: types.contains(.artist)
+            }
+        }
+    }
+
+    /// Switches between Watch and Listen (`target` nil: the other one). What's playing fades out
+    /// and stops, the new mode's home is read, and the mode changes no sooner than
+    /// `minimumDuration` after the start, the time the logo covering the switch is shown for.
+    public func switchMode(to target: AppMode? = nil, minimumDuration: Duration = .zero) async {
+        let target = target ?? mode.other
+        guard target != mode, !isSwitchingMode else { return }
+        isSwitchingMode = true
+        let clock = ContinuousClock()
+        let started = clock.now
+        nowPlaying?.close()
+        music.showsNowPlaying = false
+        await music.fadeOutAndStop()
+        await reloadHome(for: target)
+        let remaining = minimumDuration - (clock.now - started)
+        if remaining > .zero { try? await Task.sleep(for: remaining) }
+        mode = target
+        settings.mode = target
+        isSwitchingMode = false
+    }
+
+    private func reloadHome(for mode: AppMode) async {
+        switch mode {
+        case .watch: await home.reload()
+        case .listen: await musicHome.reload()
+        }
+    }
+
+    /// The mode in use has no libraries (they were removed, or another user has none): use the
+    /// other. Only once the libraries are known.
+    private func keepModeAvailable() {
+        let available = availableModes
+        guard !available.isEmpty, !available.contains(mode), let other = available.first else { return }
+        mode = other
+        settings.mode = other
+        Task { await reloadHome(for: other) }
+    }
+
     private func reloadLibraries() async {
         do {
             let all = try await store.libraries()
@@ -307,6 +390,7 @@ public final class LibraryModel {
             libraries = all.enumerated().sorted { lhs, rhs in
                 (order[lhs.element.serverID] ?? .max, lhs.offset) < (order[rhs.element.serverID] ?? .max, rhs.offset)
             }.map(\.element)
+            keepModeAvailable()
         } catch {
             Self.logger.error("Couldn't read libraries: \(String(describing: error), privacy: .public)")
         }
@@ -361,10 +445,20 @@ public struct PlayRequest: Sendable, Equatable {
     public var versionID: String?
     /// nil: resume from the saved position (`PlaybackSession.resumePosition`).
     public var startAt: TimeInterval?
+    /// The item as already listed, played as is instead of being looked up again. For extras:
+    /// Plex's online trailers come with their stream but aren't library items, so looking one up
+    /// by its key answers 404.
+    public var known: MediaItem?
 
     public init(item: ItemID, versionID: String? = nil, startAt: TimeInterval? = nil) {
         self.item = item
         self.versionID = versionID
         self.startAt = startAt
+    }
+
+    /// A trailer or other extra, from the title's detail.
+    public init(extra: MediaItem) {
+        self.init(item: extra.id)
+        known = extra
     }
 }

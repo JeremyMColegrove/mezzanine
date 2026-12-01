@@ -78,6 +78,8 @@ Fixtures in `Fixtures/plex/server/`. Re-record with
 ### `GET /library/metadata/{ratingKey}/children?includeGuids=1`
 Show → seasons (`type: season`, `index`, `parentRatingKey`); season → episodes (`index`, `parentIndex`, `grandparentRatingKey`, `grandparentTitle`). Verified.
 
+**Artist → albums is unreliable (verified 2026-11-30):** for 38 of 85 artists on the owner's server, `children` left albums out (34 returned `size: 0`, 4 returned only some), although every missing album's `parentRatingKey` is that artist. The empty container still carries `viewGroup: "album"` and `librarySectionID`. `GET /library/sections/{id}/all?type=9&artist.id={ratingKey}` returns them all, so `PlexServerAPI.children(of:)` uses it whenever the container's `viewGroup` is `album`. Album → tracks via `children` matched the library listing for all 94 albums.
+
 ### Images: `GET /photo/:/transcode?width=&height=&minSize=1&upscale=1&url={path}`
 Returns `image/jpeg`. The token goes in the query (`X-Plex-Token`) so image loaders can use the URL directly. Cast photos are absolute URLs on plex.tv and are used unchanged, **without** our token.
 
@@ -114,3 +116,92 @@ Server requests without a token get **401**.
 - Songs play like any part: direct play of `Media[].Part[].key` (track listings carry `Media[]`, verified at M2), with the same one-byte pre-flight.
 - `/:/timeline` is sent for tracks exactly as for video (`ratingKey`, `key`, `state`, `time`, `duration`); a song played to its end is reported `stopped` at its full duration. **Unverified:** that Plex counts this as a play for tracks (`viewCount`, `lastViewedAt`) and shows the session in its dashboard as music; no `type=music` or play-queue parameters are sent.
 - Track `thumb`: the cover is taken from the track's own `thumb` (assumed to be its album's), else the artist's; to check on the owner's library.
+
+## Playlists (M9 step 3 research, verified 2026-11-30)
+
+Probed live on the owner's PMS 1.43.6 with curl and the Debug app's token, then re-verified
+through PlexKit (`PlexPlaylistAPI`): read-only with
+`swift test --package-path Packages/PlexKit --filter PlexPlaylistReadIntegrationTests` (RECORD=1
+records `server/playlists.json`, `server/playlist-items.json`), and the whole lifecycle with
+`PLEX_TEST_MUTATIONS=1 swift test --package-path Packages/PlexKit --filter PlexPlaylistMutationIntegrationTests`
+(throwaway playlists, deleted afterwards). PlexKit sends `uri` with `:`, `/` and `,` unencoded;
+Plex reads it the same as fully encoded (verified by the lifecycle test). Every write went to
+throwaway playlists ("Mezzanine probe — delete me"), which were deleted afterwards; the owner's own
+playlists were only read. `{mid}` is the server's `machineIdentifier`. Full CRUD works with the
+owner's token. Item URIs always have the form
+`server://{mid}/com.plexapp.plugins.library/library/metadata/{ratingKey}[,{ratingKey}…]`.
+
+### Read
+- **`GET /playlists`**: `MediaContainer.Metadata[]` with `ratingKey`, `key` (`/playlists/{id}/items`),
+  `title`, `summary`, `smart` (bool), `playlistType` (`audio` | `video` | `photo`), `composite`
+  (`/playlists/{id}/composite/{updatedAt}`), `leafCount`, `duration` (ms), `addedAt`, `updatedAt`,
+  `viewCount`, `lastViewedAt`, and `thumb`/`art`/`Image[]` only when a custom poster was set.
+  Smart playlists also have `content` (their rules, below) and `icon: "playlist://image.smart"`.
+  `?playlistType=video` and `?smart=1` filter (both verified, 0 results on this server). No ETag;
+  `cache-control: no-cache`. The owner's server has 5 plain audio playlists, no smart or video.
+- **`GET /playlists/{id}/items`**: the entries, each a full library item (tracks with `Media[]`, so
+  they direct-play like any track; movies/episodes with `viewOffset`), plus **`playlistItemID`**
+  (int), the handle for move and remove. Paging with `X-Plex-Container-Start`/`Size` works and gives
+  `totalSize`. Tracks carry `viewCount` and `skipCount`.
+- **Don't call `GET /playlists/{id}`.** It returns the same fields as the list, but **reading it
+  bumps the playlist's `updatedAt` and its composite URL** (verified three times on "Latino"; the
+  list, items and composite reads don't). It would make every playlist look changed to sync and
+  defeat image caching. Read one playlist's fields from `GET /playlists` instead.
+- **Cover:** `GET {composite}` (or through `/photo/:/transcode?url=`) returns a JPEG mosaic of the
+  first items. The URL changes with every edit, so it caches well keyed by URL. A custom poster
+  (`thumb`) takes priority when present.
+
+### Create: `POST /playlists?type=audio|video&title=…&smart=0&uri=…`
+- Returns the new playlist (`ratingKey` etc.) in `Metadata[0]`, HTTP 200.
+- **`uri` is required**: without it, HTTP 400. For an **empty** playlist send the library root,
+  `uri=server://{mid}/com.plexapp.plugins.library` (verified: `leafCount` 0).
+- Video playlists take movies and episodes together; a season key expands to its episodes.
+
+### Add: `PUT /playlists/{id}/items?uri=…`
+- Response has `leafCountAdded` and `leafCountRequested`.
+- Containers expand: an **album** key adds its tracks, an **artist** key all the artist's tracks
+  (2 of 2), a **season** its episodes.
+- **Duplicates are silently skipped** (`leafCountAdded: 0`, HTTP 200): a song can be in a Plex
+  playlist only once. (`MusicQueue` allows a song twice; playlists can't.)
+- **Unknown ratingKey:** HTTP 200 with `leafCountRequested: 0`. Check the counts, not the status.
+- **Wrong kind** (a movie into an audio playlist, a track into a video one): HTTP **400**.
+- Appends at the end. There's no position parameter; add, then move.
+
+### Reorder: `PUT /playlists/{id}/items/{playlistItemID}/move?after={playlistItemID}`
+- Places the entry right after `after`. **Without `after` it moves to the top.** `after=0` is
+  silently ignored (no move). HTTP 200.
+
+### Remove: `DELETE /playlists/{id}/items/{playlistItemID}`
+- HTTP 200; an already-removed entry gives 404. **Clear all:** `DELETE /playlists/{id}/items`.
+
+### Rename / describe: `PUT /playlists/{id}?title=…&summary=…`
+- HTTP 200. Both fields optional.
+
+### Custom poster: `POST /library/metadata/{id}/posters` with the raw JPEG as the body
+- HTTP 200; the playlist then has `thumb`. Verified on a test playlist.
+
+### Delete: `DELETE /playlists/{id}`
+- HTTP **204**; again or a later GET, 404.
+
+### Change tracking
+- **Every edit bumps the playlist's `updatedAt`** (add, move, remove, clear, rename, rules), and
+  `duration`/`leafCount` follow. So sync can list `GET /playlists` and refetch items only where
+  `updatedAt` changed (and drop playlists that disappeared).
+- **Smart playlists** change when the library or play counts change, without (presumably) touching
+  `updatedAt`: refetch their items whenever one is opened. Unverified.
+
+### Smart playlists
+- Create with `smart=1` and `uri=server://{mid}/com.plexapp.plugins.library/library/sections/{section}/all?type=10&{filters}&sort=…&limit=…`.
+  Verified with `viewCount>>=5&sort=viewCount:desc&limit=10` (10 songs, top played first).
+- The rules come back in `content` as `library://x/directory/{percent-encoded section query}`.
+- **`PUT /playlists/{id}/items?uri=…` replaces the rules** (verified: `limit=10` → 3).
+- Items have **no `playlistItemID`**; move and remove answer 404. Smart playlists are edited by
+  their rules only.
+- Filters use the same syntax as section listings (`>>=`, `<<=`, `=`, `!=`); a rule editor would
+  read the section's `/filters`, `/sorts` and field types. Not explored further.
+
+### Not verified
+- **Other users:** playlists belong to the account whose token is used. Home users and friends
+  (shared servers) presumably see and edit only their own. No second account to test with.
+- Photo playlists; `POST /playQueues?playlistID=` (not needed: `MusicQueue` is our own).
+- Whether a custom poster can be removed again from outside Plex Web.

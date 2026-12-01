@@ -1,5 +1,6 @@
 import Foundation
 import MediaCore
+import MediaCoreTestSupport
 @testable import LibraryStore
 
 let serverA = "server-a"
@@ -109,6 +110,9 @@ final class FakeBackend: MediaServerBackend, @unchecked Sendable {
     /// Delay per page, to keep a sync running while a test starts another.
     var pageDelay: Duration = .zero
     var failListing = false
+    /// Its playlists; nil for a server without any.
+    var playlistServer: FakePlaylistServer?
+    var playlists: (any PlaylistBackend)? { playlistServer }
 
     init(serverID: String = serverA, libraries: [Library]) {
         self.serverID = serverID

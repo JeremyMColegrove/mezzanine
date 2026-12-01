@@ -366,6 +366,9 @@ public final class PlaybackSession {
         // First, while the picture is still: the TV finishing its mode change. A seek meanwhile is
         // taken below.
         await beforeFirstPlay?()
+        // The output switching to the track's rate (asked for as the engine opened): starting
+        // mid-switch is heard as a pop or a stutter.
+        await outputRate?.settled()
         if let target = seeks.takeStart(), abs(target - position) > 0.5 {
             await seek(to: target)
         } else {
@@ -839,6 +842,7 @@ public final class PlaybackSession {
             let newPlan = PlaybackPlanner.plan(facts, environment: current, preferences: plannerPreferences, choice: selection)
             // Before the audio restarts, so the new track starts at its own rate.
             matchOutputRate(newPlan)
+            await outputRate?.settled()
             plan = newPlan
             selectAudioTrack(stream, on: player)
             selectedAudio = stream
@@ -846,6 +850,7 @@ public final class PlaybackSession {
             Self.logger.info("Audio \(stream.codec ?? "?", privacy: .public) can't play in \(engine.rawValue, privacy: .public); reopening")
             let plan = PlaybackPlanner.plan(facts, environment: plannerEnvironment, preferences: plannerPreferences, choice: selection)
             try await open(plan, at: player.currentTime, selection: selection, subtitleOffset: player.subtitleOffset)
+            await outputRate?.settled()
             self.player?.play()
         }
         rememberChoice()
@@ -907,6 +912,7 @@ public final class PlaybackSession {
         if let target = seeks.reopening, abs(target - position) > 0.5 { await opened.seek(to: target) }
         if wasPlaying {
             state = .buffering   // the spinner carries on until it plays (its events take over)
+            await outputRate?.settled()
             opened.play()
         }
     }
@@ -1036,7 +1042,8 @@ public final class PlaybackSession {
     }
 
     private func report(_ state: PlaybackProgress.State, position: TimeInterval) async {
-        guard let item = detail?.item else { return }
+        // Extras aren't library items (Plex's online trailers have no metadata to update).
+        guard let item = detail?.item, item.extraKind == nil else { return }
         await progress.report(state, item: item, position: position, duration: player?.duration ?? item.duration ?? 0,
                               playSessionID: playbackSessionID)
     }

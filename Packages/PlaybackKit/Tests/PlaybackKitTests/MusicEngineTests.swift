@@ -162,4 +162,59 @@ struct MusicEngineTests {
         try await waitUntil("the failure reported") { failed == ["missing"] }
         #expect(engine.currentTrackID == "A")
     }
+
+    // MARK: Output rate
+
+    /// An output that takes as long to change rate as the test says (`finish`).
+    @MainActor
+    final class SlowOutputRate: OutputSampleRateControl {
+        var matched: [Int] = []
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private(set) var isSwitching = false
+        func match(_ hertz: Double) {
+            matched.append(Int(hertz))
+            isSwitching = true
+        }
+        func restore() {}
+        func settled() async {
+            guard isSwitching else { return }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        func finish() {
+            isSwitching = false
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
+
+    /// The clock doesn't start while the output is still changing to the track's rate (heard as a
+    /// pop or a stutter at the very start); it starts once the output is ready.
+    @Test func waitsForTheOutputRateBeforePlaying() async throws {
+        let output = SlowOutputRate()
+        let engine = MusicEngine(muted: true, sampleRate: output)
+        engine.load(try track("gapless_1.flac"), startAt: 0, play: true)
+        try await waitUntil("prerolled") { output.matched == [44_100] }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(engine.currentTime < 0.01, "the clock ran during the switch")
+        output.finish()
+        try await waitUntil("playing") { engine.currentTime > 0.1 }
+        #expect(engine.state == .playing)
+    }
+
+    /// The output changing (headphones plugged in) sends the audio again from where it is, at the
+    /// new device's rate, and plays on.
+    @Test func resendsTheAudioWhenTheOutputChanges() async throws {
+        let output = SlowOutputRate()
+        let engine = MusicEngine(muted: true, sampleRate: output)
+        engine.load(try track("gapless_2.flac"), startAt: 0, play: true)
+        try await waitUntil("prerolled") { output.matched.count == 1 }
+        output.finish()
+        try await waitUntil("playing") { engine.currentTime > 0.3 }
+        NotificationCenter.default.post(name: AudioOutputMonitor.didChange, object: nil)
+        try await waitUntil("matched again") { output.matched.count == 2 }
+        let at = engine.currentTime
+        #expect(engine.currentTime >= 0.3)
+        output.finish()
+        try await waitUntil("playing on") { engine.state == .playing && engine.currentTime > at + 0.2 }
+    }
 }

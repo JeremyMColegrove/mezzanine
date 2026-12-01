@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Music home (iPhone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0C0F}
+a{color:#F4F4F6;text-decoration:none}a:hover{color:#F2A516}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1480px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0F; color: #F4F4F6; font-family: -apple-system, 'SF Pro Text', Inter, system-ui, sans-serif">
+
+  <!-- Ambient top, from the hero's cover -->
+  <div style="position: absolute; inset: 0 0 auto 0; height: 520px; background: linear-gradient(180deg, #24443F 0%, #0B0C0F 100%)"></div>
+
+  <div style="position: relative; padding: 60px 16px 180px; display: flex; flex-direction: column; gap: 26px">
+
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Music</h1>
+        <button aria-label="Search music" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: rgba(255,255,255,0.12); color: #F4F4F6; display: grid; place-items: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        </button>
+      </div>
+      <div style="display: flex; gap: 8px; overflow-x: auto">
+        <button style="flex: none; background: #F2A516; color: #1B1300; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600; min-height: 36px">For you</button>
+        <a href="PhoneSongs.dc.html" style="flex: none; background: rgba(255,255,255,0.12); color: #F4F4F6; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Songs</a>
+        <button style="flex: none; background: rgba(255,255,255,0.12); color: #F4F4F6; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Albums</button>
+        <button style="flex: none; background: rgba(255,255,255,0.12); color: #F4F4F6; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Artists</button>
+        <button style="flex: none; background: rgba(255,255,255,0.12); color: #F4F4F6; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600">Mixes</button>
+      </div>
+    </div>
+
+    <!-- Quick picks, 2 columns -->
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{ quick }}" as="q" hint-placeholder-count="6">
+        <a href="#" style="display: flex; align-items: center; gap: 10px; background: rgba(34,37,44,0.85); border-radius: 6px; overflow: hidden; height: 52px">
+          <div style="width: 52px; height: 52px; flex: none; background: {{ q.cover }}"></div>
+          <span style="font-size: 13px; font-weight: 700; line-height: 1.2; padding-right: 8px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical">{{ q.title }}</span>
+        </a>
+      </sc-for>
+    </div>
+
+    <!-- Hero -->
+    <section aria-label="Featured" style="background: #16181D; border-radius: 14px; overflow: hidden">
+      <div style="height: 180px; background: linear-gradient(135deg, #F2A516 0 50%, #2E6B63 50% 100%); position: relative">
+        <span style="position: absolute; left: 16px; top: 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1B1300">Your mix</span>
+        <span style="position: absolute; left: 16px; bottom: 12px; font-size: 40px; font-weight: 800; letter-spacing: -0.03em; color: #0B0C0F; line-height: 0.95">On<br>Repeat</span>
+      </div>
+      <div style="padding: 14px 16px 16px; display: flex; align-items: center; gap: 12px">
+        <p style="margin: 0; flex: 1; font-size: 13px; color: #D5D7DC; line-height: 1.4">Your 50 most-played songs from the last 30 days</p>
+        <button aria-label="Shuffle On Repeat" style="width: 44px; height: 44px; border-radius: 999px; background: transparent; border: 0; color: #F4F4F6; display: grid; place-items: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+        </button>
+        <button aria-label="Play On Repeat" style="width: 48px; height: 48px; border-radius: 999px; background: #F4F4F6; border: 0; color: #0B0C0F; display: grid; place-items: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Top songs -->
+    <section aria-labelledby="ptop" style="display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between">
+        <h2 id="ptop" style="margin: 0; font-size: 20px; font-weight: 700">Your top songs</h2>
+        <a href="PhoneSongs.dc.html" style="font-size: 13px; color: #A8ABB3; font-weight: 600">See all</a>
+      </div>
+      <sc-for list="{{ top }}" as="t" hint-placeholder-count="4">
+        <button style="display: flex; align-items: center; gap: 12px; padding: 6px 0; background: transparent; border: 0; color: #F4F4F6; text-align: left; min-height: 56px">
+          <div style="width: 48px; height: 48px; border-radius: 4px; flex: none; background: {{ t.cover }}"></div>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 600">{{ t.title }}</span>
+            <span style="font-size: 13px; color: #A8ABB3">{{ t.artist }}</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#9A9EA7" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+        </button>
+      </sc-for>
+    </section>
+
+    <!-- Mixes, horizontal shelf -->
+    <section aria-labelledby="pmix" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="pmix" style="margin: 0; font-size: 20px; font-weight: 700">Mixes for you</h2>
+      <div style="display: flex; gap: 14px; overflow-x: auto; margin-right: -16px">
+        <sc-for list="{{ mixes }}" as="m" hint-placeholder-count="4">
+          <a href="#" style="flex: none; width: 150px; display: flex; flex-direction: column; gap: 8px">
+            <div style="width: 150px; height: 150px; border-radius: 8px; background: {{ m.cover }}; position: relative">
+              <span style="position: absolute; left: 10px; bottom: 8px; font-size: 17px; font-weight: 800; color: {{ m.ink }}; letter-spacing: -0.02em">{{ m.title }}</span>
+            </div>
+            <span style="font-size: 12px; color: #A8ABB3; line-height: 1.35">{{ m.sub }}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+
+    <!-- Recently added -->
+    <section aria-labelledby="pnew" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="pnew" style="margin: 0; font-size: 20px; font-weight: 700">Recently added</h2>
+      <div style="display: flex; gap: 14px; overflow-x: auto; margin-right: -16px">
+        <sc-for list="{{ recent }}" as="r" hint-placeholder-count="4">
+          <a href="#" style="flex: none; width: 150px; display: flex; flex-direction: column; gap: 6px">
+            <div style="width: 150px; height: 150px; border-radius: 8px; background: {{ r.cover }}"></div>
+            <span style="font-size: 14px; font-weight: 600">{{ r.title }}</span>
+            <span style="font-size: 12px; color: #A8ABB3">{{ r.sub }}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+  <!-- Mini player (existing capsule, kept) + tab bar -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px 28px; background: linear-gradient(180deg, rgba(11,12,15,0) 0%, #0B0C0F 30%); display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 8px; background: rgba(30,32,38,0.92); border: 1px solid rgba(255,255,255,0.12); border-radius: 999px">
+      <div style="width: 40px; height: 40px; border-radius: 999px; background: linear-gradient(135deg, #F2A516 0 50%, #2E6B63 50% 100%)"></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; font-weight: 600">Salt on the Wires</span><span style="font-size: 13px; color: #A8ABB3">Lantern Coast</span></div>
+      <button aria-label="Pause" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: #F4F4F6; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg></button>
+      <button aria-label="Next" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: #F4F4F6; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"></path></svg></button>
+    </div>
+    <nav aria-label="Tabs" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); font-size: 10px; font-weight: 600; color: #9A9EA7; text-align: center">
+      <a href="#" style="color: #9A9EA7; display: flex; flex-direction: column; align-items: center; gap: 3px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"></path></svg>Home</a>
+      <a href="#" style="color: #9A9EA7; display: flex; flex-direction: column; align-items: center; gap: 3px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect></svg>Movies</a>
+      <a href="#" style="color: #9A9EA7; display: flex; flex-direction: column; align-items: center; gap: 3px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="2"></rect><path d="M8 3l4 4 4-4"></path></svg>Shows</a>
+      <a href="#" aria-current="page" style="color: #F2A516; display: flex; flex-direction: column; align-items: center; gap: 3px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>Music</a>
+      <a href="#" style="color: #9A9EA7; display: flex; flex-direction: column; align-items: center; gap: 3px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Search</a>
+    </nav>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var C = {
+      amberTeal: 'linear-gradient(135deg, #F2A516 0 50%, #2E6B63 50% 100%)',
+      plum: 'radial-gradient(circle at 70% 30%, #E58AAE 0 22%, #4A2742 23% 100%)',
+      navy: 'linear-gradient(0deg, #3A9BD9 0 35%, #17263A 35% 100%)',
+      rust: 'radial-gradient(circle at 30% 70%, #F2E3C6 0 18%, #A3452A 19% 100%)',
+      moss: 'linear-gradient(90deg, #2F4A3A 0 60%, #C9D96B 60% 100%)',
+      violet: 'linear-gradient(135deg, #7D6BD8 0 40%, #241D45 40% 100%)',
+      coral: 'linear-gradient(180deg, #E0703A 0 50%, #F4C89A 50% 100%)',
+      ink: 'linear-gradient(45deg, #101828 0 55%, #5B7CFA 55% 100%)',
+      sand: 'radial-gradient(circle at 80% 80%, #3DB08A 0 25%, #E9DFC8 26% 100%)'
+    };
+    return {
+      quick: [
+        { title: 'All Songs', cover: '#F2A516' },
+        { title: 'Recently Played', cover: C.ink },
+        { title: 'Low Tide Hymns', cover: C.navy },
+        { title: 'Ida Wren', cover: C.plum },
+        { title: 'Late Night Jazz', cover: C.violet },
+        { title: '1990s Mix', cover: C.coral }
+      ],
+      top: [
+        { title: 'Salt on the Wires', artist: 'Lantern Coast', cover: C.amberTeal },
+        { title: 'Paper Satellites', artist: 'Ida Wren', cover: C.plum },
+        { title: 'Undertow', artist: 'The Harbour Lights', cover: C.rust },
+        { title: 'Glasshouse', artist: 'Mara Quill', cover: C.moss }
+      ],
+      mixes: [
+        { title: 'Indie Mix', sub: 'Lantern Coast, Ida Wren, Mara Quill', cover: C.amberTeal, ink: '#0B0C0F' },
+        { title: 'Late Night Jazz', sub: 'Okon & The Field, Pell Arcade', cover: C.violet, ink: '#F4F4F6' },
+        { title: '1990s Mix', sub: 'Songs from 1990–1999', cover: C.coral, ink: '#1B1300' },
+        { title: 'Folk Mix', sub: 'The Harbour Lights and more', cover: C.sand, ink: '#0B0C0F' }
+      ],
+      recent: [
+        { title: 'Low Tide Hymns', sub: 'Lantern Coast', cover: C.navy },
+        { title: 'Ferrous', sub: 'The Harbour Lights', cover: C.rust },
+        { title: 'Halogen', sub: 'Velvet Static', cover: C.violet },
+        { title: 'Glass Animals of Spring', sub: 'Mara Quill', cover: C.moss }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

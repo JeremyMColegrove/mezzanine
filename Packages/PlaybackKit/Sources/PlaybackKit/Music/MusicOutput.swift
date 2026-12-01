@@ -44,6 +44,8 @@ public protocol MusicOutput: AnyObject {
     var duration: TimeInterval? { get }
     /// The current file's format, for display ("FLAC · 24-bit/96 kHz"); nil before it opens.
     var format: MusicFormat? { get }
+    /// 0…1, applied at the output (for fading out; the user's own volume is the system's).
+    var volume: Float { get set }
 
     /// Starts `track` at `startAt` (a new album, a skip, a seek), dropping what was queued. Plays
     /// once enough is buffered if `play`, else stays paused there.

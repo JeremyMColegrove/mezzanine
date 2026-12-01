@@ -15,7 +15,7 @@ public struct AppRoot: View {
             Palette.background.ignoresSafeArea()
             switch model.phase {
             case .launching:
-                LaunchLogoView()
+                LaunchLogoView(mode: model.settings.mode)
             case .signedOut:
                 OnboardingFlow()
                     .transition(.opacity)
@@ -24,7 +24,7 @@ public struct AppRoot: View {
                     SignedInRoot(library: library)
                         .transition(.opacity)
                 } else {
-                    LaunchLogoView()
+                    LaunchLogoView(mode: model.settings.mode)
                 }
             }
         }
@@ -63,6 +63,8 @@ struct SignedInRoot: View {
     @State private var setupDone = false
     /// The player covers the screen: the shell underneath isn't drawn.
     @State private var shellHidden = false
+    /// Playlist sheets, the toast, and opening a playlist from anywhere.
+    @State private var playlistCoordinator = PlaylistCoordinator()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.metrics) private var metrics
@@ -70,25 +72,24 @@ struct SignedInRoot: View {
     var body: some View {
         ZStack {
             if !introFinished {
-                LaunchLogoView()
+                LaunchLogoView(mode: library.mode)
                     .transition(.opacity)
             } else if needsSetup {
                 SetupScreen(library: library) { setupDone = true }
                     .transition(.opacity)
             } else {
                 MainShell(library: library)
-                    #if os(tvOS)
-                    // Focus can't stay behind the player (Back there would close the app).
-                    .disabled(library.nowPlaying != nil || library.music.showsNowPlaying)
-                    #endif
+                    // A new shell per mode: its sections, pages and scroll positions start fresh.
+                    .id(library.mode)
                     // Not drawn at all under the player once it covers the screen: the shell's
                     // pictures, glass and animations would otherwise be composited behind every
                     // video frame. It stays alive, so Back returns to the same place.
                     .opacity(shellHidden ? 0 : 1)
                     .transition(.opacity)
             }
+            #if !os(tvOS)
             if library.music.showsNowPlaying, library.nowPlaying == nil {
-                NowPlayingScreen(music: library.music)
+                NowPlayingScreen(music: library.music, settings: library.settings)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(5)
             }
@@ -97,8 +98,11 @@ struct SignedInRoot: View {
                     .transition(.opacity)
                     .zIndex(10)
             }
+            #endif
+            modeSwitchLogo
         }
         .animation(.easeInOut(duration: 0.4), value: introFinished)
+        .animation(.easeInOut(duration: 0.4), value: library.isSwitchingMode)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.35), value: library.music.showsNowPlaying)
         // In quickly; out more slowly, from the player's black (it faded to black first) to Home.
         .animation(.easeInOut(duration: library.nowPlaying == nil ? 0.5 : 0.25), value: library.nowPlaying?.id)
@@ -115,14 +119,48 @@ struct SignedInRoot: View {
             try? await Task.sleep(for: .milliseconds(400))
             if !Task.isCancelled, library.nowPlaying != nil { shellHidden = true }
         }
+        #if os(tvOS)
+        .playlistPresentation(library, coordinator: playlistCoordinator, isActive: !coverShown.wrappedValue)
+        #else
+        .playlistPresentation(library, coordinator: playlistCoordinator)
+        #endif
+        #if os(tvOS)
+        // Apple TV: the player and Now Playing are one system full-screen presentation, not
+        // layers over the shell. It keeps focus to itself (Back can't fall through to Home's first
+        // page and close the app) and the focus engine gives focus back, on the way out, to what
+        // was focused under it: the song row or Play button, not the top of the page. One cover
+        // for both, since tvOS can't present one while dismissing the other (a video started from
+        // Now Playing); the video ending shows Now Playing again in place.
+        .fullScreenCover(isPresented: coverShown) {
+            ZStack {
+                if let player = library.nowPlaying {
+                    PlayerScreen(model: player)
+                        .transition(.opacity)
+                        .zIndex(10)
+                } else if library.music.showsNowPlaying {
+                    NowPlayingScreen(music: library.music, settings: library.settings)
+                        .transition(.opacity)
+                }
+                // The shell's copy is under the cover.
+                modeSwitchLogo
+            }
+            .animation(.easeInOut(duration: 0.25), value: library.nowPlaying?.id)
+            .animation(.easeInOut(duration: 0.4), value: library.isSwitchingMode)
+            // The shell can't present an alert while the cover is up: this one shows it instead.
+            .errorAlert($library.alert)
+            // Save Queue as Playlist from Up Next, and its toast.
+            .playlistPresentation(library, coordinator: playlistCoordinator, isActive: coverShown.wrappedValue)
+        }
+        #endif
         .errorAlert($library.alert)
         .environment(library)
+        .environment(playlistCoordinator)
         .task {
             // About 2 s, as the cache loads and servers connect; a moment under Reduce Motion. Then
             // up to a second more for Home's first read, so Home appears whole rather than
             // filling in under the crossfade.
             try? await Task.sleep(for: reduceMotion ? .milliseconds(400) : Motion.logoDuration)
-            for _ in 0..<20 where !library.home.hasLoaded {
+            for _ in 0..<20 where !(library.mode == .watch ? library.home.hasLoaded : library.musicHome.hasLoaded) {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             introFinished = true
@@ -140,6 +178,33 @@ struct SignedInRoot: View {
             }
         }
     }
+
+    /// Switching between Watch and Listen: the launch logo again, over everything, while what
+    /// played fades out and the other mode loads (owner, 2026-11-30).
+    @ViewBuilder private var modeSwitchLogo: some View {
+        if library.isSwitchingMode {
+            ZStack {
+                Palette.background.ignoresSafeArea()
+                // The mode is still the one being left here; the logo keeps the target it was
+                // shown with, so it doesn't flip back as the mode changes under its fade.
+                LaunchLogoView(mode: library.mode.other, from: library.mode)
+            }
+            .transition(.opacity)
+            .zIndex(20)
+        }
+    }
+
+    #if os(tvOS)
+    /// The cover is up while a video plays or Now Playing shows. The screens close themselves
+    /// (the player fades to black first), so the setter only records a system dismissal.
+    private var coverShown: Binding<Bool> {
+        Binding(
+            get: { library.nowPlaying != nil || library.music.showsNowPlaying },
+            set: { shown in
+                if !shown, library.nowPlaying == nil { library.music.showsNowPlaying = false }
+            })
+    }
+    #endif
 
     /// Changes when the first hero title or its server's connection does.
     private var firstHeroKey: String {

@@ -151,6 +151,9 @@ struct QueryBuilder {
         if let runtime = filter.runtime { add("item.duration BETWEEN ? AND ?", [runtime.lowerBound, runtime.upperBound]) }
         if let after = filter.addedAfter { add("item.addedAt >= ?", [after]) }
         if let before = filter.addedBefore { add("item.addedAt < ?", [before]) }
+        if let after = filter.playedAfter { add("item.lastPlayedAt >= ?", [after]) }
+        if let before = filter.playedBefore { add("item.lastPlayedAt < ?", [before]) }
+        if let plays = filter.minimumPlayCount { add("coalesce(item.playCount, 0) >= ?", [plays]) }
     }
 
     private mutating func addTags(_ filter: LibraryFilter) {
@@ -205,6 +208,7 @@ struct QueryBuilder {
         case .audienceRating: "item.audienceRating"
         case .criticRating: "item.criticRating"
         case .duration: "item.duration"
+        case .playCount: "coalesce(item.playCount, 0)"
         }
         if filter.sort.field == .relevance, let words = filter.searchWords {
             addRelevance(words)

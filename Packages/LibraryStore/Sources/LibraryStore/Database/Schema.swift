@@ -9,7 +9,55 @@ enum Schema {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1", migrate: v1)
         migrator.registerMigration("v2-search-titles", migrate: v2)
+        migrator.registerMigration("v3-playlists", migrate: v3)
         return migrator
+    }
+
+    /// Each server's playlists and their entries (decisions.md, "Playlists: the local copy").
+    private static func v3(_ db: Database) throws {
+        try db.execute(sql: """
+            CREATE TABLE playlist (
+                id INTEGER PRIMARY KEY,
+                serverID TEXT NOT NULL REFERENCES server(id) ON DELETE CASCADE,
+                key TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                isSmart BOOLEAN NOT NULL,
+                -- Folded title, for A–Z.
+                sortKey TEXT NOT NULL,
+                addedAt DATETIME,
+                -- The server's, for ordering by most recent change.
+                updatedAt DATETIME,
+                -- The server's last play (other apps), and the last play started here.
+                lastPlayedAt DATETIME,
+                playedHereAt DATETIME,
+                -- The server's updatedAt, item count and duration when the entries were last fetched:
+                -- a listing that differs in any of them has changed. NULL entriesUpdatedAt with
+                -- entriesFetchedAt NULL: the entries were never fetched.
+                entriesUpdatedAt DATETIME,
+                entriesItemCount INTEGER,
+                entriesDuration REAL,
+                entriesFetchedAt DATETIME,
+                -- When an edit made here was last saved (device clock): a fetch that started
+                -- before it doesn't overwrite it.
+                editedAt DATETIME,
+                -- The whole Playlist as JSON: what queries return.
+                payload BLOB NOT NULL,
+                UNIQUE (serverID, key)
+            );
+
+            CREATE TABLE playlistEntry (
+                playlistID INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                entryKey TEXT NOT NULL,
+                -- The item's key on the playlist's server, for "which playlists hold this song".
+                itemKey TEXT NOT NULL,
+                -- The entry's MediaItem as the playlist listing gave it, so entries that aren't in
+                -- the item table (a video playlist's episodes) still play.
+                payload BLOB NOT NULL,
+                PRIMARY KEY (playlistID, position)
+            ) WITHOUT ROWID;
+            CREATE INDEX playlistEntry_item ON playlistEntry(itemKey);
+            """)
     }
 
     /// Search covers titles only (movies, shows, artists, albums, tracks): episodes and seasons

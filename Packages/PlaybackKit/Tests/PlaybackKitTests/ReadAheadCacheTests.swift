@@ -159,6 +159,38 @@ final class RangeServer: URLProtocol, @unchecked Sendable {
         #expect(cache.reachedEnd, "released: reads ahead to the end")
     }
 
+    @Test func aHeldLeadLimitsWhatAHeldDownloadFetches() throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RangeServer.self]
+        RangeServer.requests.withLock { $0 = [] }
+        let cache = try ReadAheadCache(url: URL(string: "https://range.test/file.mkv")!, capacity: 8 << 20,
+                                       configuration: configuration, stallTimeout: 5, heldLead: 256 << 10)
+        defer { cache.close() }
+        cache.setHeld(true)
+        #expect(try Self.read(cache, at: 0, count: 100_000) == RangeServer.file.prefix(100_000))
+        Thread.sleep(forTimeInterval: 0.3)
+        // Stops within a chunk (64 KB) of the lead past the reader.
+        #expect(cache.bytesAhead <= Int64((256 << 10) + (64 << 10)))
+        // Reading on past what's held still works, keeping what came before.
+        #expect(try Self.read(cache, at: 500_000, count: 10_000) == RangeServer.file.subdata(in: 500_000..<510_000))
+        #expect(try Self.read(cache, at: 50_000, count: 1000) == RangeServer.file.subdata(in: 50_000..<51_000))
+    }
+
+    @Test func keepsUpOnceDownloadedOrFastEnough() throws {
+        let cache = try Self.cache()
+        defer { cache.close() }
+        cache.setHeld(true)
+        _ = try Self.read(cache, at: 0, count: 1000)
+        // Part of the file, and playing it would take a second: no download is that fast with
+        // 1000 s to spare.
+        #expect(!cache.keepsUp(duration: 1, margin: 1000))
+        #expect(cache.keepsUp(duration: nil, margin: 1000), "no duration: can't tell, so don't wait")
+        cache.setHeld(false)
+        let deadline = Date().addingTimeInterval(5)
+        while !cache.reachedEnd, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
+        #expect(cache.keepsUp(duration: 1, margin: 1000), "all here")
+    }
+
     @Test func closeWakesAWaitingRead() async throws {
         let cache = try Self.cache()
         _ = cache.seek(to: Int64(RangeServer.file.count + 10), whence: SEEK_SET)

@@ -32,10 +32,10 @@ struct SetupScreen: View {
                 StatusPanel(systemImage: "rectangle.stack", title: "No Libraries Yet",
                             message: "You're connected, but this account can't see any movie or TV libraries. Add one on your server, or ask the server's owner to share theirs.") {
                     Button("Check Again") { library.syncNow() }
-                        .buttonStyle(ActionButtonStyle(.primary, fillsWidth: true))
+                        .actionButton(.primary, fillsWidth: true)
                         .defaultAction()
                     Button("Sign Out") { model.signOut() }
-                        .buttonStyle(ActionButtonStyle(.secondary, fillsWidth: true))
+                        .actionButton(.secondary, fillsWidth: true)
                 }
             }
         }
@@ -138,10 +138,10 @@ struct SetupScreen: View {
     private var retryButtons: some View {
         Group {
             Button("Try Again") { Task { await library.refreshServers() } }
-                .buttonStyle(ActionButtonStyle(.primary, fillsWidth: true))
+                .actionButton(.primary, fillsWidth: true)
                 .defaultAction()
             Button("Sign Out") { model.signOut() }
-                .buttonStyle(ActionButtonStyle(.secondary, fillsWidth: true))
+                .actionButton(.secondary, fillsWidth: true)
         }
     }
 

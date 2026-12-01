@@ -7,7 +7,10 @@ import Testing
     @Test func libraryTabsMapToLibraryTypes() {
         #expect(MainTab.movies.libraryType == .movie)
         #expect(MainTab.shows.libraryType == .show)
-        #expect(MainTab.music.libraryType == .artist)
+        #expect(MainTab.songs.libraryType == .artist)
+        #expect(MainTab.playlists.libraryType == .artist)
+        #expect(MainTab.playlists.mode == .listen)
+        #expect(MainTab.playlists.itemType == nil)
         #expect(MainTab.home.libraryType == nil)
         #expect(MainTab.search.libraryType == nil)
     }

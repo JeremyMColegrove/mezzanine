@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-// The top bar sits on a soft gradient at the top of a page and goes away once the page scrolls;
+// The top bar sits at the top of a page and goes away once the page scrolls;
 // scrolling back towards the top brings it back (owner, 2026-11-28). On Apple TV it comes back while the page is still
 // scrolling up (within `ScrollShade.showThreshold`), not once the focus scroll has finished (owner, 2026-11-28).
 // Pages report their scroll position up with `.reportsScrollOffset()`; the bar's owner (the tab root, or a pushed
@@ -44,7 +44,26 @@ extension View {
     /// Sets `scrolled` from the page inside: true once it scrolls down past
     /// `ScrollShade.threshold`, false again as it scrolls up within `ScrollShade.showThreshold`.
     func tracksScrolled(_ scrolled: Binding<Bool>) -> some View {
-        environment(\.scrollOffsetReporter, ScrollOffsetReporter { old, new in
+        modifier(TracksScrolled(scrolled: scrolled))
+    }
+
+    /// Sets `collapsed` from the pages inside: true while one scrolls down, false as soon as it
+    /// scrolls up or is back at the top (the mini player, like Apple Music's). Pages inside still
+    /// report to any `tracksScrolled` between them and this.
+    func collapsesOnScroll(_ collapsed: Binding<Bool>) -> some View {
+        modifier(CollapsesOnScroll(collapsed: collapsed))
+    }
+}
+
+/// Each listener passes the offsets on to the one above it, so the shell's mini player hears the
+/// same pages as the tab bar.
+private struct TracksScrolled: ViewModifier {
+    @Binding var scrolled: Bool
+    @Environment(\.scrollOffsetReporter) private var parent
+
+    func body(content: Content) -> some View {
+        content.environment(\.scrollOffsetReporter, ScrollOffsetReporter { old, new in
+            parent.report(old, new)
             let next: Bool
             if new <= ScrollShade.threshold {
                 next = false
@@ -56,7 +75,29 @@ extension View {
                 return
             }
             // Only the change matters to the bar; don't redraw on every point of scrolling.
-            if next != scrolled.wrappedValue { scrolled.wrappedValue = next }
+            if next != scrolled { scrolled = next }
+        })
+    }
+}
+
+private struct CollapsesOnScroll: ViewModifier {
+    @Binding var collapsed: Bool
+    @Environment(\.scrollOffsetReporter) private var parent
+
+    func body(content: Content) -> some View {
+        content.environment(\.scrollOffsetReporter, ScrollOffsetReporter { old, new in
+            parent.report(old, new)
+            let next: Bool
+            if new <= ScrollShade.threshold {
+                next = false
+            } else if new - old > 0.5 {
+                next = true
+            } else if old - new > 0.5 {
+                next = false
+            } else {
+                return
+            }
+            if next != collapsed { collapsed = next }
         })
     }
 }
@@ -73,9 +114,9 @@ private struct ReportsScrollOffset: ViewModifier {
     }
 }
 
-/// The bar's background: a soft gradient at the top of the page, so its tabs and buttons read
-/// over artwork.
-struct ScrollShade: View {
+/// When the top bar goes away and comes back. (The bar has no page-wide shade: the tabs sit on
+/// their own glass and the buttons are glass, owner 2026-11-30.)
+enum ScrollShade {
     /// Points scrolled before the bar goes away.
     static let threshold: CGFloat = 12
     /// Scrolling up, the bar comes back this close to the top. On Apple TV a focus move scrolls the
@@ -85,12 +126,6 @@ struct ScrollShade: View {
     #else
     static let showThreshold: CGFloat = threshold
     #endif
-
-    var body: some View {
-        LinearGradient(colors: [Palette.background.opacity(0.85), Palette.background.opacity(0)], startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-    }
 }
 
 extension View {

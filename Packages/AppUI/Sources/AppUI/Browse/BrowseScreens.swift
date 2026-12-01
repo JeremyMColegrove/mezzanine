@@ -9,28 +9,46 @@ import SwiftUI
 /// from the grid goes straight to whatever is above it. Pushed pages (a person's titles) and
 /// iPhone, which have no top bar, keep the menu in the header.
 struct BrowseScreen: View {
+    enum Layout { case grid, songs }
+
     @State var model: BrowseModel
     let title: String
     var optionsInHeader = true
     var libraries: [Library] = []
     var selectedLibrary: Binding<Library?>?
+    /// Posters, or a list of songs (Music's Songs page).
+    var layout: Layout = .grid
     @Environment(LibraryModel.self) private var library
     @Environment(\.metrics) private var metrics
     @Environment(\.pageTopInset) private var pageTopInset
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: metrics.rowSpacing * 0.6) {
-                header
-                PosterGrid(model: model)
+        Group {
+            switch layout {
+            case .grid:
+                ScrollView {
+                    VStack(alignment: .leading, spacing: metrics.rowSpacing * 0.6) {
+                        header
+                        PosterGrid(model: model)
+                    }
+                    .padding(.bottom, metrics.screenMarginVertical)
+                }
+                .scrollIndicators(.hidden)
+            case .songs:
+                // Rows of songs: one system list (see PageList).
+                List {
+                    header
+                        .padding(.bottom, metrics.rowSpacing * 0.6)
+                        .plainListRow(inset: 0)
+                    SongList(model: model)
+                    Color.clear.frame(height: metrics.screenMarginVertical).plainListRow(inset: 0)
+                }
+                .pageList()
             }
-            .padding(.bottom, metrics.screenMarginVertical)
         }
-        .scrollIndicators(.hidden)
         .reportsScrollOffset()
         .task(id: library.revision) { await model.reload() }
-        .hidesNavigationChrome()
-        .navigationBackButton()
+        .systemBackButton()
     }
 
     private var header: some View {
@@ -56,44 +74,70 @@ struct BrowseScreen: View {
     }
 }
 
-/// What a search covers: every kind of title (Home), or the kind of the tab it started on.
+/// What a search covers. Each mode searches only its own kinds (owner, 2026-11-30): Watch's All
+/// is movies and shows, Listen's is artists, albums and songs. The page, its layout and its
+/// results are the same in both; only these scopes differ.
 enum SearchScope: String, CaseIterable, Hashable {
-    case all, movies, shows, music
+    case all, movies, shows
+    case music, songs, albums, artists
 
-    init(tab: MainTab) {
+    /// The scope a tab's search button opens with: the tab's own kind, else its mode's All.
+    init(tab: MainTab, mode: AppMode) {
         self = switch tab {
         case .movies: .movies
         case .shows: .shows
-        case .music: .music
-        case .home, .search: .all
+        case .songs: .songs
+        case .albums: .albums
+        case .artists: .artists
+        case .home, .playlists, .search, .switchMode: mode == .watch ? .all : .music
+        }
+    }
+
+    var mode: AppMode {
+        switch self {
+        case .all, .movies, .shows: .watch
+        case .music, .songs, .albums, .artists: .listen
         }
     }
 
     var title: String {
         switch self {
-        case .all: "All"
+        case .all, .music: "All"
         case .movies: "Movies"
         case .shows: "TV Shows"
-        case .music: "Music"
+        case .songs: "Songs"
+        case .albums: "Albums"
+        case .artists: "Artists"
         }
     }
 
+    /// What the search field says before anything is typed.
+    var prompt: String {
+        mode == .watch ? "Titles, people, characters" : "Songs, albums, artists"
+    }
+
+    /// The kind of library the scope needs (nil: All, always offered).
     private var libraryType: ItemType? {
         switch self {
-        case .all: nil
+        case .all, .music: nil
         case .movies: .movie
         case .shows: .show
-        case .music: .artist
+        case .songs, .albums, .artists: .artist
         }
     }
+
+    var isAll: Bool { self == .all || self == .music }
 
     private var filter: LibraryFilter {
         var filter = LibraryFilter.search
-        switch self {
-        case .all: break
-        case .movies: filter.types = [.movie]
-        case .shows: filter.types = [.show]
-        case .music: filter.types = [.artist, .album, .track]
+        filter.types = switch self {
+        case .all: [.movie, .show]
+        case .movies: [.movie]
+        case .shows: [.show]
+        case .music: [.artist, .album, .track]
+        case .songs: [.track]
+        case .albums: [.album]
+        case .artists: [.artist]
         }
         return filter
     }
@@ -101,29 +145,31 @@ enum SearchScope: String, CaseIterable, Hashable {
     /// How many of each kind All shows (a shelf per kind).
     static let shelfLimit = 30
 
-    /// All's shelves, in a fixed order (owner, M8) so they don't move as you type: video first,
-    /// then music in the order you'd look for it. Empty kinds are left out.
+    /// All's shelves, in a fixed order (owner, M8) so they don't move as you type; music in the
+    /// order you'd look for it. Each mode's All has only its own kinds; empty kinds are left out.
     static let shelves: [(ItemType, String)] = [(.movie, "Movies"), (.show, "TV Shows"), (.artist, "Artists"),
-                                                (.album, "Albums"), (.track, "Tracks")]
+                                                (.album, "Albums"), (.track, "Songs")]
 
     /// One model per scope, kept for the session (its sort and filters too). All reads the best of
-    /// each kind at once, so a big music library's tracks can't crowd out the movies.
+    /// each kind at once, so a big music library's songs can't crowd out the albums.
     @MainActor func model(in library: LibraryModel) -> BrowseModel {
-        library.browseModel("search|\(rawValue)", scope: filter, perTypeLimit: self == .all ? Self.shelfLimit : nil,
+        library.browseModel("search|\(rawValue)", scope: filter, perTypeLimit: isAll ? Self.shelfLimit : nil,
                             needsSearchText: true)
     }
 
     /// The search button and the Mac's search field share this, so one grows into the other.
     static let fieldID = "search-field"
 
-    /// The scopes worth offering: All, plus each kind the account has a library of.
+    /// The scopes worth offering in the mode in use: its All, plus each kind it has a library of.
     @MainActor static func available(in library: LibraryModel) -> [SearchScope] {
         let types = Set(library.libraries.map(\.type))
-        return allCases.filter { scope in scope.libraryType.map(types.contains) ?? true }
+        return allCases.filter { scope in
+            scope.mode == library.mode && (scope.libraryType.map(types.contains) ?? true)
+        }
     }
 }
 
-/// The search page: the text entry, the scope buttons under it (All · Movies · TV Shows · Music)
+/// The search page, the same in Watch and Listen: the text entry, the mode's scope buttons under it
 /// and the results below, starting scoped to the tab it was opened from. Apple TV: the system's
 /// full-screen keyboard (with dictation and typing from an iPhone). iPhone: the system search
 /// bar. Mac: the same layout with a large field at the top, focused on arrival; `.searchable`
@@ -156,15 +202,13 @@ struct SearchScreen: View {
         let scopes = SearchScope.available(in: library)
         Group {
             #if os(macOS)
-            SearchResults(model: model, grouped: shownScope == .all) {
+            SearchResults(model: model, grouped: shownScope.isAll) {
                 MacSearchHeader(text: $text, scope: $scope, scopes: scopes, namespace: namespace, onClose: close,
                                 onSubmit: { submitted += 1 })
             }
-            .hidesNavigationChrome()
-            .navigationBackButton(action: close)
             #else
-            SearchResults(model: model, grouped: shownScope == .all)
-                .searchable(text: $text, prompt: "Titles, people, characters")
+            SearchResults(model: model, grouped: shownScope.isAll)
+                .searchable(text: $text, prompt: shownScope.prompt)
                 .onSubmit(of: .search) { submitted += 1 }
                 .searchScopes($scope) {
                     if scopes.count > 1 {
@@ -297,7 +341,7 @@ private struct MacSearchHeader: View {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("Titles, people, characters", text: $text)
+                TextField(scope.prompt, text: $text)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     .focused($focused)
@@ -380,9 +424,9 @@ struct PosterGrid: View {
             .frame(minHeight: 360)
         } else {
             LazyVGrid(columns: columns, spacing: metrics.cardSpacing * 1.4) {
-                ForEach(model.items) { item in
-                    PosterLink(item: item)
-                        .task { await model.itemAppeared(item) }
+                ForEach(Indexed(model.items), id: \.element.id) { row in
+                    PosterLink(item: row.element)
+                        .task { await model.itemAppeared(at: row.index) }
                 }
             }
             .padding(.horizontal, metrics.screenMargin)
@@ -460,7 +504,7 @@ struct BrowseOptionsMenu: View {
     var body: some View {
         @Bindable var model = model
         let searching = !model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        Menu {
+        GlassMenu(round: true) {
             if let selectedLibrary, libraries.count > 1 {
                 Section("Library") {
                     Picker("Library", selection: Binding(
@@ -536,9 +580,6 @@ struct BrowseOptionsMenu: View {
             GlassIcon("Sort and Filter", systemImage: model.options.isFiltered
                       ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .glassIconButton()
         .help("Sort and Filter")
     }
 
@@ -581,4 +622,23 @@ extension BrowseModel {
 private extension Library {
     /// Unique across servers (two servers can both have library "1").
     var menuKey: String { "\(serverID)|\(id)" }
+}
+
+/// An array's elements with their positions, for a `ForEach` that needs both: a view over the
+/// array, not a copy, so a long list isn't rebuilt each time it changes.
+struct Indexed<Element>: RandomAccessCollection {
+    struct Row {
+        let index: Int
+        let element: Element
+    }
+
+    let base: [Element]
+
+    init(_ base: [Element]) {
+        self.base = base
+    }
+
+    var startIndex: Int { base.startIndex }
+    var endIndex: Int { base.endIndex }
+    subscript(position: Int) -> Row { Row(index: position, element: base[position]) }
 }

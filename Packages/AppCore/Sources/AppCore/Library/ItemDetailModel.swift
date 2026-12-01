@@ -33,6 +33,8 @@ public final class ItemDetailModel {
     public private(set) var episodes: [MediaItem] = []
     /// Albums of an artist, tracks of an album (music playback comes in M9).
     public private(set) var children: [MediaItem] = []
+    /// An album's artist's other albums (from the synced library), newest first.
+    public private(set) var moreByArtist: [MediaItem] = []
     /// Every playable copy: this item's versions, then other servers' copies (with their first version).
     public private(set) var sources: [Source] = []
     public var selectedSourceID: String?
@@ -86,6 +88,15 @@ public final class ItemDetailModel {
             children = (try? await library.store.children(of: id)) ?? []
         }
         await refreshFromServer()
+        if item?.type == .album { await loadMoreByArtist() }
+    }
+
+    private func loadMoreByArtist() async {
+        guard let artist = item?.parentID else { return }
+        let albums = (try? await library.store.children(of: artist)) ?? []
+        moreByArtist = albums
+            .filter { $0.type == .album && $0.id != id }
+            .sorted { ($0.year ?? 0, $0.title) > ($1.year ?? 0, $1.title) }
     }
 
     /// The server's view: fresh watch state and the full detail.

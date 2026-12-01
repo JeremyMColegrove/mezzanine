@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Music home (Apple TV)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0C0F}
+a{color:#F4F4F6;text-decoration:none}a:hover{color:#F2A516}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; background: #0B0C0F; color: #F4F4F6; font-family: -apple-system, 'SF Pro Display', Inter, system-ui, sans-serif">
+
+  <!-- Ambient backdrop: the featured cover, enlarged, fading left and down (BackdropView) -->
+  <div style="position: absolute; right: 0; top: 0; width: 1240px; height: 760px; background: linear-gradient(135deg, #F2A516 0 50%, #2E6B63 50% 100%); opacity: 0.55"></div>
+  <div style="position: absolute; inset: 0; background: linear-gradient(90deg, #0B0C0F 0%, rgba(11,12,15,0.92) 32%, rgba(11,12,15,0.4) 62%, rgba(11,12,15,0) 100%)"></div>
+  <div style="position: absolute; inset: 0; background: linear-gradient(0deg, #0B0C0F 32%, rgba(11,12,15,0) 72%)"></div>
+
+  <!-- Top bar: tabs + Now Playing -->
+  <header style="position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; padding-top: 48px">
+    <nav aria-label="Sections" style="display: flex; gap: 8px; background: rgba(30,32,38,0.7); border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 6px; font-size: 26px; font-weight: 600">
+      <a href="#" style="padding: 10px 26px; color: #A8ABB3">Home</a>
+      <a href="#" style="padding: 10px 26px; color: #A8ABB3">Movies</a>
+      <a href="#" style="padding: 10px 26px; color: #A8ABB3">Shows</a>
+      <a href="#" style="padding: 10px 26px; color: #0B0C0F; background: #F4F4F6; border-radius: 999px">Music</a>
+      <a href="#" style="padding: 10px 26px; color: #A8ABB3">Search</a>
+    </nav>
+    <button aria-label="Now Playing" style="width: 64px; height: 64px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); background: rgba(30,32,38,0.7); color: #F2A516; display: grid; place-items: center">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="10" width="3" height="10" rx="1"></rect><rect x="10" y="4" width="3" height="16" rx="1"></rect><rect x="17" y="8" width="3" height="12" rx="1"></rect></svg>
+    </button>
+  </header>
+
+  <!-- Music sub-navigation -->
+  <div style="position: relative; display: flex; gap: 14px; padding: 40px 96px 0; font-size: 24px; font-weight: 600">
+    <span style="padding: 10px 22px; border-radius: 999px; background: #F2A516; color: #1B1300">For You</span>
+    <span style="padding: 10px 22px; border-radius: 999px; background: rgba(255,255,255,0.12)">Songs</span>
+    <span style="padding: 10px 22px; border-radius: 999px; background: rgba(255,255,255,0.12)">Albums</span>
+    <span style="padding: 10px 22px; border-radius: 999px; background: rgba(255,255,255,0.12)">Artists</span>
+    <span style="padding: 10px 22px; border-radius: 999px; background: rgba(255,255,255,0.12)">Mixes</span>
+  </div>
+
+  <!-- Hero -->
+  <section aria-label="Featured" style="position: relative; padding: 56px 96px 0; display: flex; gap: 56px; align-items: flex-end">
+    <div style="display: flex; flex-direction: column; gap: 18px; width: 820px">
+      <span style="font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #D5D7DC">Your mix · updated today</span>
+      <h1 style="margin: 0; font-size: 104px; line-height: 0.95; font-weight: 800; letter-spacing: -0.035em">On Repeat</h1>
+      <p style="margin: 0; font-size: 28px; color: #D5D7DC; line-height: 1.35">The 50 songs you've played most in the last 30 days. Lantern Coast, Ida Wren, The Harbour Lights and more.</p>
+      <div style="display: flex; gap: 20px; margin-top: 10px">
+        <button style="display: flex; align-items: center; gap: 14px; background: #F4F4F6; color: #0B0C0F; border: 0; border-radius: 14px; padding: 20px 40px; font-size: 28px; font-weight: 700; transform: scale(1.06); box-shadow: 0 16px 40px rgba(0,0,0,0.5)">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg>Play
+        </button>
+        <button style="display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,0.16); color: #F4F4F6; border: 0; border-radius: 14px; padding: 20px 36px; font-size: 28px; font-weight: 600">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>Shuffle
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Top songs shelf: wide song tiles -->
+  <section aria-labelledby="tvtop" style="position: absolute; left: 0; right: 0; bottom: 56px; padding: 0 96px">
+    <h2 id="tvtop" style="margin: 0 0 20px; font-size: 32px; font-weight: 700">Your top songs</h2>
+    <div style="display: flex; gap: 32px">
+      <sc-for list="{{ songs }}" as="s" hint-placeholder-count="5">
+        <div style="flex: none; width: 320px; display: flex; flex-direction: column; gap: 14px">
+          <div style="width: 320px; height: 180px; border-radius: 14px; background: {{ s.cover }}; position: relative"></div>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 24px; font-weight: 600">{{ s.title }}</span>
+            <span style="font-size: 20px; color: #A8ABB3">{{ s.artist }}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      songs: [
+        { title: 'Salt on the Wires', artist: 'Lantern Coast', cover: 'linear-gradient(135deg, #F2A516 0 50%, #2E6B63 50% 100%)' },
+        { title: 'Paper Satellites', artist: 'Ida Wren', cover: 'radial-gradient(circle at 70% 30%, #E58AAE 0 22%, #4A2742 23% 100%)' },
+        { title: 'Undertow', artist: 'The Harbour Lights', cover: 'radial-gradient(circle at 30% 70%, #F2E3C6 0 18%, #A3452A 19% 100%)' },
+        { title: 'Glasshouse', artist: 'Mara Quill', cover: 'linear-gradient(90deg, #2F4A3A 0 60%, #C9D96B 60% 100%)' },
+        { title: 'Northbound', artist: 'Lantern Coast', cover: 'linear-gradient(0deg, #3A9BD9 0 35%, #17263A 35% 100%)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

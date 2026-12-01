@@ -2,8 +2,8 @@ import AppCore
 import AppUI
 import SwiftUI
 
-/// The Mac app: one window of the shared screens (AppUI), the Sync and Account menus, and
-/// Settings… (⌘,), which opens the in-app Settings page. Everything else is shared with tvOS and iOS.
+/// The Mac app: one window of the shared screens (AppUI), Sync Now, and in the Mezzanine menu
+/// Settings… (⌘,), which opens the in-app Settings page, Switch User… and Sign Out. Everything else is shared with tvOS and iOS.
 @main
 struct MezzanineMacApp: App {
     @State private var model = AppModel.live(
@@ -20,7 +20,7 @@ struct MezzanineMacApp: App {
                 .environment(model)
                 .task { await model.start() }
         }
-        // Full-bleed artwork under the traffic lights, as in the mockups.
+        // Full-bleed pages under the traffic lights; the app's bar floats over them.
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
         .commands {
@@ -30,17 +30,19 @@ struct MezzanineMacApp: App {
                     .keyboardShortcut(",", modifiers: .command)
                     .disabled(!isSignedIn)
             }
-            CommandGroup(after: .newItem) {
-                Button("Sync Now") { model.library?.syncNow() }
-                    .keyboardShortcut("r", modifiers: .command)
-                    .disabled(model.library == nil)
-            }
-            CommandMenu("Account") {
+            // The profile's items (the window has no profile button; owner, 2026-11-30).
+            CommandGroup(after: .appSettings) {
+                Divider()
                 Button("Switch User…") { model.showsUserSwitcher = true }
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                     .disabled(!isSignedIn)
                 Button("Sign Out") { model.signOut() }
                     .disabled(!isSignedIn)
+            }
+            CommandGroup(after: .newItem) {
+                Button("Sync Now") { model.library?.syncNow() }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(model.library == nil)
             }
         }
     }

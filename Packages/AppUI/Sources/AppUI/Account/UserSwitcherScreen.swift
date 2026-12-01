@@ -28,7 +28,7 @@ struct UserSwitcherScreen: View {
             } else if let loadError {
                 StatusPanel(systemImage: "person.2.slash", title: "Couldn't Load Users", message: loadError) {
                     Button("Try Again") { Task { await load() } }
-                        .buttonStyle(ActionButtonStyle(.primary, fillsWidth: true))
+                        .actionButton(.primary, fillsWidth: true)
                 }
             } else {
                 LoadingView()
@@ -39,7 +39,7 @@ struct UserSwitcherScreen: View {
             }
             if metrics.layout != .tv {
                 Button("Cancel") { dismiss() }
-                    .buttonStyle(ActionButtonStyle(.secondary))
+                    .actionButton(.secondary)
                     .shortcut(.escape, modifiers: [])
             }
         }

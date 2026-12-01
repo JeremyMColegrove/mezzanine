@@ -37,7 +37,7 @@ public enum Palette {
 
     // MARK: Accent and states
 
-    /// The one accent: focus on primary buttons, progress, the selected tab underline. #F2A516
+    /// The one accent: focus on primary buttons, progress. Never on tabs (owner, 2026-11-30). #F2A516
     public static let accent = Color(hex: 0xF2A516)
     /// Text and icons on the accent. #1B1300
     public static let onAccent = Color(hex: 0x1B1300)

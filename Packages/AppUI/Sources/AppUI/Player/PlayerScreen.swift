@@ -24,6 +24,8 @@ struct PlayerScreen: View {
     /// Hides the controls after a while without input. Not view state: restarting it (every focus
     /// move, every mouse move) must not redraw the player.
     @State private var idle = IdleTimer()
+    /// The current title has played at least once (its first start hides the controls sooner).
+    @State private var hasStarted = false
     @State private var scrub = ScrubPosition()
     @State private var showsSpinner = false
     @State private var panel: PlayerPanel.Tab?
@@ -48,6 +50,8 @@ struct PlayerScreen: View {
     /// Below either size the window shows the Picture in Picture-style controls only.
     static let miniWidth: CGFloat = 520
     static let miniHeight: CGFloat = 340
+    /// How long the controls stay up once a title first starts playing (capped by the setting).
+    static let startHideDelay: Duration = .seconds(1)
 
     var body: some View {
         ZStack {
@@ -142,6 +146,8 @@ struct PlayerScreen: View {
         }
         #if os(macOS)
         .onContinuousHover { _ in noteActivity() }
+        // The window's buttons come and go with the controls, never over the picture alone.
+        .toolbar(chromeVisible ? .automatic : .hidden, for: .windowToolbar)
         #endif
         #if os(iOS)
         .statusBarHidden(!chromeVisible)
@@ -169,6 +175,16 @@ struct PlayerScreen: View {
         }
         .onAppear { idle.restart(after: model.controlsHideDelay, hideIdleChrome) }
         .onDisappear { idle.cancel() }
+        // The timer started on appear may run out while the title is still opening (not playing,
+        // so nothing hides and nothing re-arms it). Re-arm it whenever playback starts: quickly the
+        // first time a title starts, so the picture comes up clear; the usual delay after a resume.
+        .onChange(of: model.isOpening) { if model.isOpening { hasStarted = false } }
+        .onChange(of: model.isPlaying) {
+            guard model.isPlaying else { return }
+            let delay = hasStarted ? model.controlsHideDelay : min(model.controlsHideDelay, Self.startHideDelay)
+            hasStarted = true
+            idle.restart(after: delay, hideIdleChrome)
+        }
     }
 
     /// The controls' idle time is up.

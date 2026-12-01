@@ -26,6 +26,8 @@ final class ReadAheadCache: NSObject, @unchecked Sendable {
     let waitGap: Int
     /// No progress this long while a read waits → a network error.
     let stallTimeout: TimeInterval
+    /// While held, downloading stops this far ahead of the reader.
+    let heldLead: Int
 
     private let headers: [String: String]
     private let condition = NSCondition()
@@ -73,13 +75,15 @@ final class ReadAheadCache: NSObject, @unchecked Sendable {
     }
 
     init(url: URL, headers: [String: String] = [:], capacity: Int = ReadAheadCache.defaultCapacity,
-         configuration: URLSessionConfiguration = .default, stallTimeout: TimeInterval = 20) throws {
+         configuration: URLSessionConfiguration = .default, stallTimeout: TimeInterval = 20,
+         heldLead: Int? = nil) throws {
         self.url = url
         self.headers = headers
         self.capacity = max(capacity, 4 << 20)
         backReserve = min(self.capacity / 8, 64 << 20)
         waitGap = min(self.capacity / 4, 8 << 20)
         self.stallTimeout = stallTimeout
+        self.heldLead = heldLead ?? waitGap
         try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
         fileURL = Self.directory.appendingPathComponent(UUID().uuidString)
         fd = Darwin.open(fileURL.path, O_RDWR | O_CREAT | O_TRUNC, 0o600)
@@ -131,7 +135,7 @@ final class ReadAheadCache: NSObject, @unchecked Sendable {
                 return available
             }
             let ahead = position - windowEnd
-            if position < windowStart || ahead > Int64(waitGap) || (task == nil && !paused) {
+            if position < windowStart || ahead > Int64(waitGap) || (task == nil && !paused && !held) {
                 startDownload(at: position)
             } else if paused || (held && task == nil) {
                 paused = false
@@ -206,6 +210,25 @@ final class ReadAheadCache: NSObject, @unchecked Sendable {
     var reachedEnd: Bool { condition.withLock { contentLength.map { windowEnd >= $0 } ?? false } }
 
     var bytesDownloaded: Int { condition.withLock { totalBytes } }
+
+    /// At the current download speed, the rest of the file arrives before playback (at the file's
+    /// average rate over `duration`) catches up with the download, with a fifth of the time and
+    /// `margin` seconds to spare. If both rates held, the download would then stay ahead to the
+    /// end. True when the file is downloaded, or its size or duration is unknown; false until a
+    /// speed is measured.
+    func keepsUp(duration: TimeInterval?, margin: TimeInterval) -> Bool {
+        condition.withLock {
+            guard let length = contentLength, length > 0, let duration, duration > 0 else { return true }
+            if windowEnd >= length { return true }
+            // The reader is outside the window (a seek): it waits for a new download.
+            guard position >= windowStart, position <= windowEnd else { return false }
+            guard let speed = smoothedSpeed ?? measuredSpeed(), speed > 0 else { return false }
+            let downloadTime = Double(length - windowEnd) * 8 / speed
+            // From the reader's position, which is a little ahead of playback: errs on waiting.
+            let playTime = Double(length - position) / (Double(length) / duration)
+            return downloadTime * 1.2 + margin <= playTime
+        }
+    }
 
     // MARK: Ring file (with the lock held)
 
@@ -339,7 +362,7 @@ extension ReadAheadCache: URLSessionDataDelegate {
             lastProgress = Date()
             record(data.count)
             pauseIfFull()
-            if held, windowEnd - position >= Int64(waitGap), let task {
+            if held, windowEnd - position >= Int64(heldLead), let task {
                 task.cancel()
                 self.task = nil
                 generation += 1
@@ -356,11 +379,12 @@ extension ReadAheadCache: URLSessionDataDelegate {
                 condition.broadcast()
                 return
             }
-            // Dropped mid-file: reconnect where we stopped, a few times.
+            // Dropped mid-file: reconnect where we stopped, a few times. The first time at once (some
+            // proxies cut long streams routinely, and a reader near the edge can't wait); then back off.
             if retries < 4, failure == nil {
                 retries += 1
                 Self.logger.info("Download interrupted (\(error.map { String(describing: $0) } ?? "ended early", privacy: .public)); reconnecting")
-                let delay = Double(retries) * 0.5
+                let delay = Double(retries - 1) * 0.5
                 let generation = generation
                 DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
                     guard let self else { return }

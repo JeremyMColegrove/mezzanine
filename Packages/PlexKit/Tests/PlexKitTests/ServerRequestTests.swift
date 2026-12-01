@@ -39,6 +39,11 @@ import Testing
                 "https://pms.test:32400/library/metadata/3688?includeMarkers=1&includeChapters=1&includeExtras=1&includeReviews=1")
     }
 
+    @Test func artistAlbums() {
+        #expect(url(PlexServerAPI.Endpoint.artistAlbums(api, section: 1, artistKey: "61"))
+                == "https://pms.test:32400/library/sections/1/all?type=9&artist.id=61&includeGuids=1")
+    }
+
     @Test func children() {
         #expect(url(PlexServerAPI.Endpoint.children(api, ratingKey: "3847")) == "https://pms.test:32400/library/metadata/3847/children?includeGuids=1")
     }
