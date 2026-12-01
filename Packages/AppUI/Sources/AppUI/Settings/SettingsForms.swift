@@ -183,6 +183,8 @@ private struct SettingsSidebarPage: View {
 enum SettingsSide {
     case symbol(String)
     case subtitlePreview
+    /// The profile page: the signed-in user's picture.
+    case avatar(name: String, imageURL: URL?)
 }
 
 /// A settings page. Wide (Apple TV, Mac): the title centred at the top, the symbol or preview on the
@@ -224,6 +226,9 @@ struct SettingsPage<Content: View>: View {
                     symbol(name)
                 case .subtitlePreview:
                     SubtitlePreview(style: model.settings.subtitleStyle, fillsWidth: true)
+                case let .avatar(name, imageURL):
+                    Avatar(name: name, imageURL: imageURL, size: isTV ? 280 : 128)
+                        .accessibilityHidden(true)
                 }
             }
             // Apple TV: the left side is a fixed width, so every settings page has the list in the

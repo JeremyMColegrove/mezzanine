@@ -22,15 +22,18 @@ enum Route: Hashable {
 }
 
 /// The app's sections. Watch: Home, Movies, TV Shows. Listen: Home, Playlists, Songs, Albums, Artists. A
-/// section shows only when a library of its kind exists. Search is a tab only on iPhone; Apple TV
-/// and Mac search from a button in the top bar (scoped to the tab you're on).
+/// section shows only when a library of its kind exists. Search is the tab view's search tab on
+/// every device.
 enum MainTab: Hashable, CaseIterable {
+    /// Left of Home, one step away: the user, Watch / Listen, Settings (owner, 2026-11-30).
+    case profile
     case home, playlists, movies, shows, songs, albums, artists, search
     /// iPhone: the tab bar's Watch / Listen switch. Never selected: choosing it switches.
     case switchMode
 
     var title: String {
         switch self {
+        case .profile: "Profile"
         case .home: "Home"
         case .playlists: "Playlists"
         case .movies: "Movies"
@@ -45,6 +48,7 @@ enum MainTab: Hashable, CaseIterable {
 
     var systemImage: String {
         switch self {
+        case .profile: "person.crop.circle"
         case .home: "house.fill"
         case .playlists: "music.note.list"
         case .movies: "film"
@@ -65,7 +69,7 @@ enum MainTab: Hashable, CaseIterable {
         switch self {
         case .movies, .shows: .watch
         case .playlists, .songs, .albums, .artists: .listen
-        case .home, .search, .switchMode: nil
+        case .profile, .home, .search, .switchMode: nil
         }
     }
 
@@ -75,7 +79,7 @@ enum MainTab: Hashable, CaseIterable {
         case .movies: .movie
         case .shows: .show
         case .playlists, .songs, .albums, .artists: .artist
-        case .home, .search, .switchMode: nil
+        case .profile, .home, .search, .switchMode: nil
         }
     }
 
@@ -87,7 +91,7 @@ enum MainTab: Hashable, CaseIterable {
         case .songs: .track
         case .albums: .album
         case .artists: .artist
-        case .home, .playlists, .search, .switchMode: nil
+        case .profile, .home, .playlists, .search, .switchMode: nil
         }
     }
 }
@@ -110,7 +114,8 @@ extension AppMode {
     }
 
     /// How long the logo covers a switch: the launch logo's time, a moment under Reduce Motion.
-    static func switchDuration(reduceMotion: Bool) -> Duration {
+    /// Public: the Mac app's View → Watch / Listen uses it too.
+    public static func switchDuration(reduceMotion: Bool) -> Duration {
         reduceMotion ? .milliseconds(500) : Motion.logoDuration
     }
 }
@@ -121,8 +126,7 @@ func switchMode(_ library: LibraryModel, to target: AppMode? = nil, reduceMotion
     Task { await library.switchMode(to: target, minimumDuration: AppMode.switchDuration(reduceMotion: reduceMotion)) }
 }
 
-/// Signed in. TV and Mac: tabs and search across the top, over full-bleed content. iPhone: a
-/// bottom tab bar. Each tab has its own navigation stack.
+/// Signed in: the system's tab view on every device, each tab with its own page stack.
 struct MainShell: View {
     let library: LibraryModel
     @Environment(AppModel.self) private var model
@@ -137,17 +141,16 @@ struct MainShell: View {
     @State private var tabToFocus: MainTab?
     /// A page is scrolling down: the floating mini player shrinks (Apple Music's pill).
     @State private var miniPlayerCollapsed = false
-    #if os(macOS)
-    /// The search layer over the tab's first page, and the scope it opened with.
-    @State private var search: SearchScope?
-    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
+    /// One navigation on every device (owner, 2026-11-30): the system's tab view, drawn the
+    /// platform's way (iPhone's bottom bar, iPad's and Apple TV's top bar, the Mac's toolbar),
+    /// with Search as its search tab. Each tab has its
+    /// own page stack (`pages(for:)`).
     var body: some View {
-        #if os(iOS)
         TabView(selection: Binding(get: { tab }, set: { chosen in
             // The switch is a tab only to sit in the bar: choosing it switches and leaves the tab be.
             if chosen == .switchMode { switchMode(library, reduceMotion: reduceMotion) } else { tab = chosen }
@@ -157,179 +160,42 @@ struct MainShell: View {
                     stack(for: tab)
                 }
             }
-            if library.availableModes.count > 1 {
-                let other = library.mode.other
-                Tab(other.title, systemImage: other.systemImage, value: MainTab.switchMode) {
-                    Color.clear
-                }
-                .accessibilityLabel("Switch to \(other.title)")
-            }
+            // Watch / Listen isn't a tab any more; it needs a new home (owner, 2026-11-30).
         }
+        #if os(iOS)
         // Apple Music's pill: the tab bar's accessory, and the bar shrinks while scrolling down.
         .modifier(MusicAccessoryModifier(music: library.music, active: library.mode == .listen && usesTabBarAccessory))
-        .onChange(of: tab) { miniPlayerCollapsed = false }
-        .onChange(of: model.pendingLink, initial: true) { _, link in open(link) }
-        .onChange(of: playlistCoordinator.opening) { _, id in openPlaylist(id) }
-        #else
-        stack(for: tab)
-            .id(tab)
-            .onChange(of: model.pendingLink, initial: true) { _, link in open(link) }
-            .onChange(of: playlistCoordinator.opening) { _, id in openPlaylist(id) }
-            #if os(macOS)
-            // The pill floats over the page; the banner keeps its own room at the bottom.
-            .overlay(alignment: .bottom) {
-                if library.mode == .listen, MusicBottomPlayer.style == .pill {
-                    MusicMiniBar(music: library.music, collapsed: miniPlayerCollapsed)
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if library.mode == .listen, MusicBottomPlayer.style == .banner { MusicBanner(music: library.music) }
-            }
-            .animation(.smooth(duration: 0.35), value: library.music.current == nil)
-            .onChange(of: tab) {
-                miniPlayerCollapsed = false
-                search = nil
-            }
-            .toolbar { macToolbar }
-            .toolbar(removing: .title)
-            #endif
         #endif
-    }
-
-    #if os(macOS)
-    /// The window's toolbar, solid, on every page so it never changes height and the window's
-    /// buttons stay put (owner, 2026-11-30): back on the left only when there's somewhere to go
-    /// back to (no Watch / Listen switch), the tabs in the middle, search and sort/filter on the right.
-    /// The profile's items are in the Mezzanine menu. Gone under Now Playing and the player.
-    @ToolbarContentBuilder
-    private var macToolbar: some ToolbarContent {
-        if library.nowPlaying == nil, !library.music.showsNowPlaying {
-            // Only when there's a page (or search) to go back from (owner, 2026-11-30).
-            if canGoBack {
+        #if os(macOS)
+        // The pill floats over the page; the banner keeps its own room at the bottom.
+        .overlay(alignment: .bottom) {
+            if library.mode == .listen, MusicBottomPlayer.style == .pill {
+                MusicMiniBar(music: library.music, collapsed: miniPlayerCollapsed)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if library.mode == .listen, MusicBottomPlayer.style == .banner { MusicBanner(music: library.music) }
+        }
+        .animation(.smooth(duration: 0.35), value: library.music.current == nil)
+        // Mac pages aren't in a SwiftUI navigation stack (see `MacPageStack`): Back is ours.
+        .toolbar {
+            if canGoBack, library.nowPlaying == nil, !library.music.showsNowPlaying {
                 ToolbarItem(placement: .navigation) {
-                    Button(action: goBack) { Label("Back", systemImage: "chevron.left") }
+                    Button { paths[tab]?.removeLast() } label: { Label("Back", systemImage: "chevron.left") }
                         .keyboardShortcut("[", modifiers: .command)
                         .help("Back (⌘[)")
                 }
             }
-            // One glass bubble in the middle: Watch / Listen, a divider, then the tabs (owner,
-            // 2026-11-30). The item is the tab picker itself, so a narrow window's overflow menu
-            // (») still shows the tabs (it lost them when the item was a stack); the mode menu and
-            // divider sit in room left for them at its leading edge.
-            ToolbarItem(placement: .principal) {
-                let hasModes = library.availableModes.count > 1
-                // Each tab has its icon: the overflow menu draws a segmented picker as a row of
-                // icons, and text-only tabs came out as blank checkmarks.
-                Picker("Section", selection: Binding(get: { tab }, set: { tab = $0 })) {
-                    ForEach(tabs, id: \.self) { Label($0.title, systemImage: $0.systemImage).tag($0) }
-                }
-                // Names in the toolbar (the icons are for the overflow menu).
-                .labelStyle(.titleOnly)
-                .pickerStyle(.segmented)
-                .padding(.leading, hasModes ? Self.modeMenuWidth + 17 : 0)
-                .overlay(alignment: .leading) {
-                    if hasModes {
-                        HStack(spacing: 8) {
-                            modeMenu
-                            Rectangle()
-                                .fill(.separator)
-                                .frame(width: 1, height: 18)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
-                .fixedSize()
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                if library.sync.isSyncing {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel("Syncing")
-                        }
-                Button { openSearch() } label: { Label("Search", systemImage: "magnifyingglass") }
-                    .keyboardShortcut("f", modifiers: .command)
-                    .help(tab == .home ? "Search (⌘F)" : "Search \(tab.title) (⌘F)")
-                    if tab == .playlists {
-                    PlaylistOptionsMenu(playlists: library.playlists)
-                        } else if let model = optionsModel {
-                    BrowseOptionsMenu(model: model, libraries: libraries(for: tab),
-                                      selectedLibrary: Binding(get: { selectedLibraries[tab] }, set: { selectedLibraries[tab] = $0 }),
-                                      allTitle: tab.title)
-                        }
-            }
         }
+        .toolbar(removing: .title)
+        #endif
+        .onChange(of: tab) { miniPlayerCollapsed = false }
+        .onChange(of: model.pendingLink, initial: true) { _, link in open(link) }
+        .onChange(of: playlistCoordinator.opening) { _, id in openPlaylist(id) }
     }
 
-    private static let modeMenuWidth: CGFloat = 48
-
-    /// The mode in use as an icon with a chevron, in the accent colour, opening Watch / Listen.
-    private var modeMenu: some View {
-        Menu {
-            Picker("Mode", selection: Binding(get: { library.mode },
-                                              set: { switchMode(library, to: $0, reduceMotion: reduceMotion) })) {
-                ForEach(library.availableModes, id: \.self) { mode in
-                    Label(mode.title, systemImage: mode.toolbarImage).tag(mode)
-                }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            // Drawn here (icon, small chevron, padding) with a plain style, which keeps this size;
-            // the borderless menu style squeezed it to the icon.
-            HStack(spacing: 4) {
-                Image(systemName: library.mode.toolbarImage)
-                    .font(.system(size: 15, weight: .medium))
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
-            }
-            .foregroundStyle(Palette.accent)
-            .frame(width: Self.modeMenuWidth, height: 28)
-            .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Watch or Listen")
-        .accessibilityLabel("Mode: \(library.mode.title)")
-    }
-
-    private var canGoBack: Bool { !(paths[tab] ?? []).isEmpty || search != nil }
-
-    /// Back: the page under this one, or out of search.
-    private func goBack() {
-        if let path = paths[tab], !path.isEmpty {
-            paths[tab]?.removeLast()
-        } else if search != nil {
-            withAnimation(searchAnimation) { search = nil }
-        }
-    }
-
-    /// Search opens over the tab's first page, scoped to the tab.
-    private func openSearch() {
-        paths[tab] = []
-        withAnimation(searchAnimation) { search = SearchScope(tab: tab, mode: library.mode) }
-    }
-
-    private var searchAnimation: Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.4)
-    }
-
-    /// The tab's libraries of its kind (the sort/filter menu's library choice).
-    private func libraries(for tab: MainTab) -> [Library] {
-        guard let type = tab.libraryType else { return [] }
-        return library.libraries.filter { $0.type == type }
-    }
-
-    /// What the toolbar's sort and filter button acts on: the tab's grid (Home has none).
-    private var optionsModel: BrowseModel? {
-        guard let type = tab.libraryType, let itemType = tab.itemType else { return nil }
-        if let selected = selectedLibraries[tab], libraries(for: tab).contains(selected) {
-            return library.browseModel("library|\(selected.serverID)|\(selected.id)|\(itemType.rawValue)",
-                                       scope: .library(selected, listing: itemType))
-        }
-        return library.browseModel("all|\(type.rawValue)|\(itemType.rawValue)", scope: .allLibraries(ofType: type, listing: itemType))
-    }
+    #if os(macOS)
+    private var canGoBack: Bool { !(paths[tab] ?? []).isEmpty }
     #endif
 
     /// A Top Shelf tile (or another `mezzanine://` link): play straight away, or open the page on Home.
@@ -375,9 +241,6 @@ struct MainShell: View {
         let types = Set(library.libraries.map(\.type))
         return MainTab.allCases.filter { tab in
             if tab == .switchMode { return false }
-            #if !os(iOS)
-            if tab == .search { return false }
-            #endif
             if let mode = tab.mode, mode != library.mode { return false }
             guard let type = tab.libraryType else { return true }
             return types.contains(type)
@@ -400,7 +263,7 @@ struct MainShell: View {
         let path = Binding(get: { paths[tab] ?? [] }, set: { paths[tab] = $0 })
         #if os(macOS)
         MacPageStack(path: path,
-                     root: { AnyView(tabRoot(tab).searchLayer($search, library: library)) },
+                     root: { AnyView(tabRoot(tab)) },
                      destination: { AnyView(destination($0)) })
             .environment(\.closePage, ClosePageAction { paths[tab]?.popLast() })
         #else
@@ -432,10 +295,6 @@ struct MainShell: View {
         #endif
         .collapsesOnScroll($miniPlayerCollapsed)
         .environment(\.openRoute, OpenRouteAction { route in paths[tab, default: []].append(route) })
-        #if os(tvOS)
-        // Back on another tab's first page goes Home; on Home's, the system closes the app.
-        .onExitCommand(perform: tab != .home && (paths[tab] ?? []).isEmpty ? { self.tab = .home } : nil)
-        #endif
         // Mac: Mezzanine → Settings… (⌘,) opens the page on the tab that's showing.
         .onChange(of: model.showsSettings) { _, shows in
             guard shows, tab == self.tab else { return }
@@ -499,25 +358,8 @@ private struct TabRoot: View {
         content
             .tracksScrolled($scrolled)
             #if os(macOS)
-            // The window's toolbar has the tabs and search (`MainShell.macToolbar`): pages scroll
-            // under it and start their content below it.
+            // The tabs are in the window's toolbar; the page starts just below it.
             .environment(\.pageTopInset, PlatformActions.topBarHeight)
-            .ignoresSafeArea(.container, edges: .top)
-            #elseif os(tvOS)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if !tab.hasHero { topBar }
-            }
-            .overlay(alignment: .top) {
-                if tab.hasHero { topBar }
-            }
-            #elseif os(iOS)
-            .overlay(alignment: .topTrailing) {
-                if tab == .home {
-                    AccountMenu(isFocused: false)
-                        .padding(.trailing, 12)
-                        .hidesWhenScrolled(scrolled)
-                }
-            }
             #endif
     }
 
@@ -544,24 +386,18 @@ private struct TabRoot: View {
             case .listen: MusicHomeScreen(library: library)
             }
         case .playlists:
-            #if os(iOS)
+            // Sort and filter in the page's header on every device (the tab bar has no room).
             PlaylistsScreen(library: library, optionsInHeader: true)
-            #else
-            PlaylistsScreen(library: library, optionsInHeader: false)
-            #endif
+        case .profile:
+            ProfileScreen(library: library)
         case .search:
             SearchScreen(library: library, scope: SearchScope(tab: .search, mode: library.mode))
         case .switchMode:
             EmptyView()
         case .movies, .shows, .songs, .albums, .artists:
             if let model = browseModel {
-                #if os(iOS)
-                let optionsInHeader = true
-                #else
-                let optionsInHeader = false
-                #endif
                 BrowseScreen(model: model, title: currentLibrary?.title ?? tab.title,
-                             optionsInHeader: optionsInHeader, libraries: libraries, selectedLibrary: $selectedLibrary,
+                             optionsInHeader: true, libraries: libraries, selectedLibrary: $selectedLibrary,
                              layout: tab == .songs ? .songs : .grid)
                     .id(ObjectIdentifier(model))
             }

@@ -1,4 +1,5 @@
 import AppCore
+import AppKit
 import AppUI
 import SwiftUI
 
@@ -39,12 +40,34 @@ struct MezzanineMacApp: App {
                 Button("Sign Out") { model.signOut() }
                     .disabled(!isSignedIn)
             }
+            // View → Watch / Listen, as the switch at the top of Home (owner, 2026-11-30).
+            CommandGroup(before: .toolbar) {
+                Button("Watch") { switchMode(to: .watch) }
+                    .keyboardShortcut("1", modifiers: .command)
+                    .disabled(!canSwitch(to: .watch))
+                Button("Listen") { switchMode(to: .listen) }
+                    .keyboardShortcut("2", modifiers: .command)
+                    .disabled(!canSwitch(to: .listen))
+                Divider()
+            }
             CommandGroup(after: .newItem) {
                 Button("Sync Now") { model.library?.syncNow() }
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(model.library == nil)
             }
         }
+    }
+
+    /// Another mode the account has (the one in use is greyed out).
+    private func canSwitch(to mode: AppMode) -> Bool {
+        guard let library = model.library else { return false }
+        return library.mode != mode && library.availableModes.contains(mode)
+    }
+
+    private func switchMode(to mode: AppMode) {
+        guard let library = model.library else { return }
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        Task { await library.switchMode(to: mode, minimumDuration: AppMode.switchDuration(reduceMotion: reduceMotion)) }
     }
 
     private var isSignedIn: Bool {

@@ -89,7 +89,7 @@ enum SearchScope: String, CaseIterable, Hashable {
         case .songs: .songs
         case .albums: .albums
         case .artists: .artists
-        case .home, .playlists, .search, .switchMode: mode == .watch ? .all : .music
+        case .profile, .home, .playlists, .search, .switchMode: mode == .watch ? .all : .music
         }
     }
 
