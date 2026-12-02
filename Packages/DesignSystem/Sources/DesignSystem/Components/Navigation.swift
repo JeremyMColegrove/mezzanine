@@ -156,67 +156,6 @@ private struct PillGlass: ViewModifier {
     }
 }
 
-/// Underlined tabs inside a page (Season 1 · Season 2 · Extras · Cast & crew).
-public struct UnderlineTabBar<Tab: Hashable>: View {
-    let tabs: [(tab: Tab, title: String)]
-    @Binding var selection: Tab
-    @Environment(\.metrics) private var metrics
-
-    public init(_ tabs: [(tab: Tab, title: String)], selection: Binding<Tab>) {
-        self.tabs = tabs
-        _selection = selection
-    }
-
-    public var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: metrics.headlineSize * 1.3) {
-                ForEach(tabs, id: \.tab) { entry in
-                    Button(entry.title) { selection = entry.tab }
-                        .buttonStyle(UnderlineButtonStyle(selected: selection == entry.tab))
-                        .accessibilityAddTraits(selection == entry.tab ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, metrics.screenMargin)
-            .padding(.vertical, metrics.layout == .tv ? 12 : 4)
-        }
-        .scrollClipDisabled()
-        .focusGroup()
-    }
-}
-
-private struct UnderlineButtonStyle: ButtonStyle {
-    let selected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        UnderlineBody(configuration: configuration, selected: selected)
-    }
-}
-
-private struct UnderlineBody: View {
-    let configuration: ButtonStyleConfiguration
-    let selected: Bool
-    @Environment(\.metrics) private var metrics
-    @Environment(\.isFocused) private var isFocused
-
-    var body: some View {
-        configuration.label
-            .font(.system(size: metrics.headlineSize, weight: .semibold))
-            .foregroundStyle(selected || isFocused ? Palette.text : Palette.textTertiary)
-            .padding(.vertical, metrics.headlineSize * 0.3)
-            .padding(.horizontal, isFocused ? metrics.headlineSize * 0.5 : 0)
-            .background {
-                if isFocused { Capsule().fill(Palette.glass) }
-            }
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(selected ? Palette.text : .clear)
-                    .frame(height: metrics.layout == .tv ? 3 : 2)
-            }
-            .animation(Motion.focus, value: isFocused)
-            .contentShape(Rectangle())
-    }
-}
-
 /// A Home user's picture, or their initial on a colour picked from their name.
 public struct Avatar: View {
     let name: String

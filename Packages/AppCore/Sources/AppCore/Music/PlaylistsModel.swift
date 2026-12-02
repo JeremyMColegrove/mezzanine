@@ -142,8 +142,11 @@ public final class PlaylistsModel {
         await fetch(id)
     }
 
-    private func fetch(_ id: PlaylistID) async {
-        guard !refreshing.contains(id) else { return }
+    /// Fetches the entries and shows them when no edit is on its way. Returns them (nil when it
+    /// couldn't, or a fetch was already running).
+    @discardableResult
+    private func fetch(_ id: PlaylistID) async -> [PlaylistEntry]? {
+        guard !refreshing.contains(id) else { return nil }
         refreshing.insert(id)
         defer { refreshing.remove(id) }
         do {
@@ -154,6 +157,7 @@ public final class PlaylistsModel {
                 publish(id)
             }
             await reloadLists()
+            return fetched
         } catch MediaError.notFound {
             forget(id)
             await reloadLists()
@@ -162,6 +166,7 @@ public final class PlaylistsModel {
             if states[id] == nil { alert = .forError(error, serverName: nil) }
             Self.logger.info("Couldn't fetch a playlist: \(String(describing: error), privacy: .public)")
         }
+        return nil
     }
 
     /// The playlists `items` can go in (same server, right kind, not smart), most recently
@@ -427,7 +432,11 @@ public final class PlaylistsModel {
                 let fresh = try await Self.fetchEntries(of: id, from: backend)
                 link(optimistic, to: fresh, previous: base, in: id)
                 base = fresh
-                confirmed[id] = result.playlist
+                // Keep the picture shown: Plex moves the mosaic's URL on every add, which would
+                // reload the cover. The next sync brings the new mosaic.
+                var updated = result.playlist
+                updated.image = confirmed[id]?.image ?? updated.image
+                confirmed[id] = updated
                 if announces { notice = addNotice(result, title: playlist.title, id: id) }
             case let .remove(ids):
                 let real = ids.compactMap { confirmedID($0, in: id) }
@@ -446,9 +455,11 @@ public final class PlaylistsModel {
             states[id]?.base = base
             drop(token, in: id)
         } catch MediaError.notFound {
-            // The playlist is gone (deleted elsewhere), or an entry is: fetch what's there.
+            // The playlist is gone (deleted elsewhere), or an entry is: start again from what's
+            // there. This edit is still running, so `fetch` won't take the entries itself; no
+            // other send runs meanwhile, so they can be the base the edits after this one apply to.
+            if let fresh = await fetch(id) { states[id]?.base = fresh }
             drop(token, in: id)
-            await fetch(id)
             if self.playlist(id) == nil { alert = AlertContent(title: "Playlist Deleted", message: "This playlist is no longer on the server.") }
         } catch {
             drop(token, in: id)

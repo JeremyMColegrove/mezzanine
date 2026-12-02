@@ -131,7 +131,7 @@ extension VideoSurface: NSViewRepresentable {
         update(view)
     }
 
-    private func update(_ view: HostView) {
+    @MainActor private func update(_ view: HostView) {
         view.attached = attached
         view.standbyAttached = standbyAttached
         view.setLayers(main: layer, standby: standbyLayer)
@@ -224,7 +224,7 @@ extension VideoSurface: UIViewRepresentable {
         update(view)
     }
 
-    private func update(_ view: HostView) {
+    @MainActor private func update(_ view: HostView) {
         view.attached = attached
         view.standbyAttached = standbyAttached
         view.setLayers(main: layer, standby: standbyLayer)

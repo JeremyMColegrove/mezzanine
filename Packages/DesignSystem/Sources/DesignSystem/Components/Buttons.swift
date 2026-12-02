@@ -164,7 +164,11 @@ private struct ActionLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: metrics.headlineSize * 0.45) {
             configuration.icon
+            // The text itself at its full width: the system's glass style can lay the label out
+            // narrower than the button measured it (the button fixed at its ideal width still
+            // showed "Go to Albu…"), so the button's own size isn't enough.
             configuration.title
+                .fixedSize(horizontal: true, vertical: false)
         }
     }
 }

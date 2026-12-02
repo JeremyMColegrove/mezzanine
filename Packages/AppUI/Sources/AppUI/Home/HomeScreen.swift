@@ -23,7 +23,8 @@ struct HomeScreen: View {
             ScrollView(.vertical) {
                 LazyVStack(alignment: .leading, spacing: metrics.rowSpacing) {
                     if !model.hasLoaded {
-                        HomeSkeleton(heroHeight: heroHeight)
+                        HomeSkeleton(heroHeight: metrics.layout == .compact ? heroHeight
+                                     : pageTopInset + metrics.pageHeaderTop + (metrics.layout == .tv ? 440 : 280))
                     } else if !model.featured.isEmpty {
                         HeroCarousel(items: model.featured, height: heroHeight)
                     } else {
@@ -88,6 +89,9 @@ private struct HeroCarousel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.pageTopInset) private var pageTopInset
+    /// The tallest featured title's details so far (wide layouts): the hero keeps that height, so
+    /// the rows under it never move as it pages; a shorter title's sit at the bottom.
+    @State private var tallest: CGFloat = 0
 
     enum HeroButton: Hashable { case play, info }
 
@@ -129,11 +133,14 @@ private struct HeroCarousel: View {
             }
             .padding(.horizontal, metrics.screenMargin)
             .padding(.bottom, metrics.rowSpacing * 0.5)
-            // Never under the top bar: a short window grows the hero instead.
-            .padding(.top, pageTopInset)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tallest = max(tallest, $0) }
+            // Wide: a fixed distance below the top bar, as on album and playlist pages, not a share
+            // of the screen (owner, 2026-12-01). iPhone: never under the top bar; the hero is a
+            // share of the screen.
+            .padding(.top, pageTopInset + (metrics.layout == .compact ? 0 : metrics.pageHeaderTop))
             .frame(maxWidth: .infinity, alignment: metrics.layout == .compact ? .center : .leading)
         }
-        .frame(minHeight: height)
+        .frame(minHeight: metrics.layout == .compact ? height : pageTopInset + metrics.pageHeaderTop + tallest)
         .frame(maxWidth: .infinity)
         .clipped()
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.heroCrossfade, value: index)
@@ -151,7 +158,7 @@ private struct HeroCarousel: View {
                 index = (index + 1) % items.count
             }
         }
-        .onChange(of: items.map(\.id)) { index = 0 }
+        .onChange(of: items.map(\.id)) { index = 0; tallest = 0 }
         // The next title's pictures load while this one shows, so the crossfade has them.
         .task(id: index) { library.prefetchHero(items[(index + 1) % items.count], metrics: metrics) }
     }

@@ -17,10 +17,10 @@ struct PlayerChrome: View {
     let activity: () -> Void
     let openPanel: (PlayerPanel.Tab) -> Void
     let leaveOptions: () -> Void
-    @State private var showsSync = false
     @Environment(\.metrics) private var metrics
 
     var body: some View {
+
         ZStack {
             if isMini {
                 // Picture in Picture: a soft dim and the three transport buttons, nothing else.
@@ -92,9 +92,14 @@ struct PlayerChrome: View {
                 TVTrackButtons(model: model, focus: focus, leave: leaveOptions)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 #endif
-                Scrubber(model: model, scrub: scrub, activity: activity)
-                TVTimesRow(model: model)
-                Label("Swipe up for subtitles, audio, quality and sleep timer, down for info", systemImage: "chevron.up.chevron.down")
+                // The timeline and clock tick in hosts of their own (`IsolatedLayer`): the menus just
+                // above must not be re-synced by every tick.
+                IsolatedLayer { Scrubber(model: model, scrub: scrub, activity: activity).foregroundStyle(Palette.text) }
+                IsolatedLayer { TVTimesRow(model: model).foregroundStyle(Palette.text) }
+                Label(model.item?.type == .episode
+                      ? "Swipe up for subtitles, audio, quality and sleep timer, down for info, episodes and timing"
+                      : "Swipe up for subtitles, audio, quality and sleep timer, down for info and timing",
+                      systemImage: "chevron.up.chevron.down")
                     .font(.system(size: metrics.captionSize - 3))
                     .foregroundStyle(Palette.textTertiary)
             }
@@ -104,12 +109,15 @@ struct PlayerChrome: View {
             .background(LinearGradient(colors: [.clear, Palette.videoBackground.opacity(0.75)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
         case .regular:
             VStack(spacing: 14) {
-                HStack(spacing: 14) {
-                    PositionText(model: model, kind: .elapsed).fontWeight(.semibold)
-                    Scrubber(model: model, scrub: scrub, activity: activity)
-                    PositionText(model: model, kind: .remaining).fontWeight(.semibold)
+                IsolatedLayer {
+                    HStack(spacing: 14) {
+                        PositionText(model: model, kind: .elapsed).fontWeight(.semibold)
+                        Scrubber(model: model, scrub: scrub, activity: activity)
+                        PositionText(model: model, kind: .remaining).fontWeight(.semibold)
+                    }
+                    .font(.system(size: metrics.captionSize).monospacedDigit())
+                    .foregroundStyle(Palette.text)
                 }
-                .font(.system(size: metrics.captionSize).monospacedDigit())
                 HStack(spacing: 12) {
                     GlassGroup(spacing: 12) {
                         HStack(spacing: 12) { transportButtons }
@@ -135,13 +143,16 @@ struct PlayerChrome: View {
                         HStack(spacing: 10) { optionButtons }
                     }
                 }
-                Scrubber(model: model, scrub: scrub, activity: activity)
-                HStack {
-                    PositionText(model: model, kind: .elapsed)
-                    Spacer()
-                    PositionText(model: model, kind: .remaining)
+                IsolatedLayer { Scrubber(model: model, scrub: scrub, activity: activity).foregroundStyle(Palette.text) }
+                IsolatedLayer {
+                    HStack {
+                        PositionText(model: model, kind: .elapsed)
+                        Spacer()
+                        PositionText(model: model, kind: .remaining)
+                    }
+                    .font(.system(size: metrics.captionSize, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(Palette.text)
                 }
-                .font(.system(size: metrics.captionSize, weight: .semibold).monospacedDigit())
             }
             .padding(.horizontal, metrics.screenMargin)
             .padding(.bottom, metrics.screenMarginVertical)
@@ -152,10 +163,14 @@ struct PlayerChrome: View {
 
     /// Chapter and "Ends at", one quiet line.
     private var detailsText: some View {
-        PositionText(model: model, kind: .details)
-            .font(.system(size: metrics.captionSize, weight: .medium).monospacedDigit())
-            .foregroundStyle(Palette.text)
-            .lineLimit(1)
+        IsolatedLayer {
+            PositionText(model: model, kind: .details)
+                .font(.system(size: metrics.captionSize, weight: .medium).monospacedDigit())
+                .foregroundStyle(Palette.text)
+                .lineLimit(1)
+                // All the width there is, decided once: the line changes length as it plays.
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     @ViewBuilder
@@ -175,21 +190,17 @@ struct PlayerChrome: View {
 
     @ViewBuilder
     private var optionButtons: some View {
-        if model.item?.type == .episode {
-            Button { openPanel(.episodes) } label: { GlassIcon("Episodes", systemImage: "rectangle.stack") }
-                .glassIconButton()
-                .help("Episodes (↓)")
+        // The Info panel (and Episodes, for a show), with subtitle timing and audio delay.
+        Button { openPanel(model.item?.type == .episode ? .episodes : .info) } label: {
+            GlassIcon(model.item?.type == .episode ? "Info and Episodes" : "Info", systemImage: "rectangle.stack")
         }
+        .glassIconButton()
+        .help(model.item?.type == .episode ? "Info and Episodes (↓)" : "Info (↓)")
         TracksMenu(model: model)
+        if !model.qualityOptions.isEmpty {
+            QualityMenu(model: model)
+        }
         SleepTimerMenu(model: model)
-        // Apple TV never shows these buttons (the panel has the same choices).
-        #if !os(tvOS)
-        PlaybackOptionsMenu(model: model, showsSync: $showsSync)
-            .popover(isPresented: $showsSync, arrowEdge: .top) {
-                SyncAdjustView(model: model)
-                    .presentationCompactAdaptation(.popover)
-            }
-        #endif
         Button { model.showsStats.toggle() } label: {
             GlassIcon(model.showsStats ? "Hide stats" : "Show stats", systemImage: model.showsStats ? "info.circle.fill" : "info.circle")
         }

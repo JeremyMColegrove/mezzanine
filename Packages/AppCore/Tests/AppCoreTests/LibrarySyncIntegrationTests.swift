@@ -65,4 +65,9 @@ enum LiveSync {
         return nil
         #endif
     }()
+
+    /// Streaming the owner's movies from the server (on-screen windows, minutes, the network) is
+    /// opt-in: `PLEX_TEST_PLAYBACK=1`. The suite instead plays half-second clips cut from the same
+    /// files, offline and offscreen (PlaybackKit's `ServerClipTests`; `ServerClipRecorder` makes them).
+    static var playback: Bool { session != nil && ProcessInfo.processInfo.environment["PLEX_TEST_PLAYBACK"] == "1" }
 }

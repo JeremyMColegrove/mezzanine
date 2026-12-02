@@ -9,21 +9,16 @@ import SwiftUI
 ///
 /// Input — Mac: space play/pause, ←/→ 10 s (⇧ 60 s), `s`/`a` cycle subtitles/audio, `f` full
 /// screen, `i` stats, `d` diagnostics (Debug), Esc leaves full screen, then the player.
-/// Apple TV: click or play/pause toggles; left/right clicks skip 10 s (paused: move the scrub head
+/// Apple TV: a click shows the controls, then toggles; play/pause always toggles; left/right clicks skip 10 s (paused: move the scrub head
 /// 10 s); a swipe (playing or paused) scrubs freely with thumbnails, faster the faster the swipe,
 /// and glides on after the finger lifts until a touch catches it (click to jump there, Back to
 /// cancel); swipe up (controls showing) for the Subtitles, Audio and Quality
-/// buttons, whose system menus open beside them (timing and delay adjust in place there); swipe
-/// down for the Info / Episodes panel; Back leaves the buttons, closes the panel or hides the controls, then the player. iPhone: tap shows the controls; drag to scrub.
+/// buttons, whose system menus open beside them; swipe down for the Info / Episodes panel
+/// (subtitle timing and audio delay are there, on every device); Back leaves the buttons, closes the panel or hides the controls, then the player (a normal double Back stops there; a snap one leaves). iPhone: tap shows the controls; drag to scrub.
 struct PlayerScreen: View {
     @Bindable var model: PlayerModel
-    @State private var chromeVisible = true
-    /// Apple TV: Back hid the controls while paused (they otherwise always show when paused).
-    /// Any input brings them back.
-    @State private var chromeDismissed = false
-    /// Hides the controls after a while without input. Not view state: restarting it (every focus
-    /// move, every mouse move) must not redraw the player.
-    @State private var idle = IdleTimer()
+    /// Whether the controls show (the rules shared with Now Playing: idle hiding, Back, holds).
+    @State private var controls = PlayerControls(hideDelay: nil)
     /// The current title has played at least once (its first start hides the controls sooner).
     @State private var hasStarted = false
     @State private var scrub = ScrubPosition()
@@ -36,24 +31,48 @@ struct PlayerScreen: View {
     /// The surface then can't take focus, so up from the buttons stays there; it's what the focus
     /// engine picked before, since the surface covers the screen.
     @State private var inOptions = false
+    /// The subtitle timing or audio delay popup is open (the controls put away under it).
+    @State private var sync: SyncKind?
+    /// The value chosen in it, applied only by Done.
+    @State private var syncDraft: Double = 0
+    /// The panel is back from the sync popup: it opens on Timing, focus on the button used.
+    @State private var panelReturn: SyncKind?
     /// Apple TV: a scrub still gliding after the finger left the remote.
     @State private var glide: Task<Void, Never>?
     /// When a scrub was last committed: one click can arrive twice (SwiftUI's tap and the
     /// remote's own select), and the second must not pause again.
     @State private var lastCommit = Date.distantPast
     @Environment(\.metrics) private var metrics
+    @Environment(LibraryModel.self) private var library
     /// VoiceOver on: the controls never hide by themselves (they would vanish mid-reading).
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
-    enum PlayerFocus: Hashable { case surface, prompt, subtitles, audio, quality, sleep, earlier, later }
+    enum PlayerFocus: Hashable {
+        case surface, prompt, subtitles, audio, quality, sleep,
+             syncEarlier, syncLater, syncReset, syncDone
+
+        /// One of the controls (the option buttons and the sync popup opened from them): focus landing
+        /// here is input.
+        var isControl: Bool { self != .surface && self != .prompt }
+        /// A click here opens a system menu.
+        var opensMenu: Bool { [.subtitles, .audio, .quality, .sleep].contains(self) }
+    }
 
     /// Below either size the window shows the Picture in Picture-style controls only.
-    static let miniWidth: CGFloat = 520
-    static let miniHeight: CGFloat = 340
-    /// How long the controls stay up once a title first starts playing (capped by the setting).
+    nonisolated static let miniWidth: CGFloat = 520
+    nonisolated static let miniHeight: CGFloat = 340
+    /// The sync popup's buttons take focus (the remote moves between them); elsewhere they're
+    /// clicked or tapped and the video keeps focus.
+    #if os(tvOS)
+    static let popupTakesFocus = true
+    #else
+    static let popupTakesFocus = false
+    #endif
+        /// How long the controls stay up once a title first starts playing (capped by the setting).
     static let startHideDelay: Duration = .seconds(1)
 
     var body: some View {
+
         ZStack {
             Palette.videoBackground.ignoresSafeArea()
             VideoSurface(layer: model.videoLayer, standbyLayer: model.standbyVideoLayer,
@@ -69,13 +88,17 @@ struct PlayerScreen: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
             RemoteSwipeInput(shouldPan: canScrubBySwipe, pan: remotePan,
-                             touchDown: { glide?.cancel() }, arrow: remoteArrow, select: remoteSelect)
+                             touchDown: { glide?.cancel() }, arrow: remoteArrow, select: remoteSelect,
+                             back: { controls.hold(.menu, false) })
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
                 .task(id: scrub.isActive) { await dropAbandonedScrub() }
             #endif
 
-            PlayerSubtitles(model: model, controlsVisible: chromeVisible && panel == nil)
+            // Subtitles change with every cue: in a host of their own, like the clock (`IsolatedLayer`).
+            IsolatedLayer { PlayerSubtitles(model: model, controlsVisible: chromeShown) }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             if model.hidesPicture {
                 Palette.videoBackground.ignoresSafeArea().allowsHitTesting(false)
             }
@@ -107,18 +130,39 @@ struct PlayerScreen: View {
             if chromeShown {
                 // Not `.equatable()`: the system's focused look on tvOS (the white glass button)
                 // needs the chrome to update with the focus (tried and reverted, owner 2026-11-29).
-                PlayerChrome(model: model, scrub: scrub, isMini: isMini, focus: $focus, activity: noteActivity, openPanel: { panel = $0 }, leaveOptions: leaveOptions)
+                PlayerChrome(model: model, scrub: scrub, isMini: isMini, focus: $focus, activity: controls.input, openPanel: { panel = $0 },
+                             leaveOptions: leaveOptions)
                     .transition(.opacity)
             }
 
             // Above the chrome, so Skip Intro is clickable where it overlaps the controls' shade.
-            if panel == nil && !isMini {
+            // Not under the sync popup: left, right or down there must not reach a Skip prompt.
+            if panel == nil && sync == nil && !isMini {
                 PlayerPrompts(model: model, chromeVisible: chromeShown, focus: $focus)
             }
 
-            if let tab = panel {
-                PlayerPanel(model: model, tab: Binding(get: { tab }, set: { panel = $0 }), close: closePanel)
+            // Its own layer at the top of the picture, the controls put away under it (`chromeShown`)
+            // so the subtitles show where they play. The same on every device.
+            if let sync, !model.isFailed {
+                SyncPopup(model: model, kind: sync, draft: $syncDraft, focus: $focus,
+                          done: { closeSync(apply: true) }, cancel: { closeSync(apply: false) })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, PlatformActions.windowTopInset + metrics.screenMarginVertical)
+                    .padding(.horizontal, metrics.screenMargin)
                     .transition(.move(edge: .top).combined(with: .opacity))
+            }
+
+            // In a host of its own, fenced off from this screen (`IsolatedLayer` with a key): while a
+            // title loads this screen updates many times (buffering, phase, the spinner), and the
+            // panel's tabs and pages flickered with it. It's handed over again only when its page
+            // or focus return changes; the rest it reads from the model itself.
+            if let tab = panel {
+                IsolatedLayer(key: PanelKey(tab: tab, returningFrom: panelReturn, model: ObjectIdentifier(model))) {
+                    PlayerPanel(model: model, tab: Binding(get: { panel ?? tab }, set: { panel = $0 }), close: closePanel,
+                                adjust: { kind in panel = nil; openSync(kind) }, returningFrom: panelReturn)
+                        .environment(library)
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
 
             // Leaving: the picture and controls fade to black (the TV changes mode under it on
@@ -137,21 +181,22 @@ struct PlayerScreen: View {
             isMini = mini
             if mini { panel = nil }
         }
-        .animation(Motion.chromeFade, value: chromeVisible)
+        .animation(Motion.chromeFade, value: controls.isShown)
         .animation(.easeInOut(duration: 0.25), value: panel)
+        .animation(.easeInOut(duration: 0.25), value: sync)
         .animation(.easeIn(duration: 0.35), value: model.isClosing)   // PlayerModel.closeFade
         .onAppear {
             AppLog.signposter.emitEvent("Player screen appeared")
             focus = .surface
         }
         #if os(macOS)
-        .onContinuousHover { _ in noteActivity() }
-        // The window's buttons come and go with the controls, never over the picture alone.
-        .toolbar(chromeVisible ? .automatic : .hidden, for: .windowToolbar)
+        .onContinuousHover { _ in controls.input() }
+        // The window's toolbar (with its buttons) stays hidden while the player is up: the shell
+        // hides it, since it would bring the tabs back (owner, 2026-12-01).
         #endif
         #if os(iOS)
-        .statusBarHidden(!chromeVisible)
-        .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
+        .statusBarHidden(!controls.isShown)
+        .persistentSystemOverlays(controls.isShown ? .automatic : .hidden)
         #endif
         .onChange(of: model.subtitleStyle) { model.subtitleStyleChanged() }
         #if os(tvOS)
@@ -159,56 +204,63 @@ struct PlayerScreen: View {
         // never fall through to Home's first page, where the system would close the app. The
         // surface, buttons and panel handle it first.
         .onExitCommand(perform: exit)
-        // Moving between the surface and the buttons counts as activity (restarts the idle timer).
-        .onChange(of: focus) { old, new in
-            let tracks: Set<PlayerFocus?> = [.subtitles, .audio, .quality, .sleep, .earlier, .later]
-            if tracks.contains(old) || tracks.contains(new) { noteActivity() }
-            // Out of the buttons some other way (up to a Skip prompt, say): the surface is back.
-            if new == .surface || new == .prompt { inOptions = false }
-        }
+        // Out of the buttons (the controls hid, or up to a Skip prompt): the surface is back.
+        .onChange(of: focus) { _, new in if new == .surface || new == .prompt { inOptions = false } }
         #endif
+        // Focus on a button is input; the controls hide even then, never under an open menu.
+        .controlsFocus(controls, focus: $focus, surface: .surface) { $0.isControl }
         .task(id: model.isBuffering) {
             // Opening shows the spinner at once; a stall only once it lasts (not a resume's blip).
             guard model.isBuffering else { return showsSpinner = false }
             if !model.isOpening { try? await Task.sleep(for: PlayerModel.spinnerDelay) }
             if !Task.isCancelled, model.isBuffering { showsSpinner = true }
         }
-        .onAppear { idle.restart(after: model.controlsHideDelay, hideIdleChrome) }
-        .onDisappear { idle.cancel() }
-        // The timer started on appear may run out while the title is still opening (not playing,
-        // so nothing hides and nothing re-arms it). Re-arm it whenever playback starts: quickly the
-        // first time a title starts, so the picture comes up clear; the usual delay after a resume.
+        // VoiceOver on: the controls never hide by themselves (they would vanish mid-reading).
+        .onChange(of: voiceOver, initial: true) {
+            controls.hideDelay = model.hidesIdleControls && !voiceOver ? model.controlsHideDelay : nil
+        }
+        .onChange(of: panel != nil, initial: true) {
+            controls.hold(.panel, $1)
+            // However it closed, it opens fresh next time (on its tabs).
+            if !$1 { panelReturn = nil }
+        }
+        .onChange(of: scrub.isActive, initial: true) { controls.hold(.scrubbing, $1) }
+        .onChange(of: model.isClosing) { if model.isClosing { controls.leave() } }
+        .onDisappear { controls.stop() }
+        // Quickly the first time a title starts, so the picture comes up clear; the usual delay
+        // after a resume.
         .onChange(of: model.isOpening) { if model.isOpening { hasStarted = false } }
-        .onChange(of: model.isPlaying) {
-            guard model.isPlaying else { return }
-            let delay = hasStarted ? model.controlsHideDelay : min(model.controlsHideDelay, Self.startHideDelay)
-            hasStarted = true
-            idle.restart(after: delay, hideIdleChrome)
+        .onChange(of: model.isPlaying, initial: true) {
+            controls.setPlaying(model.isPlaying, hideSooner: hasStarted ? nil : Self.startHideDelay)
+            if model.isPlaying { hasStarted = true }
         }
     }
 
-    /// The controls' idle time is up.
-    private func hideIdleChrome() {
-        guard model.isPlaying, panel == nil, !scrub.isActive, model.hidesIdleControls, !voiceOver else { return }
-        #if os(tvOS)
-        // Never while the option buttons (or a menu, or the sync control) have focus: hiding
-        // them would take the menu away mid-choice.
-        guard focus == .surface || focus == .prompt else { return }
-        #endif
-        chromeVisible = false
-        PlatformActions.hidePointer()
+    /// What the panel's host is handed over again for (`IsolatedLayer`).
+    private struct PanelKey: Hashable {
+        let tab: PlayerPanel.Tab
+        let returningFrom: SyncKind?
+        let model: ObjectIdentifier
     }
 
     private var chromeShown: Bool {
-        (chromeVisible || (!model.isPlaying && !chromeDismissed) || scrub.isActive) && panel == nil && !model.isFailed
+        controls.isShown && panel == nil && sync == nil && !model.isFailed
     }
 
     private var inputLayer: some View {
         Color.clear
             .contentShape(Rectangle())
             .ignoresSafeArea()
+            #if !os(tvOS)
+            // Apple TV: the click comes through `remoteSelect` only (one path, whatever SwiftUI
+            // thinks has focus).
             .onTapGesture { surfaceTapped() }
-            .focusable(panel == nil && !inOptions)
+            #endif
+            // Not while focus is in the option buttons (up from them must stay there), except once
+            // the controls hide: then the buttons are gone and the video takes focus back.
+            // Nor under the sync popup where focus moves into it (Apple TV); on the Mac the video
+            // keeps focus there, for the keys.
+            .focusable(panel == nil && (sync == nil || !Self.popupTakesFocus) && (!inOptions || !controls.isShown))
             .focusEffectDisabled()
             .focused($focus, equals: .surface)
             // VoiceOver and Voice Control: the picture is one element named after the title, its
@@ -217,55 +269,86 @@ struct PlayerScreen: View {
             .accessibilityLabel(model.subtitle.map { "\(model.title), \($0)" } ?? model.title)
             .accessibilityValue(model.isPlaying ? "Playing" : "Paused")
             .accessibilityHint("Video")
-            .accessibilityAction { noteActivity(); model.togglePlayPause() }
-            .accessibilityAction(named: model.isPlaying ? "Pause" : "Play") { noteActivity(); model.togglePlayPause() }
-            .accessibilityAction(named: "Back 10 seconds") { noteActivity(); model.seek(by: -10) }
-            .accessibilityAction(named: "Forward 10 seconds") { noteActivity(); model.seek(by: 10) }
+            .accessibilityAction { controls.input(); model.togglePlayPause() }
+            .accessibilityAction(named: model.isPlaying ? "Pause" : "Play") { controls.input(); model.togglePlayPause() }
+            .accessibilityAction(named: "Back 10 seconds") { controls.input(); model.seek(by: -10) }
+            .accessibilityAction(named: "Forward 10 seconds") { controls.input(); model.seek(by: 10) }
             .accessibilityAction(named: "Close player") { model.close() }
             #if os(tvOS)
             .onMoveCommand(perform: move)
-            .onPlayPauseCommand { noteActivity(); model.togglePlayPause() }
+            .onPlayPauseCommand { controls.input(); model.togglePlayPause() }
             .onExitCommand(perform: exit)
             #else
-            .onKeyPress(keys: [.space, .leftArrow, .rightArrow, .escape, .downArrow, .upArrow]) { press in handle(press) }
+            .onKeyPress(keys: [.space, .leftArrow, .rightArrow, .escape, .downArrow, .upArrow, .return]) { press in handle(press) }
             .onKeyPress(characters: CharacterSet(charactersIn: "safidSAFID")) { press in handle(press) }
             #endif
     }
 
     // MARK: Input
 
-    /// Restarts the idle timer and shows the controls. Changes no view state unless the controls
-    /// were hidden: it runs on every focus move and (Mac) mouse move.
-    private func noteActivity() {
-        idle.restart(after: model.controlsHideDelay, hideIdleChrome)
-        if chromeDismissed { chromeDismissed = false }
-        if !chromeVisible { chromeVisible = true }
-    }
-
     private func surfaceTapped() {
         if Date().timeIntervalSince(lastCommit) < 0.5 { return }
+        if sync != nil { return closeSync(apply: false) }
         if panel != nil { return closePanel() }
         if let time = scrub.time { return commitScrub(time) }
         #if os(iOS)
         // Touch: the first tap shows the controls; tapping again hides them.
-        if chromeVisible { chromeVisible = false } else { noteActivity() }
+        if controls.isShown { controls.hide() } else { controls.input() }
         #else
-        noteActivity()
+        controls.input()
         model.togglePlayPause()
         #endif
     }
 
     /// From the option buttons back to the video (the surface takes focus again in the same update).
     private func leaveOptions() {
+        controls.backHandled()
         inOptions = false
         focus = .surface
-        noteActivity()
+        controls.input()
+    }
+
+    /// The timing or delay popup opens over the picture, the controls put away under it; the popup
+    /// holds them "shown" (`Hold.popup`), so nothing hides it or takes focus from it while the
+    /// video plays.
+    private func openSync(_ kind: SyncKind) {
+        controls.hold(.popup, true)
+        syncDraft = kind.value(model)
+        sync = kind
+        #if os(tvOS)
+        // On +, once the popup is there (the next update). The Mac keeps focus on the video, whose
+        // arrow keys then step the value.
+        Task { focus = .syncLater }
+        #endif
+    }
+
+    /// One step back: to the panel's Timing page, on the button it was opened from (Back there
+    /// then closes the panel). Done applies the value chosen first; the subtitles show below the
+    /// panel, so the change can be seen.
+    private func closeSync(apply: Bool) {
+        guard let kind = sync else { return }
+        if apply, syncDraft != kind.value(model) { kind.set(syncDraft, on: model) }
+        controls.backHandled()
+        inOptions = false
+        panelReturn = kind
+        sync = nil
+        panel = .timing
+        controls.hold(.popup, false)
+        controls.input()
+        #if os(tvOS)
+        // The panel's own focus takes over (the surface isn't focusable under it).
+        focus = nil
+        #else
+        // The video keeps focus for the keys (Esc closes the panel).
+        focus = .surface
+        #endif
     }
 
     private func closePanel() {
+        controls.backHandled()
         panel = nil
         focus = .surface
-        noteActivity()
+        controls.input()
     }
 
     private func commitScrub(_ time: TimeInterval) {
@@ -275,15 +358,15 @@ struct PlayerScreen: View {
         model.seek(to: time)
         Task { scrub.move(to: nil) }
         if !model.isPlaying { model.togglePlayPause() }
-        noteActivity()
+        controls.input()
     }
 
     #if os(tvOS)
     private func move(_ direction: MoveCommandDirection) {
         let wasShown = chromeShown
-        noteActivity()
-        // The panel has its own focus; the video never seeks behind it.
-        guard panel == nil else { return }
+        controls.input()
+        // The panel and popup have their own focus; the video never seeks behind them.
+        guard panel == nil, sync == nil else { return }
         switch direction {
         case .left, .right:
             // Nothing here: a swipe arrives as one of these too, and must not jump 10 s. Clicks come
@@ -304,26 +387,31 @@ struct PlayerScreen: View {
         }
     }
 
+    /// Back: the panel or a scrub, then the controls, then the player; a normal double Back never
+    /// leaves, a snap one does (`PlayerControls.back`). An error has nothing to put away.
     private func exit() {
-        if panel != nil { return closePanel() }
-        if scrub.isActive { glide?.cancel(); scrub.move(to: nil); return }
-        // Controls showing: Back hides them; with nothing showing, it leaves the player.
-        if chromeShown {
-            chromeVisible = false
-            chromeDismissed = true
-            focus = .surface
-            return
+        if model.isFailed { return model.close() }
+        let leaves = controls.back {
+            if sync != nil { closeSync(apply: false); return true }
+            if panel != nil { closePanel(); return true }
+            if scrub.isActive { glide?.cancel(); scrub.move(to: nil); return true }
+            return false
         }
-        model.close()
+        if leaves { model.close() }
     }
     /// Remote input acts on the video only while it has focus (not the panel, buttons or a prompt).
-    private var surfaceHasFocus: Bool { panel == nil && focus == .surface && !model.isFailed }
+    /// The remote's clicks and swipes are the video's: nothing else of ours has focus (not the
+    /// panel, a button, a menu opened from one, a prompt or an error). Focus may be nowhere for a
+    /// moment as the controls hide; the remote still acts on the video then.
+    private var surfaceHasFocus: Bool {
+        panel == nil && sync == nil && !model.isFailed && (focus == .surface || (focus == nil && !inOptions))
+    }
 
     /// A left or right click: 10 s.
     private func remoteArrow(_ direction: Int) {
         guard surfaceHasFocus else { return }
         glide?.cancel()
-        noteActivity()
+        controls.input()
         let step: TimeInterval = direction < 0 ? -10 : 10
         if model.isPlaying && !scrub.isActive {
             model.seek(by: step)
@@ -338,10 +426,19 @@ struct PlayerScreen: View {
         surfaceHasFocus && model.duration > 0
     }
 
-    /// A click while scrubbing jumps there (SwiftUI's tap does the same; `commitScrub` takes the first).
+    /// A click in the middle: while scrubbing, jumps there; with the controls hidden, only shows
+    /// them (owner, 2026-12-01); with them showing, plays or pauses. (Play/pause on the remote
+    /// always plays or pauses.) The only path for the click: a recognizer on the window sees it
+    /// whatever has focus, where SwiftUI's tap on the video needed the video to hold focus.
+    ///
+    /// It also tells when a menu is open (focus doesn't, reliably): a click on Subtitles, Audio,
+    /// Quality or Sleep Timer opens one; the next click (a choice) or Back closes it.
     private func remoteSelect() {
-        guard surfaceHasFocus, let time = scrub.time else { return }
-        commitScrub(time)
+        if controls.isHeld(.menu) { return controls.hold(.menu, false) }
+        if focus?.opensMenu == true { return controls.hold(.menu, true) }
+        guard surfaceHasFocus else { return }
+        if let time = scrub.time { return commitScrub(time) }
+        if controls.click() { model.togglePlayPause() }
     }
 
     private func remotePan(_ event: RemoteSwipeInput.Pan) {
@@ -350,7 +447,7 @@ struct PlayerScreen: View {
             // Only a finger that moves scrubs (`moveScrub` starts at the position): a thumb resting
             // on the remote would otherwise freeze the times at that moment while the film plays on.
             glide?.cancel()
-            noteActivity()
+            controls.input()
         case let .changed(dx, velocity):
             moveScrub(by: scrubSeconds(points: dx, speed: abs(velocity)))
         case let .ended(velocity):
@@ -411,8 +508,21 @@ struct PlayerScreen: View {
     }
     #else
     private func handle(_ press: KeyPress) -> KeyPress.Result {
-        noteActivity()
+        controls.input()
         let seekStep: TimeInterval = press.modifiers.contains(.shift) ? 60 : 10
+        // The sync popup: the arrows step its value, Return applies it (Done), Esc closes it
+        // without a change; space still plays or pauses.
+        if let sync {
+            switch press.key {
+            case .space: model.togglePlayPause()
+            case .leftArrow: syncDraft = sync.stepped(syncDraft, -1)
+            case .rightArrow: syncDraft = sync.stepped(syncDraft, 1)
+            case .return: closeSync(apply: true)
+            case .escape: closeSync(apply: false)
+            default: return .ignored
+            }
+            return .handled
+        }
         switch press.key {
         case .space: model.togglePlayPause()
         case .leftArrow: model.seek(by: -seekStep)
@@ -457,24 +567,4 @@ struct PlayerScreen: View {
 
 extension PlayerModel {
     var isFailed: Bool { if case .failed = phase { true } else { false } }
-}
-
-
-/// Runs `fire` once after `delay`, unless restarted or cancelled first.
-@MainActor
-final class IdleTimer {
-    private var task: Task<Void, Never>?
-
-    func restart(after delay: Duration, _ fire: @escaping @MainActor () -> Void) {
-        task?.cancel()
-        task = Task {
-            try? await Task.sleep(for: delay)
-            if !Task.isCancelled { fire() }
-        }
-    }
-
-    func cancel() {
-        task?.cancel()
-        task = nil
-    }
 }

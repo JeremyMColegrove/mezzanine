@@ -13,6 +13,8 @@ struct AlbumHeader: View {
     let item: MediaItem
     /// The status bar's height on iPhone (the page runs up under it).
     let topSafeInset: CGFloat
+    /// Focus starts on Play, not the first song.
+    var playFocus: FocusState<Bool>.Binding?
     @Environment(\.metrics) private var metrics
     @Environment(\.pageTopInset) private var pageTopInset
 
@@ -23,25 +25,25 @@ struct AlbumHeader: View {
                     cover(size: 260)
                         .padding(.bottom, metrics.bodySize * 0.4)
                     titleBlock(alignment: .center)
-                    MusicActions(item: item)
+                    MusicActions(item: item, playFocus: playFocus)
                         .padding(.top, metrics.bodySize * 0.4)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, metrics.screenMargin)
-                .padding(.top, topSafeInset + 52)
+                .padding(.top, topSafeInset + metrics.pageHeaderTop)
             } else {
                 HStack(alignment: .bottom, spacing: metrics.cardSpacing * 1.6) {
                     cover(size: metrics.layout == .tv ? 380 : 232)
                     VStack(alignment: .leading, spacing: metrics.bodySize * 0.55) {
                         titleBlock(alignment: .leading)
-                        MusicActions(item: item)
+                        MusicActions(item: item, playFocus: playFocus)
                             .padding(.top, metrics.bodySize * 0.5)
                     }
                     .frame(maxWidth: metrics.heroTextWidth, alignment: .leading)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, metrics.screenMargin)
-                .padding(.top, pageTopInset + metrics.screenMarginVertical)
+                .padding(.top, pageTopInset + metrics.pageHeaderTop)
             }
         }
         .padding(.bottom, metrics.bodySize * 0.5)
@@ -73,16 +75,9 @@ struct AlbumHeader: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
+            // Plain text, not a link: nothing in the header but its buttons takes focus.
             if let artist = item.parentTitle, !artist.isEmpty {
-                if let artistID = item.parentID {
-                    RouteLink(.item(artistID)) {
-                        Text(artist).textRole(.headline).foregroundStyle(Palette.accent).lineLimit(1)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Opens the artist")
-                } else {
-                    Text(artist).textRole(.headline).foregroundStyle(Palette.accent).lineLimit(1)
-                }
+                Text(artist).textRole(.headline).foregroundStyle(Palette.accent).lineLimit(1)
             }
             MetadataLine(metadata)
             if let error = model.loadError {
@@ -151,12 +146,14 @@ struct AlbumList: View {
     let item: MediaItem
     let topSafeInset: CGFloat
     @Environment(\.metrics) private var metrics
+    @FocusState private var playFocused: Bool
 
     var body: some View {
         let songs = MusicPlayer.inAlbumOrder(model.children)
         let discs = Set(songs.map { $0.parentIndex ?? 1 })
         List {
-            AlbumHeader(model: model, item: item, topSafeInset: topSafeInset)
+            AlbumHeader(model: model, item: item, topSafeInset: topSafeInset,
+                        playFocus: $playFocused)
                 .padding(.bottom, metrics.rowSpacing * 1.5)
                 .plainListRow(inset: 0)
             ForEach(Indexed(songs), id: \.element.id) { row in
@@ -190,6 +187,10 @@ struct AlbumList: View {
             Color.clear.frame(height: metrics.screenMarginVertical * 2).plainListRow(inset: 0)
         }
         .pageList()
+        // Focus starts on Play, not the first song (the list would pick its first row). Set
+        // outright once the header exists as well, as Now Playing does.
+        .defaultFocus($playFocused, true)
+        .onAppear { Task { playFocused = true } }
     }
 
     private var rowInset: CGFloat { metrics.layout == .tv ? 20 : 12 }

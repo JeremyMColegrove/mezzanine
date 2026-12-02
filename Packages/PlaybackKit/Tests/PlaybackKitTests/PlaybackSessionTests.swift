@@ -1,3 +1,4 @@
+import Observation
 import Foundation
 import MediaCore
 import MediaCoreTestSupport
@@ -450,6 +451,48 @@ enum Episode {
         #expect(server.progress.allSatisfy { $0.playSessionID == "session-1" && $0.duration == 1_000 && $0.item.key == "100" })
     }
 
+    /// Time reports come several times a second. What views read must change only when it really
+    /// does: every needless notification redrew the player screen and its controls (an open
+    /// Subtitles or Audio menu flickered, 2026-12-01).
+    @Test func timeTicksDontNotifyWhatTheyDontChange() async throws {
+        let (session, _) = session()
+        try await session.start(Episode.detail(resume: 100))
+        let player = try player(session)
+        await session.handle(.state(.playing))
+        await session.handle(.time(100))
+
+        let notified = Notified()
+        withObservationTracking {
+            _ = session.hidesPicture
+            _ = session.skipMarker
+            _ = session.nextUp
+            _ = session.nextUpAutoplayAt
+            _ = session.autoSkipped
+            _ = session.state
+            // What the player screen reads (its picture layers, the window's shape, the menus).
+            _ = session.player
+            _ = session.loadingPlayer
+            _ = session.standbyPlayer
+            _ = session.videoAspectRatio
+            _ = session.duration
+            _ = session.subtitleStreams
+            _ = session.selectedSubtitle
+            _ = session.audioStreams
+            _ = session.selectedAudio
+        } onChange: {
+            notified.fired = true
+        }
+        for tick in 1...20 {
+            let time = 100 + Double(tick) * 0.1
+            clock.time += 0.1
+            player.currentTime = time
+            await session.handle(.time(time))
+        }
+        #expect(!notified.fired)
+    }
+
+    final class Notified: @unchecked Sendable { var fired = false }
+
     @Test func noReportsWhilePausedAndStopReportsTheEnd() async throws {
         let (session, _) = session()
         try await session.start(Episode.detail())
@@ -858,6 +901,34 @@ enum Episode {
         #expect(session.currentTime == 320)
         standby.emit(.state(.buffering))
         try await waitUntil("its events count once it has taken over", timeout: 1) { session.state == .buffering }
+    }
+
+    @Test func aSwitchAtOncesOwnLoadingNeverReachesTheSession() async throws {
+        // Replayed once it took over, its `.loading` showed the spinner over a stream that was
+        // playing (each `.state` waiting on a progress report kept it up), and told the server it buffered.
+        var created = 0
+        let (session, _) = try await autoSession { player in
+            created += 1
+            guard created > 1 else { return }
+            player.emit(.state(.loading))
+            player.emit(.state(.buffering))
+            player.emit(.seeked(5))
+        }
+        let old = try player(session)
+        old.networkSpeed = 6_000_000
+        clock.time = 400
+        await session.handle(.state(.buffering))
+        clock.time = 402.5
+        session.switcher.checkStalls()
+        await session.switcher.finishedSwitch()
+        let next = try player(session)
+        #expect(next !== old)
+        let reportsBefore = server.progress.count
+        next.emit(.state(.playing))
+        try await waitUntil("its events count once it has taken over", timeout: 2) { session.state == .playing }
+        let reports = server.progress.dropFirst(reportsBefore).map(\.state)
+        #expect(!reports.contains(.buffering), "its loading was never reported")
+        #expect(session.currentTime != 5, "nor its seek on the timeline")
     }
 
     @Test func theNewStreamCatchesUpUnderneathBeforeTakingOver() async throws {

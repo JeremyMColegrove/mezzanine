@@ -210,7 +210,7 @@ private struct PlaylistHeader: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, metrics.screenMargin)
-                .padding(.top, topSafeInset + 52)
+                .padding(.top, topSafeInset + metrics.pageHeaderTop)
             } else {
                 HStack(alignment: .bottom, spacing: metrics.cardSpacing * 1.6) {
                     cover(size: metrics.layout == .tv ? 380 : 232)
@@ -223,7 +223,7 @@ private struct PlaylistHeader: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, metrics.screenMargin)
-                .padding(.top, pageTopInset + metrics.screenMarginVertical)
+                .padding(.top, pageTopInset + metrics.pageHeaderTop)
             }
         }
         .padding(.bottom, metrics.bodySize * 0.5)

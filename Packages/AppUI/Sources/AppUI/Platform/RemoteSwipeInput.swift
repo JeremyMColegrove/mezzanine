@@ -25,6 +25,9 @@ struct RemoteSwipeInput: UIViewRepresentable {
     let arrow: (Int) -> Void
     /// A click in the middle (select). SwiftUI sees it too; the player keeps the two from both acting.
     let select: () -> Void
+    /// Back (Menu). SwiftUI sees it too (`onExitCommand`); this one is seen even while a system
+    /// menu is open, which closes it.
+    let back: () -> Void
 
     func makeUIView(context: Context) -> InputView {
         let view = InputView()
@@ -38,6 +41,7 @@ struct RemoteSwipeInput: UIViewRepresentable {
         view.touchDown = touchDown
         view.arrow = arrow
         view.select = select
+        view.back = back
     }
 
     static func dismantleUIView(_ view: InputView, coordinator: ()) {
@@ -50,6 +54,7 @@ struct RemoteSwipeInput: UIViewRepresentable {
         var touchDown: () -> Void = {}
         var arrow: (Int) -> Void = { _ in }
         var select: () -> Void = {}
+        var back: () -> Void = {}
         private var recognizers: [UIGestureRecognizer] = []
         private weak var attachedWindow: UIWindow?
         private var lastX: CGFloat = 0
@@ -75,6 +80,10 @@ struct RemoteSwipeInput: UIViewRepresentable {
             selectRecognizer.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
             selectRecognizer.allowedTouchTypes = []
 
+            let backRecognizer = UITapGestureRecognizer(target: self, action: #selector(backPressed))
+            backRecognizer.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
+            backRecognizer.allowedTouchTypes = []
+
             let left = UITapGestureRecognizer(target: self, action: #selector(leftClicked))
             left.allowedPressTypes = [NSNumber(value: UIPress.PressType.leftArrow.rawValue)]
             left.allowedTouchTypes = []
@@ -82,7 +91,7 @@ struct RemoteSwipeInput: UIViewRepresentable {
             right.allowedPressTypes = [NSNumber(value: UIPress.PressType.rightArrow.rawValue)]
             right.allowedTouchTypes = []
 
-            let all: [UIGestureRecognizer] = [panRecognizer, touchRecognizer, selectRecognizer, left, right]
+            let all: [UIGestureRecognizer] = [panRecognizer, touchRecognizer, selectRecognizer, backRecognizer, left, right]
             for recognizer in all {
                 recognizer.cancelsTouchesInView = false
                 recognizer.delaysTouchesBegan = false
@@ -118,7 +127,12 @@ struct RemoteSwipeInput: UIViewRepresentable {
             }
         }
 
-        @objc private func selected() { select() }
+        @objc private func selected() {
+            select()
+        }
+        @objc private func backPressed() {
+            back()
+        }
 
         @objc private func leftClicked() { arrow(-1) }
         @objc private func rightClicked() { arrow(1) }

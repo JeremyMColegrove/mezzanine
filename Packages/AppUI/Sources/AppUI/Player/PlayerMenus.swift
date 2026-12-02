@@ -4,14 +4,16 @@ import SwiftUI
 
 // Audio, subtitles and quality are native menus on glass buttons (the system draws them in
 // Liquid Glass and follows the user's settings), as in Apple's own player. Mac and iPhone: one
-// tracks button and an options button. Apple TV: separate Subtitles, Audio and Quality buttons above the
-// timeline (swipe up to reach them), sync adjusted in place in the same row.
+// tracks button; Apple TV: separate Subtitles and Audio buttons above the timeline (swipe up to
+// reach them). Everywhere: Quality and Sleep Timer menus. Subtitle timing and audio delay are in
+// the Info panel (`PlayerPanel`), opening the same popup (`SyncPopup`).
 
 /// Audio and subtitle tracks, with a checkmark on the current ones.
 struct TracksMenu: View {
     let model: PlayerModel
 
     var body: some View {
+
         GlassMenu(round: true) {
             Section("Audio") { AudioPicker(model: model) }
             Section("Subtitles") { SubtitlePicker(model: model) }
@@ -23,54 +25,43 @@ struct TracksMenu: View {
 }
 
 /// Apple TV: subtitles on their own round glass button, opening the system's compact glass menu
-/// beside it (as in the TV app), so the picture stays in view while choosing. "Subtitle Timing…"
-/// hands over to the timing control in the same row.
+/// beside it (as in the TV app), so the picture stays in view while choosing.
+///
+/// The menus on Apple TV hold lists only, never a button: tvOS refreshes an open system menu
+/// that holds a button while a video plays, and it flickered with focus jumping (2026-12-01;
+/// Quality, a list only, never did). Subtitle timing and audio delay are plain buttons in the
+/// Info panel.
 struct SubtitlesMenu: View {
     let model: PlayerModel
-    let adjustTiming: () -> Void
 
     var body: some View {
         GlassMenu(round: true) {
             Section("Subtitles") { SubtitlePicker(model: model) }
-            if !model.subtitlesOff {
-                Section {
-                    Button(action: adjustTiming) {
-                        Label("Subtitle Timing…  \(SyncValue.text(model.subtitleOffset))", systemImage: "timer")
-                    }
-                }
-            }
         } label: {
             GlassIcon("Subtitles", systemImage: model.subtitlesOff ? "captions.bubble" : "captions.bubble.fill")
         }
     }
 }
 
-/// Apple TV: the audio tracks, the same way, and "Audio Delay…" where the engine supports it.
+/// Apple TV: the audio tracks, the same way.
 struct AudioMenu: View {
     let model: PlayerModel
-    let adjustDelay: () -> Void
 
     var body: some View {
         GlassMenu(round: true) {
             Section("Audio") { AudioPicker(model: model) }
-            if model.supportsAudioDelay {
-                Section {
-                    Button(action: adjustDelay) {
-                        Label("Audio Delay…  \(SyncValue.text(model.audioDelay))", systemImage: "timer")
-                    }
-                }
-            }
         } label: {
             GlassIcon("Audio", systemImage: "speaker.wave.2")
         }
     }
 }
 
-/// Apple TV: quality (Auto, Original, the server's conversions), the same way.
+/// Quality (Auto, Original, the server's conversions), the same way, on every device.
 struct QualityMenu: View {
     let model: PlayerModel
 
     var body: some View {
+
         GlassMenu(round: true) {
             Section("Quality") {
                 Picker("Quality", selection: Binding(get: { model.selectedQualityOption }, set: { model.selectQualityOption($0) })) {
@@ -98,6 +89,7 @@ private struct SubtitlePicker: View {
     let model: PlayerModel
 
     var body: some View {
+
         Picker("Subtitles", selection: Binding(
             get: { model.subtitlesOff ? nil : model.subtitleOptions.first(where: \.isSelected)?.id },
             set: { model.selectSubtitle($0) }
@@ -114,6 +106,7 @@ private struct AudioPicker: View {
     let model: PlayerModel
 
     var body: some View {
+
         Picker("Audio", selection: Binding(
             get: { model.audioOptions.first(where: \.isSelected)?.id ?? "" },
             set: { model.selectAudio($0) }
@@ -125,76 +118,110 @@ private struct AudioPicker: View {
     }
 }
 
-/// Quality, and the sync adjustments (a small popover, since they need − and +).
-struct PlaybackOptionsMenu: View {
+/// Subtitle timing or audio delay: what's adjusted, by how much a step moves it.
+enum SyncKind: Hashable {
+    case subtitleTiming, audioDelay
+
+    var title: String { self == .subtitleTiming ? "Subtitle Timing" : "Audio Delay" }
+    var systemImage: String { self == .subtitleTiming ? "timer" : "waveform" }
+    var step: Double { self == .subtitleTiming ? 0.1 : 0.05 }
+
+    @MainActor func value(_ model: PlayerModel) -> Double {
+        self == .subtitleTiming ? model.subtitleOffset : model.audioDelay
+    }
+
+    @MainActor func set(_ value: Double, on model: PlayerModel) {
+        self == .subtitleTiming ? model.setSubtitleOffset(value) : model.setAudioDelay(value)
+    }
+
+    /// `value` one step earlier (−1) or later (+1).
+    func stepped(_ value: Double, _ direction: Double) -> Double {
+        SyncValue.step(value, by: direction * step)
+    }
+}
+
+/// Subtitle timing or audio delay in a popup of its own at the top of the picture, the same on
+/// every device, the controls put away under it. − and + step a draft (on the Mac the arrow keys
+/// do too) and Reset puts it to zero; nothing changes in the player until Done applies it. Back,
+/// Esc or a click on the picture closes it without a change.
+struct SyncPopup: View {
     let model: PlayerModel
-    @Binding var showsSync: Bool
+    let kind: SyncKind
+    /// The value being chosen; the player's own is untouched until Done.
+    @Binding var draft: Double
+    var focus: FocusState<PlayerScreen.PlayerFocus?>.Binding
+    let done: () -> Void
+    let cancel: () -> Void
+    @Environment(\.metrics) private var metrics
 
     var body: some View {
-        GlassMenu(round: true) {
-            if !model.qualityOptions.isEmpty {
-                Section("Quality") {
-                    Picker("Quality", selection: Binding(get: { model.selectedQualityOption }, set: { model.selectQualityOption($0) })) {
-                        ForEach(model.qualityOptions) { Text(model.title(for: $0)).tag($0) }
+
+        let value = draft
+        VStack(spacing: metrics.captionSize) {
+            Text(kind.title)
+                .font(.system(size: metrics.headlineSize, weight: .semibold))
+            HStack(spacing: metrics.captionSize * 1.2) {
+                Button { draft = kind.stepped(draft, -1) } label: { GlassIcon("Earlier", systemImage: "minus") }
+                    .glassIconButton()
+                    .focused(focus, equals: .syncEarlier)
+                    .help("Earlier")
+                valueText(value)
+                    .accessibilityLabel(kind.title)
+                    .accessibilityValue(SyncValue.text(value))
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: draft = kind.stepped(draft, 1)
+                        case .decrement: draft = kind.stepped(draft, -1)
+                        @unknown default: break
+                        }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-            }
-            Section {
-                Button { showsSync = true } label: { Label("Subtitle and Audio Sync…", systemImage: "slider.horizontal.3") }
-            }
-        } label: {
-            GlassIcon("Playback options", systemImage: "gearshape")
-        }
-        .help("Quality and Sync")
-    }
-}
-
-/// Subtitle timing and audio delay: − / value / +.
-struct SyncAdjustView: View {
-    let model: PlayerModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            SyncRow(label: "Subtitle timing", value: model.subtitleOffset, step: 0.1,
-                    note: "Remembered for this title", set: model.setSubtitleOffset)
-            if model.supportsAudioDelay {
-                SyncRow(label: "Audio delay", value: model.audioDelay, step: 0.05, note: nil, set: model.setAudioDelay)
-            }
-        }
-        .padding(20)
-        .frame(minWidth: 280)
-    }
-}
-
-struct SyncRow: View {
-    let label: String
-    let value: Double
-    let step: Double
-    let note: String?
-    let set: (Double) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(label).font(.headline)
-                Spacer()
-                if value != 0 {
-                    Button("Reset") { set(0) }.glassButton().controlSize(.small)
-                }
-            }
-            HStack(spacing: 14) {
-                Button { set(SyncValue.step(value, by: -step)) } label: { GlassIcon("Earlier", systemImage: "minus") }
+                Button { draft = kind.stepped(draft, 1) } label: { GlassIcon("Later", systemImage: "plus") }
                     .glassIconButton()
-                Text(SyncValue.text(value))
-                    .font(.title3.monospacedDigit())
-                    .frame(minWidth: 90)
-                Button { set(SyncValue.step(value, by: step)) } label: { GlassIcon("Later", systemImage: "plus") }
-                    .glassIconButton()
+                    .focused(focus, equals: .syncLater)
+                    .help("Later")
             }
-            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+            Text(note)
+                .font(.system(size: metrics.captionSize - 3))
+                .foregroundStyle(Palette.textTertiary)
+            HStack(spacing: metrics.captionSize) {
+                // Always there (never appearing or vanishing under focus), even at zero.
+                Button("Reset") { draft = 0 }
+                    .glassControl()
+                    .glassButton()
+                    .focused(focus, equals: .syncReset)
+                Button("Done", action: done)
+                    .glassControl()
+                    .glassButton()
+                    .focused(focus, equals: .syncDone)
+            }
         }
+        .foregroundStyle(Palette.text)
+        .padding(metrics.captionSize * 1.6)
+        .glassSurface(in: RoundedRectangle(cornerRadius: metrics.captionSize * 1.6, style: .continuous))
+        // Back on the remote and Esc cancel it; iPhone has a tap on the picture.
+        #if os(tvOS)
+        .focusSection()
+        .onExitCommand(perform: cancel)
+        .onPlayPauseCommand { model.togglePlayPause() }
+        #elseif os(macOS)
+        .onExitCommand(perform: cancel)
+        #endif
+    }
+
+    private func valueText(_ value: Double) -> some View {
+        Text(SyncValue.text(value))
+            .font(.system(size: metrics.titleSize, weight: .bold).monospacedDigit())
+            .contentTransition(.numericText())
+            .animation(.default, value: value)
+            .frame(minWidth: metrics.titleSize * 4.2)
+    }
+
+    /// Where it stands now, while the draft differs; then what Done does.
+    private var note: String {
+        let current = kind.value(model)
+        var parts = [draft == current ? "Earlier or later" : "Now \(SyncValue.text(current))"]
+        parts.append(kind == .subtitleTiming ? "Done applies it, for this title" : "Done applies it")
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -204,6 +231,7 @@ struct SleepTimerMenu: View {
     let model: PlayerModel
 
     var body: some View {
+
         GlassMenu(round: true) {
             Section {
                 Picker("Sleep Timer", selection: Binding(get: { model.sleepTimer }, set: { model.setSleepTimer($0) })) {

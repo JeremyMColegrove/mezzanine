@@ -10,7 +10,21 @@ enum Schema {
         migrator.registerMigration("v1", migrate: v1)
         migrator.registerMigration("v2-search-titles", migrate: v2)
         migrator.registerMigration("v3-playlists", migrate: v3)
+        migrator.registerMigration("v4-playlist-entries-saved", migrate: v4)
         return migrator
+    }
+
+    /// Whether a playlist's entries are known gets its own column: `editedAt` is also set by a
+    /// rename or a new picture, which says nothing about the entries.
+    private static func v4(_ db: Database) throws {
+        try db.execute(sql: """
+            -- When the entries were last saved, fetched or edited here. NULL: never known (show a
+            -- placeholder and fetch them), unlike a playlist known to be empty.
+            ALTER TABLE playlist ADD COLUMN entriesSavedAt DATETIME;
+            UPDATE playlist SET entriesSavedAt = entriesFetchedAt;
+            UPDATE playlist SET entriesSavedAt = editedAt
+                WHERE entriesSavedAt IS NULL AND id IN (SELECT playlistID FROM playlistEntry);
+            """)
     }
 
     /// Each server's playlists and their entries (decisions.md, "Playlists: the local copy").

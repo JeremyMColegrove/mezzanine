@@ -29,6 +29,7 @@ import Testing
         #expect(!settings.autoSkipIntro && !settings.autoSkipCredits)
         #expect(settings.subtitleStyle == .standard)
         #expect(settings.controlsHideDelay == 4)
+        #expect(settings.nowPlayingStyle == .cover, "the record is optional")
         let preferences = settings.playbackPreferences(for: Self.movie)
         #expect(preferences.autoSkip.isEmpty)
         #expect(preferences.subtitleOffset == 0)
@@ -48,7 +49,9 @@ import Testing
         settings.controlsHideDelay = 8
         settings.autoSkipIntro = true
         settings.autoplayNext = false
+        settings.nowPlayingStyle = .record
         let reopened = AppSettings(store: store)
+        #expect(reopened.nowPlayingStyle == .record)
         #expect(reopened.subtitleStyle == settings.subtitleStyle)
         #expect(reopened.subtitleLanguage == nil, "an explicit 'none' survives, not replaced by the system language")
         #expect(reopened.audioLanguage == "ja")

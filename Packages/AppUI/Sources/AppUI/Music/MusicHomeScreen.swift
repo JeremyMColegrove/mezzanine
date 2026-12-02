@@ -21,15 +21,20 @@ struct MusicHomeScreen: View {
                 LazyVStack(alignment: .leading, spacing: metrics.rowSpacing) {
                     if !model.hasLoaded {
                         BackdropView(url: nil, ambient: nil, leadingFade: metrics.layout != .compact)
-                            .frame(height: heroHeight)
+                            .frame(height: metrics.layout == .compact ? heroHeight
+                                   : pageTopInset + metrics.pageHeaderTop + (metrics.layout == .tv ? 410 : 250))
                             .frame(maxWidth: .infinity)
                         ShelfSkeleton(cardWidth: metrics.posterWidth * 1.25, aspectRatio: 1)
                     } else {
                         if !model.featured.isEmpty {
-                            MusicHero(items: model.featured, height: heroHeight)
+                            MusicHero(items: model.featured, topSafeInset: geometry.safeAreaInsets.top)
                         } else {
                             Color.clear.frame(height: max(metrics.layout == .tv ? 140 : 80, pageTopInset + 12))
                         }
+                        #if os(tvOS)
+                        // Apple TV has no mini player: once Back closes Now Playing, this reopens it.
+                        NowPlayingCard(music: library.music)
+                        #endif
                         // Your playlists after the first row (or alone, before anything else has synced).
                         ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
                             MusicHomeRow(row: row)
@@ -63,7 +68,8 @@ struct MusicHomeScreen: View {
 /// same rules (never while its buttons have focus, with Reduce Motion or VoiceOver, or under video).
 private struct MusicHero: View {
     let items: [MusicHomeModel.Featured]
-    let height: CGFloat
+    /// The status bar's height on iPhone (the page runs up under it).
+    let topSafeInset: CGFloat
     @State private var index = 0
     @FocusState private var buttonFocused: Bool
     @Environment(LibraryModel.self) private var library
@@ -72,11 +78,15 @@ private struct MusicHero: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.pageTopInset) private var pageTopInset
+    /// The tallest featured item's cover and details so far: the hero keeps that height, so the
+    /// rows under it never move as it pages.
+    @State private var tallest: CGFloat = 0
 
     var body: some View {
         let item = items[min(index, items.count - 1)]
         let compact = metrics.layout == .compact
-        ZStack(alignment: .bottomLeading) {
+        // iPhone: the cover keeps its distance from the top; a shorter item leaves room below.
+        ZStack(alignment: compact ? .top : .bottomLeading) {
             MusicBackdrop(album: item.album)
                 .id(item.id)
                 .transition(.opacity)
@@ -95,10 +105,14 @@ private struct MusicHero: View {
             }
             .padding(.horizontal, metrics.screenMargin)
             .padding(.bottom, metrics.rowSpacing * 0.5)
-            .padding(.top, pageTopInset + (compact ? 24 : 0))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tallest = max(tallest, $0) }
+            // A fixed distance from the top, as on album and playlist pages (owner, 2026-12-01).
+            // iPhone: below the status bar, as the album page's header (owner, 2026-12-02: the
+            // cover sat under the Dynamic Island when it outgrew a share of the screen).
+            .padding(.top, compact ? topSafeInset + metrics.pageHeaderTop : pageTopInset + metrics.pageHeaderTop)
             .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
         }
-        .frame(minHeight: height)
+        .frame(minHeight: (compact ? topSafeInset : pageTopInset) + metrics.pageHeaderTop + tallest)
         .frame(maxWidth: .infinity)
         .clipped()
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : Motion.heroCrossfade, value: index)
@@ -114,7 +128,7 @@ private struct MusicHero: View {
                 index = (index + 1) % items.count
             }
         }
-        .onChange(of: items.map(\.id)) { index = 0 }
+        .onChange(of: items.map(\.id)) { index = 0; tallest = 0 }
     }
 
     private var autoAdvances: Bool { !reduceMotion && !voiceOver }

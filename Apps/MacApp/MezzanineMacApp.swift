@@ -49,6 +49,11 @@ struct MezzanineMacApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                     .disabled(!canSwitch(to: .listen))
                 Divider()
+                // The toolbar's search field (the tab view's `.searchable`).
+                Button("Search") { model.showsSearch = true }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .disabled(model.library == nil)
+                Divider()
             }
             CommandGroup(after: .newItem) {
                 Button("Sync Now") { model.library?.syncNow() }

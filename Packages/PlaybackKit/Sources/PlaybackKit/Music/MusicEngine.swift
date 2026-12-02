@@ -137,7 +137,7 @@ public final class MusicEngine: MusicOutput {
             break
         case let .alreadyStarted(boundary):
             let generation = generation
-            pipeline.replaceNext(track, from: boundary) { flushed in
+            pipeline.replaceNext(track, from: boundary) { [weak self] flushed in
                 Task { @MainActor [weak self] in
                     guard let self, self.generation == generation, !flushed else { return }
                     // Too close to drop: switch at the boundary instead (rare: a queue change in

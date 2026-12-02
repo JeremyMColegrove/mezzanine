@@ -97,7 +97,7 @@ struct WindowAspectLock: View {
 @MainActor
 enum PlatformActions {
     /// Whether the app runs in windows that can go full screen (the Mac).
-    static var hasWindows: Bool {
+    nonisolated static var hasWindows: Bool {
         #if os(macOS)
         true
         #else

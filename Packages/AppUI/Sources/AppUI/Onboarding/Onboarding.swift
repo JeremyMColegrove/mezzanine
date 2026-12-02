@@ -36,10 +36,7 @@ struct WelcomeScreen: View {
 
     var body: some View {
         ZStack {
-            PosterWall().ignoresSafeArea()
-            RadialGradient(colors: [Palette.background.opacity(0.55), Palette.background.opacity(0.96)],
-                           center: .center, startRadius: 0, endRadius: metrics.layout == .tv ? 1100 : 700)
-                .ignoresSafeArea()
+            PosterWallBackground()
             VStack(spacing: metrics.bodySize) {
                 Spacer()
                 Wordmark(size: metrics.layout == .tv ? 88 : metrics.layout == .regular ? 56 : 44)
@@ -63,6 +60,24 @@ struct WelcomeScreen: View {
             .padding(.vertical, metrics.screenMarginVertical)
         }
         .onAppear { focused = true }
+    }
+}
+
+/// The welcome screen's backdrop: a dim, tilted wall of tiles under a radial shade that's darkest
+/// at the edges. Also behind the launch logo and the settings pages (owner, 2026-12-01).
+struct PosterWallBackground: View {
+    @Environment(\.metrics) private var metrics
+
+    var body: some View {
+        ZStack {
+            Palette.background
+            PosterWall()
+            RadialGradient(colors: [Palette.background.opacity(0.55), Palette.background.opacity(0.96)],
+                           center: .center, startRadius: 0, endRadius: metrics.layout == .tv ? 1100 : 700)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

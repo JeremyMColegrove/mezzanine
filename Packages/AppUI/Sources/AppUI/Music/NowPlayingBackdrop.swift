@@ -100,7 +100,7 @@ enum BlurredArtwork {
     }
 
     // CIContext and NSCache are thread-safe.
-    nonisolated(unsafe) private static let context = CIContext(options: [.cacheIntermediates: false])
+    private static let context = CIContext(options: [.cacheIntermediates: false])
     nonisolated(unsafe) private static let cache: NSCache<NSURL, Box> = {
         let cache = NSCache<NSURL, Box>()
         cache.countLimit = 48

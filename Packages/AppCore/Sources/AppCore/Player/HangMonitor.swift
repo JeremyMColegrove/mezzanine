@@ -53,10 +53,11 @@ final class HangMonitor: @unchecked Sendable {   // `pendingSince` and `timer` a
         pendingSince = now
         DispatchQueue.main.async { [weak self] in
             let answered = ContinuousClock.now
-            self?.queue.async {
-                guard let self, let since = self.pendingSince else { return }
-                self.pendingSince = nil
-                self.reportedLong = false
+            guard let self else { return }
+            queue.async { [self] in
+                guard let since = pendingSince else { return }
+                pendingSince = nil
+                reportedLong = false
                 let waited = answered - since
                 if waited > Self.threshold {
                     Self.logger.error("Main thread blocked \(Int(waited / .milliseconds(1)), privacy: .public) ms")
@@ -65,3 +66,4 @@ final class HangMonitor: @unchecked Sendable {   // `pendingSince` and `timer` a
         }
     }
 }
+ 

@@ -28,6 +28,10 @@ public final class MusicPlayer {
     public var isActive: Bool { queue.current != nil }
     public var isPlaying: Bool { state == .playing || state == .buffering || (isStarting && wantsToPlay) }
     public var isBuffering: Bool { state == .buffering || state == .loading || isStarting }
+    /// A song is being opened and hasn't started yet (its stream resolving, the engine loading, or
+    /// a slow connection's wait up front): the play button shows a spinner rather than play or
+    /// pause. A stall partway through a song isn't this; pause stays available then.
+    public var isLoading: Bool { isStarting || state == .loading || (state == .buffering && awaitingStart) }
     public var duration: TimeInterval { output?.duration ?? current?.duration ?? 0 }
     public var canSkipForward: Bool {
         var probe = queue
@@ -46,6 +50,8 @@ public final class MusicPlayer {
     @ObservationIgnored private var trackSerial = 0
     @ObservationIgnored private var loadToken = 0
     private var isStarting = false
+    /// Set when a song is opened, cleared once it plays, pauses or stops (`isLoading`).
+    private var awaitingStart = false
     @ObservationIgnored private var wantsToPlay = false
     @ObservationIgnored private let system = MusicSystem()
     /// A video is playing: music handed it the system's Now Playing.
@@ -261,20 +267,27 @@ public final class MusicPlayer {
         currentTime = 0
         format = nil
         isStarting = false
+        awaitingStart = false
         wantsToPlay = false
         showsNowPlaying = false
         playingTrackID = nil
         system.deactivate()
     }
 
-    /// Fades the music out, then stops (switching to Watch).
+    /// Fades the music out, then stops (switching to Watch). A song started meanwhile (media
+    /// keys, a remote command, Listen) cancels it: full volume back, nothing stopped.
     public func fadeOutAndStop(over duration: Duration = .milliseconds(700)) async {
         guard isActive else { return }
+        let token = loadToken
         if isPlaying, let output {
             let steps = 14
             for step in 1...steps {
                 output.volume = Float(steps - step) / Float(steps)
                 try? await Task.sleep(for: duration / steps)
+                guard token == loadToken else {
+                    output.volume = 1
+                    return
+                }
             }
         }
         let output = output
@@ -325,6 +338,7 @@ public final class MusicPlayer {
         let token = loadToken
         wantsToPlay = play
         isStarting = true
+        awaitingStart = true
         currentTime = time
         format = nil
         nextTask?.cancel()
@@ -394,6 +408,7 @@ public final class MusicPlayer {
         case let .state(new):
             state = new
             currentTime = output?.currentTime ?? currentTime
+            if new != .loading, new != .buffering { awaitingStart = false }
             switch new {
             case .playing: report(.playing)
             case .paused: report(.paused)
@@ -409,7 +424,7 @@ public final class MusicPlayer {
             // The previous song ran to its end.
             reportStopped(atEnd: true)
             playingTrackID = id
-            queue.jump(to: entryID)
+            queue.moveOn(to: entryID, excluding: failed)
             currentTime = output?.currentTime ?? 0
             format = output?.format
             if let item = current { system.setArtwork(artworkURL(for: item)) }

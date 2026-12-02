@@ -18,6 +18,9 @@ struct BrowseScreen: View {
     var selectedLibrary: Binding<Library?>?
     /// Posters, or a list of songs (Music's Songs page).
     var layout: Layout = .grid
+    /// Opened from another page (a person's titles, Library's sections): the system's back
+    /// button. A tab's first page (Movies, TV Shows) has none, and no bar.
+    var pushed = true
     @Environment(LibraryModel.self) private var library
     @Environment(\.metrics) private var metrics
     @Environment(\.pageTopInset) private var pageTopInset
@@ -48,7 +51,7 @@ struct BrowseScreen: View {
         }
         .reportsScrollOffset()
         .task(id: library.revision) { await model.reload() }
-        .systemBackButton()
+        .backButton(pushed)
     }
 
     private var header: some View {
@@ -86,10 +89,7 @@ enum SearchScope: String, CaseIterable, Hashable {
         self = switch tab {
         case .movies: .movies
         case .shows: .shows
-        case .songs: .songs
-        case .albums: .albums
-        case .artists: .artists
-        case .profile, .home, .playlists, .search, .switchMode: mode == .watch ? .all : .music
+        case .profile, .home, .playlists, .library, .search, .switchMode: mode == .watch ? .all : .music
         }
     }
 
@@ -157,9 +157,6 @@ enum SearchScope: String, CaseIterable, Hashable {
                             needsSearchText: true)
     }
 
-    /// The search button and the Mac's search field share this, so one grows into the other.
-    static let fieldID = "search-field"
-
     /// The scopes worth offering in the mode in use: its All, plus each kind it has a library of.
     @MainActor static func available(in library: LibraryModel) -> [SearchScope] {
         let types = Set(library.libraries.map(\.type))
@@ -169,58 +166,92 @@ enum SearchScope: String, CaseIterable, Hashable {
     }
 }
 
-/// The search page, the same in Watch and Listen: the text entry, the mode's scope buttons under it
-/// and the results below, starting scoped to the tab it was opened from. Apple TV: the system's
-/// full-screen keyboard (with dictation and typing from an iPhone). iPhone: the system search
-/// bar. Mac: the same layout with a large field at the top, focused on arrival; `.searchable`
-/// would need the window toolbar, which the app never shows (owner, 2026-11-28).
+/// What's typed in the search field and the scope picked for it. The shell owns it: the field
+/// may be the tab view's (`SearchPlacement`), above the Search page.
+@MainActor @Observable
+final class SearchQuery {
+    var text = ""
+    var scope: SearchScope
+    /// Bumped by Return (the keyboard's Search key): search now, without waiting for a pause.
+    var submitted = 0
+    /// Mac: bumped by View → Search (⌘F) to focus the Search tab's field.
+    var focusRequest = 0
+
+    init(mode: AppMode) {
+        scope = SearchScope(tab: .search, mode: mode)
+    }
+}
+
+/// Where the search field goes.
+enum SearchPlacement {
+    /// iPhone and iPad on iOS 26: the system's, on the tab view; the system's search tab turns
+    /// into the field (in the bottom bar on iPhone).
+    case tabView
+    /// The Search page's own system field: Apple TV's full-screen keyboard (dictation, typing from
+    /// an iPhone); iOS 18–25's search bar (a tab view's field would show in every tab's bar).
+    case page
+    /// Mac: the Search tab's page has our own large glass field and scope pills (`MacSearchHeader`).
+    case macPage
+
+    static var current: SearchPlacement {
+        #if os(tvOS)
+        return .page
+        #elseif os(macOS)
+        return .macPage
+        #else
+        if #available(iOS 26, *) { return .tabView }
+        return .page
+        #endif
+    }
+}
+
+extension View {
+    /// The system search field for `query`, with the mode's scopes (the system's scope bar).
+    func searchField(_ query: SearchQuery, library: LibraryModel) -> some View {
+        modifier(SearchField(query: query, library: library))
+    }
+}
+
+private struct SearchField: ViewModifier {
+    @Bindable var query: SearchQuery
+    let library: LibraryModel
+
+    func body(content: Content) -> some View {
+        let scopes = SearchScope.available(in: library)
+        content
+            .searchable(text: $query.text, prompt: query.scope.prompt)
+            .searchScopes($query.scope) {
+                if scopes.count > 1 {
+                    ForEach(scopes, id: \.self) { Text($0.title).tag($0) }
+                }
+            }
+            .onSubmit(of: .search) { query.submitted += 1 }
+    }
+}
+
+/// The search page, the same in Watch and Listen: the results for the query, in the scope picked
+/// in the field's scope bar (Mac: our field and scope pills above the results). See `SearchPlacement`.
 struct SearchScreen: View {
     let library: LibraryModel
-    /// Mac: shared with the top bar's search button, which grows into the field.
-    var namespace: Namespace.ID?
-    /// Mac: closes the search layer (back button, ⌘[, Escape on an empty field).
-    var onClose: (() -> Void)?
-    /// The scope picked in the pills.
-    @State private var scope: SearchScope
-    /// The scope whose results are on screen: it follows `scope` once that scope's results for
-    /// the current text are read, so a scope change never flashes its old results.
+    let query: SearchQuery
+    /// The scope whose results are on screen: it follows the query's scope once that scope's
+    /// results for the current text are read, so a scope change never flashes its old results.
     @State private var shownScope: SearchScope
-    @State private var text = ""
-    /// Bumped by Enter: search now, without waiting for a pause.
-    @State private var submitted = 0
+    @State private var lastSubmitted = 0
 
-    init(library: LibraryModel, scope: SearchScope, namespace: Namespace.ID? = nil, onClose: (() -> Void)? = nil) {
+    init(library: LibraryModel, query: SearchQuery) {
         self.library = library
-        self.namespace = namespace
-        self.onClose = onClose
-        _scope = State(initialValue: scope)
-        _shownScope = State(initialValue: scope)
+        self.query = query
+        _shownScope = State(initialValue: query.scope)
     }
 
     var body: some View {
-        let model = shownScope.model(in: library)
-        let scopes = SearchScope.available(in: library)
-        Group {
-            #if os(macOS)
-            SearchResults(model: model, grouped: shownScope.isAll) {
-                MacSearchHeader(text: $text, scope: $scope, scopes: scopes, namespace: namespace, onClose: close,
-                                onSubmit: { submitted += 1 })
-            }
-            #else
-            SearchResults(model: model, grouped: shownScope.isAll)
-                .searchable(text: $text, prompt: shownScope.prompt)
-                .onSubmit(of: .search) { submitted += 1 }
-                .searchScopes($scope) {
-                    if scopes.count > 1 {
-                        ForEach(scopes, id: \.self) { Text($0.title).tag($0) }
-                    }
-                }
-            #endif
-        }
+        page
         // Clearing shows at once; typed text waits for a pause (a new letter cancels the wait):
-        // 350 ms from three characters, 1.5 s for one or two (SearchPause). Enter searches now.
-        .task(id: TextRequest(text: text, submitted: submitted)) {
-            let typed = text
+        // 350 ms from three characters, 1.5 s for one or two (SearchPause). Return searches now.
+        .task(id: TextRequest(text: query.text, submitted: query.submitted)) {
+            let typed = query.text
+            let submitted = query.submitted
             if shownScope.model(in: library).searchText != typed, submitted == lastSubmitted, let pause = SearchPause.delay(for: typed) {
                 do { try await Task.sleep(for: pause) } catch { return }
             }
@@ -228,10 +259,11 @@ struct SearchScreen: View {
             // The scopes as they are now, not when typing started: a scope change during the
             // pause must get this text too.
             shownScope.model(in: library).searchText = typed
-            if scope != shownScope { scope.model(in: library).searchText = typed }
+            if query.scope != shownScope { query.scope.model(in: library).searchText = typed }
         }
         // A new scope: read its results first, then swap them in.
-        .task(id: scope) {
+        .task(id: query.scope) {
+            let scope = query.scope
             guard scope != shownScope else { return }
             let next = scope.model(in: library)
             next.searchText = shownScope.model(in: library).searchText
@@ -242,17 +274,37 @@ struct SearchScreen: View {
             guard !Task.isCancelled else { return }
             withAnimation(.smooth(duration: 0.25)) { shownScope = scope }
         }
+        // Mac: the field was cleared, which takes this page away before the text reaches the
+        // results; clear them so the next search doesn't start on these.
+        .onDisappear {
+            guard query.text.isEmpty else { return }
+            shownScope.model(in: library).searchText = ""
+            query.scope.model(in: library).searchText = ""
+        }
     }
 
-    @State private var lastSubmitted = 0
+    @ViewBuilder
+    private var page: some View {
+        let results = SearchResults(model: shownScope.model(in: library), grouped: shownScope.isAll)
+        switch SearchPlacement.current {
+        case .tabView:
+            results
+        case .page:
+            results.searchField(query, library: library)
+        case .macPage:
+            #if os(macOS)
+            SearchResults(model: shownScope.model(in: library), grouped: shownScope.isAll) {
+                MacSearchHeader(query: query, scopes: SearchScope.available(in: library))
+            }
+            #else
+            results
+            #endif
+        }
+    }
 
     private struct TextRequest: Equatable {
         let text: String
         let submitted: Int
-    }
-
-    private func close() {
-        onClose?()
     }
 }
 
@@ -261,7 +313,7 @@ struct SearchScreen: View {
 struct SearchResults<Header: View>: View {
     let model: BrowseModel
     let grouped: Bool
-    /// Scrolls with the results (the Mac's search field), as the TV's keyboard does.
+    /// Scrolls with the results (the Mac's search field).
     let header: Header
     @Environment(LibraryModel.self) private var library
     @Environment(\.metrics) private var metrics
@@ -321,77 +373,6 @@ extension SearchResults where Header == EmptyView {
         self.init(model: model, grouped: grouped) { EmptyView() }
     }
 }
-
-#if os(macOS)
-/// The Mac's search entry, like the TV's: a large field centred at the top, focused on arrival,
-/// with the scope pills under it (the same pills as the top bar's tabs). Escape clears the text,
-/// then closes search. The field's glass shape grows out of the top bar's search button.
-private struct MacSearchHeader: View {
-    @Binding var text: String
-    @Binding var scope: SearchScope
-    let scopes: [SearchScope]
-    let namespace: Namespace.ID?
-    let onClose: () -> Void
-    let onSubmit: () -> Void
-    @FocusState private var focused: Bool
-    @Environment(\.metrics) private var metrics
-
-    var body: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField(scope.prompt, text: $text)
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                    .focused($focused)
-                    .onSubmit(onSubmit)
-                    .onKeyPress(.escape) {
-                        if text.isEmpty { onClose() } else { text = "" }
-                        return .handled
-                    }
-                    .accessibilityLabel("Search")
-                if !text.isEmpty {
-                    Button { text = ""; focused = true } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear")
-                    .help("Clear")
-                }
-            }
-            .font(.system(size: metrics.headlineSize * 1.35))
-            .padding(.horizontal, 20)
-            .frame(height: 54)
-            .frame(maxWidth: 720)
-            .glassSurface(in: Capsule())
-            .modifier(SharedFrame(id: SearchScope.fieldID, namespace: namespace))
-            .onTapGesture { focused = true }
-
-            if scopes.count > 1 {
-                PillTabBar(scopes.map { PillTabBar.Item($0, title: $0.title) }, selection: $scope)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, metrics.screenMargin)
-        .padding(.bottom, 8)
-        .task { focused = true }
-    }
-}
-/// `matchedGeometryEffect` when there is a namespace to match in.
-private struct SharedFrame: ViewModifier {
-    let id: String
-    let namespace: Namespace.ID?
-
-    func body(content: Content) -> some View {
-        if let namespace {
-            content.matchedGeometryEffect(id: id, in: namespace, properties: .frame)
-        } else {
-            content
-        }
-    }
-}
-#endif
 
 struct PosterGrid: View {
     let model: BrowseModel

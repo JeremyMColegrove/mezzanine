@@ -58,7 +58,7 @@ extension LibraryStore {
     public func entries(of id: PlaylistID) async throws -> [PlaylistEntry]? {
         try await writer.read { db in
             guard let row = try Row.fetchOne(db, sql: """
-                SELECT id, entriesFetchedAt IS NOT NULL OR editedAt IS NOT NULL AS known FROM playlist
+                SELECT id, entriesSavedAt IS NOT NULL AS known FROM playlist
                 WHERE serverID = ? AND key = ?
                 """, arguments: [id.serverID, id.key]), row["known"] as Bool else { return nil }
             let rows = try Row.fetchCursor(db, sql: """
@@ -130,7 +130,8 @@ extension LibraryStore {
             guard let rowID = try Int64.fetchOne(db, sql: "SELECT id FROM playlist WHERE serverID = ? AND key = ?",
                                                  arguments: [id.serverID, id.key]) else { return }
             try Self.replaceEntries(db, entries, playlistRowID: rowID)
-            try db.execute(sql: "UPDATE playlist SET editedAt = ? WHERE id = ?", arguments: [editedAt, rowID])
+            try db.execute(sql: "UPDATE playlist SET editedAt = ?, entriesSavedAt = ? WHERE id = ?",
+                           arguments: [editedAt, editedAt, rowID])
         }
     }
 
@@ -156,7 +157,8 @@ extension LibraryStore {
     /// some playlists only) deletes the playlists it no longer has. Returns the
     /// playlists whose entries need fetching: never fetched, or changed since (updatedAt, item
     /// count or duration differ from when they were fetched). Playlists edited here after
-    /// `listedAt` keep their fields as edited.
+    /// `listedAt` keep their fields as edited, and aren't deleted for missing from the listing
+    /// (one created here while it was on its way isn't in it).
     func savePlaylistListing(_ playlists: [Playlist], serverID: String, listedAt: Date,
                              removingOthers: Bool = true) async throws -> (stale: [Playlist], removed: Int) {
         try await writer.write { db in
@@ -182,7 +184,9 @@ extension LibraryStore {
             }
             guard removingOthers else { return (stale, 0) }
             let keep = Set(playlists.map(\.id.key))
-            let existing = try Row.fetchAll(db, sql: "SELECT id, key FROM playlist WHERE serverID = ?", arguments: [serverID])
+            let existing = try Row.fetchAll(db, sql: """
+                SELECT id, key FROM playlist WHERE serverID = ? AND (editedAt IS NULL OR editedAt < ?)
+                """, arguments: [serverID, listedAt])
             let gone = existing.filter { !keep.contains($0["key"]) }.map { $0["id"] as Int64 }
             for id in gone {
                 try db.execute(sql: "DELETE FROM playlist WHERE id = ?", arguments: [id])
@@ -202,9 +206,10 @@ extension LibraryStore {
             let rowID: Int64 = row["id"]
             try Self.replaceEntries(db, entries, playlistRowID: rowID)
             try db.execute(sql: """
-                UPDATE playlist SET entriesUpdatedAt = ?, entriesItemCount = ?, entriesDuration = ?, entriesFetchedAt = ?
+                UPDATE playlist SET entriesUpdatedAt = ?, entriesItemCount = ?, entriesDuration = ?, entriesFetchedAt = ?,
+                    entriesSavedAt = ?
                 WHERE id = ?
-                """, arguments: [playlist.updatedAt, playlist.itemCount, playlist.duration, fetchStarted, rowID])
+                """, arguments: [playlist.updatedAt, playlist.itemCount, playlist.duration, fetchStarted, fetchStarted, rowID])
             return true
         }
     }

@@ -29,11 +29,15 @@ struct MusicBottomPlayer: View {
 }
 
 /// What's playing, as a full-width bar along the bottom: the seekable progress along its top edge,
-/// then the cover and song (choosing them opens Now Playing), previous / play-pause / next in the
-/// middle, and the times and ■ on the right. It doesn't shrink while scrolling.
+/// then the cover and song (choosing them opens Now Playing; the cover shows the
+/// full screen symbol while the pointer is over the bar), previous / play-pause / next in the middle, and the times and Stop on the
+/// right (owner, 2026-12-02).
+/// It doesn't shrink while scrolling.
 struct MusicBanner: View {
     let music: MusicPlayer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The pointer is over the bar: the cover shows it opens full screen.
+    @State private var hoveringSong = false
 
     static let height: CGFloat = 68
 
@@ -51,6 +55,8 @@ struct MusicBanner: View {
             .frame(maxWidth: .infinity)
             .background(.bar)
             .overlay(alignment: .top) { BannerTimeline(music: music) }
+            // Anywhere on the bar, the cover shows it opens full screen.
+            .onHover { over in withAnimation(.easeOut(duration: 0.15)) { hoveringSong = over } }
             .buttonStyle(.plain)
             .foregroundStyle(.primary)
             .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: song.id)
@@ -65,6 +71,17 @@ struct MusicBanner: View {
             HStack(spacing: 12) {
                 RemoteImage(url: music.artworkURL(for: song, size: 120), maxPixelSize: 120, systemImage: "music.note")
                     .frame(width: 46, height: 46)
+                    .overlay {
+                        if hoveringSong {
+                            ZStack {
+                                Color.black.opacity(0.45)
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
+                            .transition(.opacity)
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
                     .id(song.id)
@@ -84,6 +101,7 @@ struct MusicBanner: View {
             }
             .contentShape(Rectangle())
         }
+        .help("Full Screen")
         .accessibilityLabel(nowPlayingLabel(song))
         .accessibilityHint("Opens Now Playing")
     }
@@ -92,14 +110,16 @@ struct MusicBanner: View {
         HStack(spacing: 6) {
             Button { music.previous() } label: { glyph("backward.fill", size: 17) }
                 .accessibilityLabel("Previous")
-            Button { music.togglePlayPause() } label: {
-                Image(systemName: music.isPlaying ? "pause.fill" : "play.fill")
+            Button { if !music.isLoading { music.togglePlayPause() } } label: {
+                Image(systemName: music.playPauseSymbol)
                     .font(.system(size: 24, weight: .semibold))
                     .contentTransition(.symbolEffect(.replace))
+                    .loadingSpinner(music.isLoading)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(music.isPlaying ? "Pause" : "Play")
+            .disabledWhileLoading(music.isLoading)
+            .accessibilityLabel(music.playPauseTitle)
             Button { music.next() } label: { glyph("forward.fill", size: 17) }
                 .accessibilityLabel("Next")
                 .disabled(!music.canSkipForward)

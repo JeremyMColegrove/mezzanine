@@ -5,11 +5,13 @@ import SwiftUI
 
 /// Every title's page (movies, shows, seasons, episodes, music): backdrop, logo, metadata,
 /// ratings, version badges, actions. Movies and episodes stack Cast, Extras and Reviews below;
-/// shows put their seasons, Extras and Cast & crew in tabs (owner, 2026-11-28).
+/// shows put their seasons, Extras and Cast & crew in the shared pill tabs (owner, 2026-11-28; 2026-12-02).
 struct DetailScreen: View {
     @State var model: ItemDetailModel
     /// The spinner waits a moment: the cached title usually arrives first, and a flash of it reads as a stutter.
     @State private var showsSpinner = false
+    /// An artist: focus starts on Play, not the first album (as on an album's page).
+    @FocusState private var playFocused: Bool
     @Environment(LibraryModel.self) private var library
     @Environment(\.metrics) private var metrics
 
@@ -23,7 +25,8 @@ struct DetailScreen: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: metrics.rowSpacing) {
                             if let item {
-                                DetailHeader(model: model, item: item, height: headerHeight(geometry.size))
+                                DetailHeader(model: model, item: item, height: headerHeight(geometry.size),
+                                             playFocus: $playFocused)
                                 sections(for: item)
                             } else {
                                 Color.clear.frame(height: headerHeight(geometry.size))
@@ -32,6 +35,7 @@ struct DetailScreen: View {
                         .padding(.bottom, metrics.screenMarginVertical * 2)
                     }
                     .scrollIndicators(.hidden)
+                    .defaultFocus($playFocused, true)
                 }
             }
             .reportsScrollOffset()
@@ -53,6 +57,11 @@ struct DetailScreen: View {
         .background(Palette.background)
         .systemBackButton()
         .task { await model.load() }
+        // Once the artist (and so its Play button) is there: set outright as well, since the
+        // header can arrive after the page.
+        .onChange(of: item?.id, initial: true) {
+            if item?.type == .artist { Task { playFocused = true } }
+        }
         .task {
             try? await Task.sleep(for: .milliseconds(400))
             withAnimation(.easeIn(duration: 0.2)) { showsSpinner = true }
@@ -92,6 +101,8 @@ private struct DetailHeader: View {
     let model: ItemDetailModel
     let item: MediaItem
     let height: CGFloat
+    /// Focus to start on Play (an artist).
+    let playFocus: FocusState<Bool>.Binding
     @Environment(LibraryModel.self) private var library
     @Environment(\.metrics) private var metrics
     @Environment(\.pageTopInset) private var pageTopInset
@@ -122,6 +133,14 @@ private struct DetailHeader: View {
 
     private var info: some View {
             VStack(alignment: .leading, spacing: metrics.bodySize * 0.65) {
+                // What the page is, as an album's says ALBUM: opened from Home, it's never taken
+                // for a part of Home.
+                if item.type == .artist {
+                    Text("ARTIST")
+                        .font(.system(size: metrics.captionSize, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(Palette.textTertiary)
+                }
                 if let parent = parentLine {
                     Text(parent).textRole(.headline).foregroundStyle(Palette.textSecondary)
                 }
@@ -150,7 +169,7 @@ private struct DetailHeader: View {
                 }
                 Group {
                     if item.type == .album || item.type == .artist {
-                        MusicActions(item: item)
+                        MusicActions(item: item, playFocus: playFocus)
                     } else {
                         DetailActions(model: model, item: item)
                     }
@@ -381,7 +400,14 @@ private struct ShowTabs: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.rowSpacing * 0.6) {
-            UnderlineTabBar(tabs, selection: Binding(get: { current }, set: { select($0) }))
+            // The shared pill tabs (as Search's scopes), scrolling when a long show has many seasons.
+            ScrollView(.horizontal, showsIndicators: false) {
+                PillTabBar(tabs.map { PillTabBar.Item($0.tab, title: $0.title) },
+                           selection: Binding(get: { current }, set: { select($0) }))
+                    .padding(.horizontal, metrics.screenMargin)
+                    .padding(.vertical, metrics.layout == .tv ? 12 : 4)
+            }
+            .scrollClipDisabled()
             switch current {
             case .season:
                 EpisodeList(model: model, episodes: model.episodes, title: nil)

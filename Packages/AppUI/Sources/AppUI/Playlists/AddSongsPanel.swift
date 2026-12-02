@@ -122,7 +122,9 @@ struct AddSongsPanel: View {
                     .ignoresSafeArea()
             }
         }
+        #if !os(iOS)
         .focusSection()
+        #endif
         .task {
             if playlists.entries[id] == nil { await playlists.open(id) }
             guard model == nil else { return }

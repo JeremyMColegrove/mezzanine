@@ -62,6 +62,7 @@ public final class AppSettings {
         autoSkipCredits = store.value(Bool.self, forKey: Keys.autoSkipCredits) ?? false
         autoplayNext = store.value(Bool.self, forKey: Keys.autoplayNext) ?? true
         nowPlayingShowsNeighbours = store.value(Bool.self, forKey: Keys.nowPlayingShowsNeighbours) ?? true
+        nowPlayingStyle = store.value(NowPlayingStyle.self, forKey: Keys.nowPlayingStyle) ?? .cover
         matchSampleRate = store.value(Bool.self, forKey: Keys.matchSampleRate) ?? true
         autoQuality = store.value(Bool.self, forKey: Keys.autoQuality) ?? true
         offerLowerQuality = store.value(Bool.self, forKey: Keys.offerLowerQuality) ?? true
@@ -116,6 +117,12 @@ public final class AppSettings {
     /// (TV, Mac, iPad; its own button turns them off).
     public var nowPlayingShowsNeighbours: Bool {
         didSet { store.setValue(nowPlayingShowsNeighbours, forKey: Keys.nowPlayingShowsNeighbours) }
+    }
+
+    /// How Now Playing shows the song: its cover, or (optional) a record slowly turning with the
+    /// cover as its label (remembered). Its own button switches between them.
+    public var nowPlayingStyle: NowPlayingStyle {
+        didSet { store.setValue(nowPlayingStyle, forKey: Keys.nowPlayingStyle) }
     }
 
     /// Set the audio output to the playing track's sample rate (on by default), so decoded audio
@@ -177,6 +184,7 @@ public final class AppSettings {
         static let autoSkipCredits = "playback.autoSkipCredits"
         static let autoplayNext = "playback.autoplayNext"
         static let nowPlayingShowsNeighbours = "music.nowPlayingShowsNeighbours"
+        static let nowPlayingStyle = "music.nowPlayingStyle"
         static let matchSampleRate = "playback.matchSampleRate"
         static let autoQuality = "playback.autoQuality"
         static let offerLowerQuality = "playback.offerLowerQuality"
@@ -209,4 +217,12 @@ public enum AppMode: String, Codable, Sendable, CaseIterable {
         case .listen: "Listen"
         }
     }
+}
+
+/// How Now Playing shows the song playing.
+public enum NowPlayingStyle: String, Codable, Sendable, CaseIterable {
+    /// The cover, square (the default).
+    case cover
+    /// A record turning slowly, the cover as its label; it stops while paused.
+    case record
 }

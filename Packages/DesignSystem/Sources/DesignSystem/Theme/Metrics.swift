@@ -67,6 +67,11 @@ public struct Metrics: Sendable, Equatable {
     public let heroHeightFraction: CGFloat
     /// The hero's text column.
     public let heroTextWidth: CGFloat
+    /// Home's hero (TV, Mac, iPad) and an album's or playlist's header: how far below the top bar
+    /// (iPhone's album and playlist headers: the status bar) their content starts. A fixed distance, not a share of the screen, so the page opens the same way
+    /// on every device and window size (owner, 2026-12-01). TV keeps about the room it had when
+    /// the header was as tall as Home's hero.
+    public let pageHeaderTop: CGFloat
 
     // MARK: Shapes and controls
 
@@ -101,7 +106,7 @@ public struct Metrics: Sendable, Equatable {
         layout: .tv,
         displaySize: 76, titleSize: 48, rowTitleSize: 38, headlineSize: 29, bodySize: 29, captionSize: 23, badgeSize: 18,
         screenMargin: 90, screenMarginVertical: 60, cardSpacing: 40, rowSpacing: 56,
-        posterWidth: 250, landscapeCardWidth: 400, castImageSize: 150, heroHeightFraction: 0.76, heroTextWidth: 900,
+        posterWidth: 250, landscapeCardWidth: 400, castImageSize: 150, heroHeightFraction: 0.76, heroTextWidth: 900, pageHeaderTop: 400,
         cardRadius: 12, buttonRadius: 12, badgeRadius: 6, buttonHeight: 72, buttonPadding: 36, iconButtonSize: 60,
         avatarSize: 64, progressHeight: 8,
         focusScale: 1.1, focusRingWidth: 4,
@@ -112,7 +117,7 @@ public struct Metrics: Sendable, Equatable {
         layout: .regular,
         displaySize: 48, titleSize: 28, rowTitleSize: 20, headlineSize: 15, bodySize: 14, captionSize: 12, badgeSize: 11,
         screenMargin: 40, screenMarginVertical: 24, cardSpacing: 16, rowSpacing: 28,
-        posterWidth: 160, landscapeCardWidth: 272, castImageSize: 80, heroHeightFraction: 0.6, heroTextWidth: 560,
+        posterWidth: 160, landscapeCardWidth: 272, castImageSize: 80, heroHeightFraction: 0.6, heroTextWidth: 560, pageHeaderTop: 96,
         cardRadius: 10, buttonRadius: 8, badgeRadius: 4, buttonHeight: 38, buttonPadding: 20, iconButtonSize: 30,
         avatarSize: 30, progressHeight: 4,
         focusScale: 1.04, focusRingWidth: 3,
@@ -123,7 +128,7 @@ public struct Metrics: Sendable, Equatable {
         layout: .compact,
         displaySize: 34, titleSize: 26, rowTitleSize: 19, headlineSize: 17, bodySize: 15, captionSize: 13, badgeSize: 10,
         screenMargin: 20, screenMarginVertical: 16, cardSpacing: 10, rowSpacing: 22,
-        posterWidth: 112, landscapeCardWidth: 200, castImageSize: 72, heroHeightFraction: 0.55, heroTextWidth: 360,
+        posterWidth: 112, landscapeCardWidth: 200, castImageSize: 72, heroHeightFraction: 0.55, heroTextWidth: 360, pageHeaderTop: 52,
         cardRadius: 8, buttonRadius: 8, badgeRadius: 4, buttonHeight: 46, buttonPadding: 18, iconButtonSize: 36,
         avatarSize: 34, progressHeight: 3,
         focusScale: 1, focusRingWidth: 3,

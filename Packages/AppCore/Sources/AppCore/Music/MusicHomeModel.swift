@@ -76,7 +76,11 @@ public final class MusicHomeModel {
 
     private let store: LibraryStore
     private let now: @Sendable () -> Date
+    /// Bumped by every listening read: only the latest one publishes.
     private var generation = 0
+    /// Bumped by every library read (`reload`): only the latest one keeps its rows. Separate, so a
+    /// listening refresh during a reload doesn't throw the reload's new library rows away.
+    private var libraryGeneration = 0
     /// The rows that don't depend on listening (mixes, recently added, album rows), kept between
     /// `reloadListening` calls.
     private var libraryRows: LibraryRows?
@@ -103,12 +107,13 @@ public final class MusicHomeModel {
 
     /// Reads everything again (on appear and whenever the cache changes).
     public func reload() async {
-        generation += 1
-        let generation = generation
+        libraryGeneration += 1
+        let libraryGeneration = libraryGeneration
         do {
             let library = try await readLibraryRows()
-            guard generation == self.generation else { return }
+            guard libraryGeneration == self.libraryGeneration else { return }
             libraryRows = library
+            generation += 1
             try await readListening(library, generation: generation)
         } catch {
             Self.logger.error("Couldn't read the Music home: \(String(describing: error), privacy: .public)")

@@ -15,32 +15,65 @@ enum Route: Hashable {
     case settingsChoice(SettingsChoice)
     /// Settings > About: the app's licence, its terms of use, the acknowledgements and each component's licence.
     case legal(LegalPage)
-    /// The search page, scoped to the tab it was opened from.
-    case search(SearchScope)
     /// A playlist's page.
     case playlist(PlaylistID)
+    /// Listen's Library: one of its sections (Artists, Albums, Songs).
+    case musicSection(MusicSection)
 }
 
-/// The app's sections. Watch: Home, Movies, TV Shows. Listen: Home, Playlists, Songs, Albums, Artists. A
+/// Listen's Library tab: a menu of these, each opening its own page (owner, 2026-12-02: one tab
+/// for the three on every device, so Listen fits the iPhone's five tabs without a More tab).
+enum MusicSection: Hashable, CaseIterable, Identifiable {
+    case artists, albums, songs
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .artists: "Artists"
+        case .albums: "Albums"
+        case .songs: "Songs"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .artists: "music.mic"
+        case .albums: "square.stack"
+        case .songs: "music.note"
+        }
+    }
+
+    /// What the section's page lists.
+    var itemType: ItemType {
+        switch self {
+        case .artists: .artist
+        case .albums: .album
+        case .songs: .track
+        }
+    }
+}
+
+/// The app's sections. Watch: Home, Movies, TV Shows. Listen: Home, Playlists, Library. A
 /// section shows only when a library of its kind exists. Search is the tab view's search tab on
 /// every device.
 enum MainTab: Hashable, CaseIterable {
-    /// Left of Home, one step away: the user, Watch / Listen, Settings (owner, 2026-11-30).
+    /// The user, Watch / Listen, Settings: a gear with no title, left of Home and so one step away
+    /// (owner, 2026-12-01: right of Search isn't possible, the system always puts its search tab
+    /// last).
     case profile
-    case home, playlists, movies, shows, songs, albums, artists, search
+    case home, playlists, movies, shows, library, search
     /// iPhone: the tab bar's Watch / Listen switch. Never selected: choosing it switches.
     case switchMode
 
     var title: String {
         switch self {
-        case .profile: "Profile"
+        case .profile: "Settings"
         case .home: "Home"
         case .playlists: "Playlists"
         case .movies: "Movies"
         case .shows: "TV Shows"
-        case .songs: "Songs"
-        case .albums: "Albums"
-        case .artists: "Artists"
+        case .library: "Library"
         case .search: "Search"
         case .switchMode: "Switch"
         }
@@ -48,14 +81,12 @@ enum MainTab: Hashable, CaseIterable {
 
     var systemImage: String {
         switch self {
-        case .profile: "person.crop.circle"
+        case .profile: "gearshape"
         case .home: "house.fill"
         case .playlists: "music.note.list"
         case .movies: "film"
         case .shows: "tv"
-        case .songs: "music.note"
-        case .albums: "square.stack"
-        case .artists: "music.mic"
+        case .library: "square.stack.fill"
         case .search: "magnifyingglass"
         case .switchMode: "arrow.left.arrow.right"
         }
@@ -68,7 +99,7 @@ enum MainTab: Hashable, CaseIterable {
     var mode: AppMode? {
         switch self {
         case .movies, .shows: .watch
-        case .playlists, .songs, .albums, .artists: .listen
+        case .playlists, .library: .listen
         case .profile, .home, .search, .switchMode: nil
         }
     }
@@ -78,7 +109,7 @@ enum MainTab: Hashable, CaseIterable {
         switch self {
         case .movies: .movie
         case .shows: .show
-        case .playlists, .songs, .albums, .artists: .artist
+        case .playlists, .library: .artist
         case .profile, .home, .search, .switchMode: nil
         }
     }
@@ -88,10 +119,7 @@ enum MainTab: Hashable, CaseIterable {
         switch self {
         case .movies: .movie
         case .shows: .show
-        case .songs: .track
-        case .albums: .album
-        case .artists: .artist
-        case .profile, .home, .playlists, .search, .switchMode: nil
+        case .profile, .home, .playlists, .library, .search, .switchMode: nil
         }
     }
 }
@@ -135,10 +163,10 @@ struct MainShell: View {
     @State private var paths: [MainTab: [Route]] = [:]
     /// Each library tab's chosen library (nil: all of that kind, merged).
     @State private var selectedLibraries: [MainTab: Library] = [:]
-    /// Apple TV: the tab just chosen in the top bar. Each tab has its own bar, so the one that was
-    /// pressed goes away with the old page, and focus would fall to the avatar; the new bar puts
-    /// it back on this tab.
-    @State private var tabToFocus: MainTab?
+    /// Likewise for Library's sections, kept as their pages close and open again.
+    @State private var sectionLibraries: [MusicSection: Library] = [:]
+    /// The search field's text and scope (`SearchPlacement`: the field may be above the page).
+    @State private var search: SearchQuery
     /// A page is scrolling down: the floating mini player shrinks (Apple Music's pill).
     @State private var miniPlayerCollapsed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -146,22 +174,51 @@ struct MainShell: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
+    init(library: LibraryModel) {
+        self.library = library
+        _search = State(initialValue: SearchQuery(mode: library.mode))
+    }
+
     /// One navigation on every device (owner, 2026-11-30): the system's tab view, drawn the
     /// platform's way (iPhone's bottom bar, iPad's and Apple TV's top bar, the Mac's toolbar),
     /// with Search as its search tab. Each tab has its
     /// own page stack (`pages(for:)`).
     var body: some View {
-        TabView(selection: Binding(get: { tab }, set: { chosen in
-            // The switch is a tab only to sit in the bar: choosing it switches and leaves the tab be.
-            if chosen == .switchMode { switchMode(library, reduceMotion: reduceMotion) } else { tab = chosen }
-        })) {
+        TabView(selection: Binding(get: { tab }, set: { select($0) })) {
             ForEach(tabs, id: \.self) { tab in
-                Tab(tab.title, systemImage: tab.systemImage, value: tab, role: tab == .search ? .search : nil) {
-                    stack(for: tab)
+                if tab == .profile {
+                    // Just the gear, like Search's magnifying glass; VoiceOver reads its name.
+                    Tab(value: tab) {
+                        stack(for: tab)
+                    } label: {
+                        Image(systemName: tab.systemImage)
+                            .accessibilityLabel(tab.title)
+                    }
+                } else {
+                    #if os(tvOS)
+                    // Apple TV: names only, as in the TV app (owner, 2026-12-01). Search keeps the
+                    // system's magnifying glass.
+                    Tab(value: tab, role: tab == .search ? .search : nil) {
+                        stack(for: tab)
+                    } label: {
+                        Text(tab.title)
+                    }
+                    #else
+                    Tab(tab.title, systemImage: tab.systemImage, value: tab, role: tab == .search ? .search : nil) {
+                        stack(for: tab)
+                    }
+                    #endif
                 }
             }
             // Watch / Listen isn't a tab any more; it needs a new home (owner, 2026-11-30).
         }
+        .modifier(TabViewSearch(query: search, library: library))
+        #if os(tvOS)
+        // Clicking the tab that's showing returns it to its first page (`select` can't see it here).
+        .background(TabBarClickObserver {
+            if paths[tab]?.isEmpty == false { paths[tab] = [] }
+        })
+        #endif
         #if os(iOS)
         // Apple Music's pill: the tab bar's accessory, and the bar shrinks while scrolling down.
         .modifier(MusicAccessoryModifier(music: library.music, active: library.mode == .listen && usesTabBarAccessory))
@@ -179,7 +236,7 @@ struct MainShell: View {
         .animation(.smooth(duration: 0.35), value: library.music.current == nil)
         // Mac pages aren't in a SwiftUI navigation stack (see `MacPageStack`): Back is ours.
         .toolbar {
-            if canGoBack, library.nowPlaying == nil, !library.music.showsNowPlaying {
+            if canGoBack {
                 ToolbarItem(placement: .navigation) {
                     Button { paths[tab]?.removeLast() } label: { Label("Back", systemImage: "chevron.left") }
                         .keyboardShortcut("[", modifiers: .command)
@@ -188,15 +245,44 @@ struct MainShell: View {
             }
         }
         .toolbar(removing: .title)
+        // The window draws its toolbar (the tabs) above everything in it: while the player, Now
+        // Playing or the Watch / Listen logo covers the shell, it's hidden, with the close,
+        // minimize and full-screen buttons (owner, 2026-12-01). Other devices present those in a
+        // full-screen cover instead (`SignedInRoot`).
+        .toolbarVisibility(isCovered ? .hidden : .automatic, for: .windowToolbar)
         #endif
         .onChange(of: tab) { miniPlayerCollapsed = false }
+        // Mac: View → Search (⌘F) opens the Search tab with its field focused.
+        .onChange(of: model.showsSearch) { _, shows in
+            guard shows else { return }
+            model.showsSearch = false
+            tab = .search
+            search.focusRequest += 1
+        }
         .onChange(of: model.pendingLink, initial: true) { _, link in open(link) }
         .onChange(of: playlistCoordinator.opening) { _, id in openPlaylist(id) }
     }
 
     #if os(macOS)
     private var canGoBack: Bool { !(paths[tab] ?? []).isEmpty }
+
+    /// Something is layered over the shell (`SignedInRoot`'s `CoverContent`).
+    private var isCovered: Bool {
+        library.isSwitchingMode || library.nowPlaying != nil || library.music.showsNowPlaying
+    }
     #endif
+
+    /// A tab chosen. The switch is a tab only to sit in the bar: choosing it switches mode and
+    /// leaves the tab be. Choosing the tab that's showing again returns it to its first page, as
+    /// in the system's apps (owner, 2026-12-01).
+    private func select(_ chosen: MainTab) {
+        if chosen == .switchMode { return switchMode(library, reduceMotion: reduceMotion) }
+        if chosen == tab, paths[chosen]?.isEmpty == false {
+            paths[chosen] = []
+            return
+        }
+        tab = chosen
+    }
 
     /// A Top Shelf tile (or another `mezzanine://` link): play straight away, or open the page on Home.
     /// Both are Watch's: in Listen, the switch happens first and the new shell opens the link.
@@ -248,12 +334,7 @@ struct MainShell: View {
     }
 
     private func tabRoot(_ tab: MainTab) -> some View {
-        TabRoot(tab: tab, tabs: tabs, selection: Binding(get: { self.tab }, set: { chosen in
-                    #if os(tvOS)
-                    tabToFocus = chosen
-                    #endif
-                    self.tab = chosen
-                }), focusRequest: $tabToFocus, library: library,
+        TabRoot(tab: tab, library: library, search: search,
                 selectedLibrary: Binding(get: { selectedLibraries[tab] }, set: { selectedLibraries[tab] = $0 }))
     }
 
@@ -323,30 +404,40 @@ struct MainShell: View {
             AcknowledgementsScreen()
         case let .legal(page):
             LegalTextScreen(page: page)
-        case let .search(scope):
-            SearchScreen(library: library, scope: scope)
         case let .playlist(id):
             PlaylistScreen(id: id)
+        case let .musicSection(section):
+            MusicSectionScreen(section: section, library: library,
+                               selectedLibrary: Binding(get: { sectionLibraries[section] },
+                                                        set: { sectionLibraries[section] = $0 }))
         }
     }
 }
 
-/// The first page of a tab, with the top bar (TV, Mac) or a compact header (iPhone).
+/// The system search field on the tab view, where it belongs there (`SearchPlacement.tabView`).
+private struct TabViewSearch: ViewModifier {
+    let query: SearchQuery
+    let library: LibraryModel
+
+    func body(content: Content) -> some View {
+        if SearchPlacement.current == .tabView {
+            content.searchField(query, library: library)
+        } else {
+            content
+        }
+    }
+}
+
+/// The first page of a tab, under the system's tab bar.
 private struct TabRoot: View {
     let tab: MainTab
-    let tabs: [MainTab]
-    @Binding var selection: MainTab
-    /// The tab to focus once this page's bar appears (it was just chosen).
-    @Binding var focusRequest: MainTab?
     let library: LibraryModel
+    let search: SearchQuery
     @Binding var selectedLibrary: Library?
-    @State private var scrolled = false
-    @Namespace private var searchNamespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         page
-            // iPhone's Search tab keeps the system search bar.
+            // The Search tab keeps the system's bar, for the search field where it's the page's own.
             #if !os(macOS)
             .hidesNavigationChrome(tab != .search)
             #endif
@@ -356,29 +447,19 @@ private struct TabRoot: View {
     @ViewBuilder
     private var page: some View {
         content
-            .tracksScrolled($scrolled)
             #if os(macOS)
             // The tabs are in the window's toolbar; the page starts just below it.
             .environment(\.pageTopInset, PlatformActions.topBarHeight)
             #endif
     }
 
-    private var topBar: some View {
-        TopBar(tabs: tabs, selection: $selection, focusRequest: $focusRequest, scrolled: scrolled,
-               switchTarget: library.availableModes.count > 1 ? library.mode.other : nil,
-               onSwitch: { switchMode(library, reduceMotion: reduceMotion) }) {
-            TopBarActions(tab: tab, searching: false, namespace: searchNamespace, onSearch: { _ in }) {
-                if tab == .playlists {
-                    PlaylistOptionsMenu(playlists: library.playlists)
-                } else if let model = optionsModel {
-                    BrowseOptionsMenu(model: model, libraries: libraries, selectedLibrary: $selectedLibrary, allTitle: tab.title)
-                }
-            }
-        }
+    @ViewBuilder
+    private var content: some View {
+        tabPage(tab)
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func tabPage(_ tab: MainTab) -> some View {
         switch tab {
         case .home:
             switch library.mode {
@@ -391,14 +472,17 @@ private struct TabRoot: View {
         case .profile:
             ProfileScreen(library: library)
         case .search:
-            SearchScreen(library: library, scope: SearchScope(tab: .search, mode: library.mode))
+            SearchScreen(library: library, query: search)
+        case .library:
+            MusicLibraryScreen()
         case .switchMode:
             EmptyView()
-        case .movies, .shows, .songs, .albums, .artists:
-            if let model = browseModel {
+        case .movies, .shows:
+            if let type = tab.libraryType, let itemType = tab.itemType {
+                let model = library.browseModel(of: type, listing: itemType, in: currentLibrary)
                 BrowseScreen(model: model, title: currentLibrary?.title ?? tab.title,
                              optionsInHeader: true, libraries: libraries, selectedLibrary: $selectedLibrary,
-                             layout: tab == .songs ? .songs : .grid)
+                             pushed: false)
                     .id(ObjectIdentifier(model))
             }
         }
@@ -415,236 +499,16 @@ private struct TabRoot: View {
         selectedLibrary.flatMap { libraries.contains($0) ? $0 : nil }
     }
 
-    /// A library tab's grid: one library, or every library of the kind merged.
-    private var browseModel: BrowseModel? {
-        guard let type = tab.libraryType, let itemType = tab.itemType else { return nil }
-        if let selected = currentLibrary {
-            return library.browseModel("library|\(selected.serverID)|\(selected.id)|\(itemType.rawValue)",
-                                       scope: .library(selected, listing: itemType))
-        }
-        return library.browseModel("all|\(type.rawValue)|\(itemType.rawValue)", scope: .allLibraries(ofType: type, listing: itemType))
-    }
-
-    /// What the top bar's sort and filter button acts on: the tab's grid (Home has none).
-    private var optionsModel: BrowseModel? {
-        #if os(iOS)
-        nil
-        #else
-        browseModel
-        #endif
-    }
 }
 
-/// The top bar's right end: search, then sort and filter at the very edge (owner, 2026-11-29).
-/// Search opens the search page scoped to this tab (⌘F): pushed on Apple TV, a layer over the tab
-/// on the Mac, where this button grows into the search field.
-private struct TopBarActions<Options: View>: View {
-    let tab: MainTab
-    /// Mac: the search layer is open (the field, not this button, is where the shape lives).
-    let searching: Bool
-    let namespace: Namespace.ID
-    let onSearch: (SearchScope) -> Void
-    let options: Options
-    @Environment(\.openRoute) private var openRoute
-
-    init(tab: MainTab, searching: Bool, namespace: Namespace.ID, onSearch: @escaping (SearchScope) -> Void,
-         @ViewBuilder options: () -> Options) {
-        self.tab = tab
-        self.searching = searching
-        self.namespace = namespace
-        self.onSearch = onSearch
-        self.options = options()
-    }
-
-    @Environment(LibraryModel.self) private var library
-
-    var body: some View {
-        HStack(spacing: 12) {
-            #if os(tvOS)
-            NowPlayingButton(music: library.music)
-            #endif
-            Button {
-                #if os(macOS)
-                onSearch(SearchScope(tab: tab, mode: library.mode))
-                #else
-                openRoute(.search(SearchScope(tab: tab, mode: library.mode)))
-                #endif
-            } label: { GlassIcon("Search", systemImage: "magnifyingglass") }
-                .glassIconButton()
-                .matchedGeometryEffect(id: SearchScope.fieldID, in: namespace, properties: .frame, isSource: !searching)
-                .shortcut("f")
-                .help(tab == .home ? "Search (⌘F)" : "Search \(tab.title) (⌘F)")
-            options
+extension LibraryModel {
+    /// A library grid: one library, or every library of the kind merged.
+    func browseModel(of type: ItemType, listing itemType: ItemType, in selected: Library?) -> BrowseModel {
+        if let selected {
+            return browseModel("library|\(selected.serverID)|\(selected.id)|\(itemType.rawValue)",
+                               scope: .library(selected, listing: itemType))
         }
-    }
-}
-
-/// The profile menu, tabs and sync state on the left; search and sort/filter on the right.
-/// Focus moves in and out of it by position (owner, 2026-11-29): up from a poster lands on
-/// whatever is above it, not always on the selected tab.
-struct TopBar<Actions: View>: View {
-    let tabs: [MainTab]
-    @Binding var selection: MainTab
-    /// A tab just chosen (in the previous page's bar): this bar focuses it as it appears.
-    var focusRequest: Binding<MainTab?>?
-    /// The page under it has scrolled: the bar goes away until it scrolls back up (see `tracksScrolled`).
-    var scrolled = false
-    /// The mode the switch after the tabs goes to (nil: the account has only one).
-    var switchTarget: AppMode?
-    var onSwitch: () -> Void = {}
-    let actions: Actions
-    @Environment(LibraryModel.self) private var library
-    @Environment(\.metrics) private var metrics
-    @FocusState private var accountFocused: Bool
-    @FocusState private var focusedTab: MainTab?
-    /// The system glass buttons' height (Search): the tabs' bubble matches it, since the system's
-    /// padding differs by platform (much taller on Apple TV; owner, 2026-11-30).
-    @State private var controlHeight: CGFloat = 0
-
-    init(tabs: [MainTab], selection: Binding<MainTab>, focusRequest: Binding<MainTab?>? = nil, scrolled: Bool = false,
-         switchTarget: AppMode? = nil, onSwitch: @escaping () -> Void = {}, @ViewBuilder actions: () -> Actions) {
-        self.tabs = tabs
-        _selection = selection
-        self.focusRequest = focusRequest
-        self.scrolled = scrolled
-        self.switchTarget = switchTarget
-        self.onSwitch = onSwitch
-        self.actions = actions()
-    }
-
-    var body: some View {
-        HStack(spacing: metrics.cardSpacing * 0.6) {
-            AccountMenu(isFocused: accountFocused)
-                .focused($accountFocused)
-            // The app-wide controls on the left (the profile, then Watch / Listen in its own glass
-            // capsule), the tabs in one glass bubble, then search and sort/filter at the far right.
-            // Moving right from the tabs goes straight to Search (owner, 2026-11-30).
-            if let switchTarget {
-                ModeSwitch(target: switchTarget, action: onSwitch)
-            }
-            // Pills on one glass bubble (see `PillTabBar`), as tall as the glass buttons beside it.
-            // Narrow windows show the tabs as icons (their names in the tooltip and to VoiceOver).
-            PillTabBar(tabs.map { PillTabBar.Item($0, title: $0.title, systemImage: $0.systemImage, showsImage: $0 == .search) },
-                       selection: $selection, focus: $focusedTab, minHeight: controlHeight)
-                .padding(.leading, metrics.cardSpacing * 0.4)
-            Spacer(minLength: 0)
-            if library.sync.isSyncing {
-                ProgressView()
-                    .tint(Palette.textSecondary)
-                    #if os(macOS)
-                    .controlSize(.small)
-                    #endif
-                    .accessibilityLabel("Syncing")
-            }
-            actions
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlHeight = $0 }
-        }
-        .padding(.horizontal, metrics.screenMargin)
-        // Same height as the player's top row: just under the traffic lights.
-        .padding(.top, metrics.layout == .tv ? 40 : PlatformActions.topRowInset)
-        .padding(.bottom, metrics.layout == .tv ? 24 : 14)
-        .focusGroup()
-        #if os(tvOS)
-        // A page's first focus (opening the app, changing tabs) is its selected tab, not the
-        // avatar at the top left. Only the first focus: moving up from the page later still
-        // lands on whatever is above (owner, 2026-11-29).
-        .defaultFocus($focusedTab, selection)
-        // A tab chosen in the bar keeps focus: the bar it was in went away with the old page, and
-        // the system would otherwise pick the avatar. Only then, so coming back from a title's
-        // page still returns focus to the poster that opened it.
-        .onAppear {
-            guard let request = focusRequest, request.wrappedValue == selection else { return }
-            request.wrappedValue = nil
-            Task { focusedTab = selection }
-        }
-        #endif
-        .hidesWhenScrolled(scrolled)
-    }
-}
-
-/// Beside the profile, before the tabs, in its own glass capsule: switches the whole app to Watch
-/// or Listen (owner, 2026-11-30). The system's Liquid Glass button (`.glass`), not our own style, with an icon so it reads as a different kind of control
-/// from the tabs. Narrow windows show its icon alone, as they do the tabs.
-private struct ModeSwitch: View {
-    let target: AppMode
-    let action: () -> Void
-    @Environment(\.metrics) private var metrics
-
-    var body: some View {
-        Button(action: action) {
-            if metrics.layout == .compact {
-                Image(systemName: target.systemImage)
-            } else {
-                Label(target.title, systemImage: target.systemImage)
-            }
-        }
-        // The shared secondary glass button, like Shuffle: same type, icon and height.
-        .actionButton(.secondary)
-        .accessibilityLabel("Switch to \(target.title)")
-        .help("Switch to \(target.title)")
-    }
-}
-
-/// The signed-in user's avatar, opening the profile menu: Switch User, Settings and Sign Out.
-/// Focused (Siri Remote, keyboard), the avatar lifts and gets the white ring, like a poster.
-struct AccountMenu: View {
-    /// Passed in from the owner's `@FocusState`: a menu's label doesn't reliably see its own focus.
-    var isFocused: Bool
-    @Environment(AppModel.self) private var model
-    @Environment(\.metrics) private var metrics
-    @Environment(\.openRoute) private var openRoute
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var confirmsSignOut = false
-
-    var body: some View {
-        Menu {
-            if let account {
-                Section(account.displayName) {
-                    items
-                }
-            } else {
-                items
-            }
-        } label: {
-            Avatar(name: account?.displayName ?? "?", imageURL: account?.avatar, size: metrics.avatarSize)
-                .padding(metrics.focusRingWidth + 2)
-                .overlay {
-                    Circle()
-                        .strokeBorder(isFocused ? Palette.focusRing : .clear, lineWidth: metrics.focusRingWidth)
-                }
-                .scaleEffect(isFocused && !reduceMotion ? metrics.focusScale : 1)
-                .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: metrics.layout == .tv ? 16 : 6, y: 4)
-                .animation(Motion.focus(reduced: reduceMotion), value: isFocused)
-                .contentShape(Circle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(TileButtonStyle())
-        #if !os(tvOS)
-        .menuIndicator(.hidden)
-        #endif
-        .accessibilityLabel("Profile\(account.map { ": \($0.displayName)" } ?? "")")
-        .help("Profile")
-        .alert("Sign out of Plex?", isPresented: $confirmsSignOut) {
-            Button("Sign Out", role: .destructive) { model.signOut() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Mezzanine forgets your servers and library on this device. You'll need to sign in with Plex again.")
-        }
-    }
-
-    @ViewBuilder
-    private var items: some View {
-        Button("Switch User…", systemImage: "person.2") { model.showsUserSwitcher = true }
-        Button("Settings…", systemImage: "gearshape") { openRoute(.settings) }
-        Divider()
-        Button("Sign Out…", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-            confirmsSignOut = true
-        }
-    }
-
-    private var account: Account? {
-        if case let .signedIn(account) = model.phase { return account }
-        return nil
+        return browseModel("all|\(type.rawValue)|\(itemType.rawValue)", scope: .allLibraries(ofType: type, listing: itemType))
     }
 }
 
@@ -719,6 +583,12 @@ extension View {
     /// gestures work on every device (iPhone/iPad edge swipe, Mac trackpad and ⌘[) (owner,
     /// 2026-11-30). The bar floats over the page, which keeps the same room at the top.
     /// Apple TV: no bar; the remote's Back button.
+    /// `systemBackButton()` on a pushed page; nothing on a tab's first page.
+    @ViewBuilder
+    func backButton(_ pushed: Bool) -> some View {
+        if pushed { systemBackButton() } else { self }
+    }
+
     @ViewBuilder
     func systemBackButton() -> some View {
         #if os(tvOS)

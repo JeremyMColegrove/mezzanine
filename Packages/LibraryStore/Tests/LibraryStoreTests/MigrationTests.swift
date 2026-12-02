@@ -21,7 +21,7 @@ import Testing
             #expect(tables.contains(table), "missing \(table)")
         }
         let applied = try await store.writer.read { try Schema.migrator.appliedMigrations($0) }
-        #expect(applied == ["v1", "v2-search-titles", "v3-playlists"])
+        #expect(applied == ["v1", "v2-search-titles", "v3-playlists", "v4-playlist-entries-saved"])
     }
 
     @Test func reopeningKeepsTheCache() async throws {

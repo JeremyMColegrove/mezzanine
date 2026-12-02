@@ -1,6 +1,6 @@
 # Mezzanine
 
-A native Plex client for Apple TV, Mac and iPhone, built for people who care how their library looks and sounds.
+A native Plex client for Apple TV, Mac and iPhone, for movies, TV and music, built for people who care how their library looks and sounds.
 
 ## Why
 
@@ -23,7 +23,20 @@ high-quality experience without compromise. Plex is first; more servers are comi
 - **The details.** Skip intro and credits, a next-episode countdown, audio and subtitles remembered for each
   series, scrubbing thumbnails, a sleep timer, Plex Home users, and watch progress that syncs with the official
   Plex apps.
-- **Music (coming in M9).** Gapless, lossless music playback with its own home screen for albums and artists.
+- **Watch and Listen.** The app has two modes. Watch is for movies and TV shows. Listen is a full music
+  app with its own home, library and search. Switch between them from the Settings tab (or ⌘1 / ⌘2 on the Mac).
+  If your account only has one kind of library, you won't see the switch.
+- **Music.** Music has its own audio engine, separate from the video player. Playback is gapless and
+  lossless, plays at each file's own sample rate, and handles a change of headphones or DAC without a hiccup.
+  The Listen home has On Repeat, Recently Played, Mixes for You, Top Songs, Recently Added and
+  Forgotten Favourites. You can browse artists, albums and songs, and use a queue with Play Next, shuffle and repeat.
+  Playlists sync with Plex and can be created, edited and reordered, with Undo.
+- **Now Playing.** A full-screen view built for the TV: the album cover sits over a slowly moving blur of
+  its colours, and the controls fade away while music plays. There's a mini player on every device. On
+  Apple TV the Siri Remote controls everything, and on iPhone you can pick AirPlay or Bluetooth
+  speakers. Music keeps playing in the background.
+- **One layout everywhere.** Every device uses the system tab view, drawn the way each platform
+  draws it. On the Mac you can swipe back on the trackpad.
 
 ## Roadmap
 
@@ -35,7 +48,7 @@ high-quality experience without compromise. Plex is first; more servers are comi
 | M6 | Apple TV app: Top Shelf, frame rate and HDR matching, playback hardening | ✅ Done |
 | M7 | Netflix-style home: genre and decade rows, collections, "Because you watched" | ✅ Done |
 | M8 | Search improvements | ✅ Done |
-| M9 | Music playback: artists, albums, playlists, gapless, Now Playing | 🚧 In progress |
+| M9 | Music: Watch and Listen modes, gapless playback, artists, albums, playlists, Now Playing | ✅ Done |
 | M10 | iCloud settings sync, iPad layouts | ⏳ Not yet completed |
 | Later | More servers (e.g. Jellyfin) | ⏳ Not yet completed |
 
@@ -53,7 +66,10 @@ xcodegen generate              # creates Mezzanine.xcodeproj from project.yml
 ```
 
 Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` to set your signing team. To run the Plex
-integration tests, run the Debug Mac app once and sign in, and the tests reuse that sign-in. The
+integration tests, run the Debug Mac app once and sign in, and the tests reuse that sign-in. Tests
+never stream video from the server unless you set `PLEX_TEST_PLAYBACK=1`; the Dolby Vision playback
+tests use half-second clips cut once with `RECORD_CLIPS=1 swift test --filter ServerClipRecorder` in
+`Packages/AppCore` (into `Fixtures/clips`, git-ignored), and skip without them. The
 architecture and the reasons behind it are in [`docs/`](docs/). Start with
 [`decisions.md`](docs/decisions.md) and [`playback-architecture.md`](docs/playback-architecture.md).
 

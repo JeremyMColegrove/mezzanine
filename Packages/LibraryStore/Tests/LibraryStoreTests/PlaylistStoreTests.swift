@@ -114,6 +114,28 @@ import Testing
         #expect(try await store.playlist(road.id)?.title == "Road Trip")
     }
 
+    /// A listing asked for before a playlist was created here doesn't have it: it stays.
+    @Test func aPlaylistCreatedHereSurvivesAnOlderListing() async throws {
+        let created = try await server.create(title: "New", kind: .audio, items: [])
+        try await store.savePlaylist(created, editedAt: clock.now + 30)
+        _ = try await store.savePlaylistListing([], serverID: serverA, listedAt: clock.now)
+        #expect(try await store.playlist(created.id) != nil)
+        _ = try await store.savePlaylistListing([], serverID: serverA, listedAt: clock.now + 60)
+        #expect(try await store.playlist(created.id) == nil, "a newer listing without it deletes it")
+    }
+
+    /// A rename (or new picture) of a playlist whose entries were never fetched leaves them unknown,
+    /// so opening it still fetches them rather than showing it empty.
+    @Test func aRenameDoesNotMakeEntriesKnown() async throws {
+        let road = server.seed("Road Trip", items: [Self.tracks[0]])
+        _ = try await store.savePlaylistListing([road], serverID: serverA, listedAt: clock.now)
+        #expect(try await store.entries(of: road.id) == nil)
+        var renamed = road
+        renamed.title = "Road Trip 2"
+        try await store.savePlaylist(renamed, editedAt: clock.now + 30)
+        #expect(try await store.entries(of: road.id) == nil)
+    }
+
     @Test func membershipCountsHowManyOfTheItemsEachPlaylistHolds() async throws {
         let road = server.seed("Road Trip", items: Array(Self.tracks[0..<3]))
         let one = server.seed("One", items: [Self.tracks[1]])
@@ -201,7 +223,9 @@ import Testing
     @Test func playlistsCreatedHereAreKnownBeforeAnySync() async throws {
         let created = try await server.create(title: "New", kind: .audio, items: [Self.tracks[0]])
         try await store.savePlaylist(created)
-        #expect(try await store.entries(of: created.id) == [], "edited here: known, empty until entries are saved")
+        #expect(try await store.entries(of: created.id) == nil, "its fields alone say nothing about its entries")
+        try await store.saveEntries([], of: created.id)
+        #expect(try await store.entries(of: created.id) == [], "saved here: known and empty")
         try await store.saveEntries(try await SyncTests.collect(server.entries(of: created.id)), of: created.id)
         #expect(try await titles(created.id) == ["Song t1"])
         try await store.deletePlaylist(created.id)

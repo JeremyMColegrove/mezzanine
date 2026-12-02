@@ -20,13 +20,16 @@ public enum FocusShape: Sendable {
 
 public extension View {
     /// The part of a card that shows focus: scaled by `Metrics.focusScale`, with the focus ring.
-    func cardFocusTarget(shape: FocusShape = .card) -> some View {
-        modifier(CardFocusTarget(shape: shape))
+    /// `scale` overrides it for a wide card, which the usual scale would grow far more than a
+    /// poster (a page-wide card gains its width × 0.1 on TV).
+    func cardFocusTarget(shape: FocusShape = .card, scale: CGFloat? = nil) -> some View {
+        modifier(CardFocusTarget(shape: shape, scale: scale))
     }
 }
 
 private struct CardFocusTarget: ViewModifier {
     let shape: FocusShape
+    let scale: CGFloat?
     @Environment(\.isFocused) private var isFocused
     @Environment(\.metrics) private var metrics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -44,7 +47,7 @@ private struct CardFocusTarget: ViewModifier {
                     }
                 }
             }
-            .scaleEffect(isFocused && !reduceMotion ? metrics.focusScale : 1)
+            .scaleEffect(isFocused && !reduceMotion ? (scale ?? metrics.focusScale) : 1)
             .shadow(color: .black.opacity(isFocused ? 0.6 : 0), radius: metrics.layout == .tv ? 24 : 8, y: metrics.layout == .tv ? 14 : 4)
             .zIndex(isFocused ? 1 : 0)
             .animation(Motion.focus(reduced: reduceMotion), value: isFocused)

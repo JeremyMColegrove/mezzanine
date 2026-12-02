@@ -28,7 +28,9 @@ public struct MusicQueue: Equatable, Sendable {
     /// Every entry: played, current, then up next. Songs move only when one is taken out of Up
     /// Next to play (shuffle, Play Now), so the played part reads in the order it was heard.
     public private(set) var entries: [Entry] = []
-    public private(set) var currentIndex: Int?
+    public private(set) var currentIndex: Int? {
+        didSet { if let currentIndex { heardIDs.insert(entries[currentIndex].id) } }
+    }
     public var repeatMode: RepeatMode = .off
     public private(set) var isShuffled = false
     /// How many songs right after the current one were already heard: Previous was pressed, and
@@ -36,6 +38,9 @@ public struct MusicQueue: Equatable, Sendable {
     public private(set) var replayCount = 0
     /// Added with Play Next: they play next even when shuffled (the first of them in Up Next).
     private var playNextIDs: Set<Entry.ID> = []
+    /// Every entry that has been current. Jumping ahead in the queue leaves the songs it passed before
+    /// the current one without being heard: shuffle turned on hands those back to Up Next.
+    private var heardIDs: Set<Entry.ID> = []
     /// Decides the shuffled pick, so what the engine readies (`following`) is what then plays.
     /// Moves on with every song change.
     private var seed: UInt64 = 0
@@ -43,8 +48,9 @@ public struct MusicQueue: Equatable, Sendable {
 
     public init() {}
 
-    /// `items` with the one at `startAt` current. Shuffled: that one (`startAt` nil: a random one)
-    /// moves to the front and plays first; the rest keep their order.
+    /// `items` with the one at `startAt` current and first: nothing starts out played. Unshuffled,
+    /// the songs above it go to the end of Up Next. Shuffled: that one (`startAt` nil: a random
+    /// one) moves to the front and plays first; the rest keep their order.
     public init(_ items: [MediaItem], startAt: Int? = 0, shuffled: Bool = false) {
         var generator = SystemRandomNumberGenerator()
         self.init(items, startAt: startAt, shuffled: shuffled, using: &generator)
@@ -62,8 +68,13 @@ public struct MusicQueue: Equatable, Sendable {
             stir()
             currentIndex = 0
         } else {
-            currentIndex = start ?? 0
+            // Nothing above the starting song was heard: it plays first, the songs below it
+            // follow, then the ones above it — all in Up Next, none shown as played.
+            let first = start ?? 0
+            entries = Array(entries[first...] + entries[..<first])
+            currentIndex = 0
         }
+        heardIDs.insert(entries[currentIndex!].id)
     }
 
     private mutating func makeEntry(_ item: MediaItem) -> Entry {
@@ -95,8 +106,16 @@ public struct MusicQueue: Equatable, Sendable {
 
     /// What plays when the current song ends on its own, skipping `excluded` (songs that failed).
     public func following(excluding excluded: Set<Entry.ID> = []) -> Entry? {
-        if repeatMode == .one, let current, !excluded.contains(current.id) { return current }
-        return step(wrapping: repeatMode != .off, excluding: excluded).map { entries[$0.index] }
+        endStep(excluding: excluded).map { entries[$0.index] }
+    }
+
+    /// The one rule for what follows a song that ends on its own, shared by `following` (what the
+    /// engine readies), `advance` and `moveOn`: itself with repeat one, else the next step.
+    private func endStep(excluding excluded: Set<Entry.ID>) -> Step? {
+        if repeatMode == .one, let currentIndex, !excluded.contains(entries[currentIndex].id) {
+            return Step(index: currentIndex, stays: true)
+        }
+        return step(wrapping: repeatMode != .off, excluding: excluded)
     }
 
     /// How the queue moves on: to the song at `index`, taken out of its place first when `moves`
@@ -105,6 +124,8 @@ public struct MusicQueue: Equatable, Sendable {
         var index: Int
         var moves = false
         var wraps = false
+        /// Repeat one: the current song again, nothing changes.
+        var stays = false
     }
 
     private func step(wrapping: Bool, excluding excluded: Set<Entry.ID>) -> Step? {
@@ -131,7 +152,7 @@ public struct MusicQueue: Equatable, Sendable {
     }
 
     private mutating func take(_ step: Step) -> Entry {
-        guard let currentIndex else { return entries[step.index] }
+        guard let currentIndex, !step.stays else { return entries[step.index] }
         let heard = currentIndex + replayCount
         if !step.moves {
             replayCount = step.wraps ? 0 : max(0, heard - step.index)
@@ -168,9 +189,17 @@ public struct MusicQueue: Equatable, Sendable {
     /// last song stays current).
     @discardableResult
     public mutating func advance(excluding excluded: Set<Entry.ID> = []) -> Entry? {
-        if repeatMode == .one, let current, !excluded.contains(current.id) { return current }
-        guard let step = step(wrapping: repeatMode != .off, excluding: excluded) else { return nil }
-        return take(step)
+        endStep(excluding: excluded).map { take($0) }
+    }
+
+    /// The engine moved on to `id` by itself. When it's what `following` readied (same
+    /// `excluded`), the queue moves exactly as `advance` would: a shuffled pick is taken out of
+    /// Up Next to just after the songs heard, so the songs it skipped over stay to come. Anything
+    /// else is a jump.
+    @discardableResult
+    public mutating func moveOn(to id: Entry.ID, excluding excluded: Set<Entry.ID> = []) -> Entry? {
+        if let step = endStep(excluding: excluded), entries[step.index].id == id { return take(step) }
+        return jump(to: id)
     }
 
     /// Next, pressed: the next song even with repeat one; past the end only with repeat on.
@@ -249,6 +278,7 @@ public struct MusicQueue: Equatable, Sendable {
         guard let currentIndex, let index = entries.firstIndex(where: { $0.id == id }), index != currentIndex else { return }
         entries.remove(at: index)
         playNextIDs.remove(id)
+        heardIDs.remove(id)
         if index < currentIndex {
             self.currentIndex = currentIndex - 1
         } else if index <= currentIndex + replayCount {
@@ -275,7 +305,9 @@ public struct MusicQueue: Equatable, Sendable {
     }
 
     /// Shuffle on: each next song is taken at random from Up Next. Off: Up Next plays top to
-    /// bottom. Either way nothing in the queue moves.
+    /// bottom. Nothing heard moves; turning shuffle on only moves songs before the current one
+    /// that were never heard (jumped past) to the end of Up Next, so the
+    /// shuffle can pick them.
     public mutating func setShuffled(_ on: Bool) {
         var generator = SystemRandomNumberGenerator()
         setShuffled(on, using: &generator)
@@ -284,6 +316,14 @@ public struct MusicQueue: Equatable, Sendable {
     public mutating func setShuffled(_ on: Bool, using generator: inout some RandomNumberGenerator) {
         guard on != isShuffled else { return }
         isShuffled = on
-        if on { seed = generator.next() }
+        guard on else { return }
+        seed = generator.next()
+        guard let currentIndex else { return }
+        let unheard = entries[..<currentIndex].filter { !heardIDs.contains($0.id) }
+        guard !unheard.isEmpty else { return }
+        let skipped = Set(unheard.map(\.id))
+        entries.removeAll { skipped.contains($0.id) }
+        entries += unheard
+        self.currentIndex = currentIndex - unheard.count
     }
 }

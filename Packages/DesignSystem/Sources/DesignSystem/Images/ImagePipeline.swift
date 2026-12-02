@@ -56,7 +56,13 @@ public actor ImagePipeline {
                     let (data, response) = try await session.data(from: url)
                     if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
                     try Task.checkCancellation()
-                    return Self.decode(data, maxPixelSize: maxPixelSize)
+                    // ImageIO makes concurrent decodes wait on each other: a prefetch decoding at
+                    // utility would hold up an on-screen poster waiting behind it (a priority
+                    // inversion). So every decode runs at one priority; only the download is low.
+                    if priority >= .userInitiated { return Self.decode(data, maxPixelSize: maxPixelSize) }
+                    return await Task.detached(priority: .userInitiated) {
+                        Self.decode(data, maxPixelSize: maxPixelSize)
+                    }.value
                 } catch {
                     return nil
                 }

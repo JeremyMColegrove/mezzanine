@@ -24,6 +24,8 @@ public final class AppModel {
     public var showsUserSwitcher = false
     /// Set to open the Settings page (Mac: Mezzanine → Settings…, ⌘,); the shell pushes it and clears this.
     public var showsSettings = false
+    /// Set to go to Search with its field focused (Mac: View → Search, ⌘F); the shell clears this.
+    public var showsSearch = false
     /// A link to act on (a Top Shelf tile: play a title or open its page). The shell takes it once
     /// it is showing and sets this back to nil; until then (signing in, first sync) it waits.
     public var pendingLink: AppLink?

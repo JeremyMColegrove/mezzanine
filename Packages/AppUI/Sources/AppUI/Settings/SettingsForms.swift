@@ -171,7 +171,7 @@ private struct SettingsSidebarPage: View {
         .padding(.leading, metrics.screenMargin - 12)
         .padding(.top, SettingsTitleRow.clearance(metrics))
         .macWindowTop()
-        .background(Palette.background)
+        .background { PosterWallBackground() }
         .systemBackButton()
         .overlay(alignment: .top) { SettingsTitleRow(title: category.title) }
     }
@@ -183,29 +183,48 @@ private struct SettingsSidebarPage: View {
 enum SettingsSide {
     case symbol(String)
     case subtitlePreview
-    /// The profile page: the signed-in user's picture.
-    case avatar(name: String, imageURL: URL?)
+    /// The profile page: the signed-in user's picture, name and watch stats (nil while loading).
+    case profile(name: String, imageURL: URL?, stats: WatchStats?)
 }
 
 /// A settings page. Wide (Apple TV, Mac): the title centred at the top, the symbol or preview on the
-/// left and the list on the right, both centred vertically. Compact (iPhone): a large title over a
-/// grouped list.
-struct SettingsPage<Content: View>: View {
+/// left and the list on the right, both centred vertically. A narrow window (Mac, iPad): the side
+/// hides and the list takes the whole width, the profile's picture and stats heading it. Compact
+/// (iPhone): a large title over a grouped list.
+struct SettingsPage<Content: View, Top: View>: View {
     let title: String
     let side: SettingsSide
-    @ViewBuilder var content: Content
+    /// Above the list: the page's primary action (the profile's Watch / Listen switch), a glass
+    /// button outside the grouped rows.
+    let top: Top
+    let content: Content
+
+    init(title: String, side: SettingsSide, @ViewBuilder top: () -> Top, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.side = side
+        self.top = top()
+        self.content = content()
+    }
     @Environment(\.metrics) private var metrics
     @Environment(AppModel.self) private var model
+    /// Too narrow for the side and the list together (owner, 2026-12-01).
+    @State private var isNarrow = false
+
+    /// Below this page width the side hides: the list needs about half of it to read well.
+    private static var narrowWidth: CGFloat { 820 }
 
     var body: some View {
         Group {
             if metrics.layout == .compact {
                 compact
+            } else if isNarrow && !isTV {
+                narrow
             } else {
                 sideBySide
             }
         }
-        .background(Palette.background)
+        .onGeometryChange(for: Bool.self) { $0.size.width < Self.narrowWidth } action: { isNarrow = $0 }
+        .background { PosterWallBackground() }
         .systemBackButton()
         .overlay(alignment: .top) {
             if metrics.layout != .compact { SettingsTitleRow(title: title) }
@@ -219,45 +238,91 @@ struct SettingsPage<Content: View>: View {
     private var isTV: Bool { metrics.layout == .tv }
 
     private var sideBySide: some View {
-        HStack(alignment: .center, spacing: isTV ? 100 : 48) {
+        SideAndList(sideWidth: isTV ? 640 : nil, spacing: isTV ? 100 : 48) {
             Group {
                 switch side {
                 case let .symbol(name):
                     symbol(name)
                 case .subtitlePreview:
                     SubtitlePreview(style: model.settings.subtitleStyle, fillsWidth: true)
-                case let .avatar(name, imageURL):
-                    Avatar(name: name, imageURL: imageURL, size: isTV ? 280 : 128)
-                        .accessibilityHidden(true)
+                case let .profile(name, imageURL, stats):
+                    ProfileSummary(name: name, imageURL: imageURL, stats: stats)
                 }
             }
-            // Apple TV: the left side is a fixed width, so every settings page has the list in the
-            // same place, starting just left of centre as in the Settings app.
-            .frame(width: isTV ? 640 : nil)
-            .frame(maxWidth: isTV ? nil : .infinity, maxHeight: .infinity)
-            Form { content }
-                .formStyle(.grouped)
-                #if !os(tvOS)
-                // The rows' own grouped backgrounds on the app's ground, not a second panel colour.
-                .scrollContentBackground(.hidden)
-                #endif
-                #if os(tvOS)
-                // The system's own focused look (dark text on the white row), not the app's
-                // white text and amber tint.
-                .tint(nil)
-                // A focused row grows past the list's sides: clip only top and bottom.
-                .scrollClipDisabled()
-                .mask { Rectangle().padding(.horizontal, -80) }
-                #endif
-                .modifier(CentersShortContent())
-                .reportsScrollOffset()
-                .frame(maxWidth: isTV ? .infinity : 540)
-                .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            topAndList
         }
         .padding(.horizontal, metrics.screenMargin)
         .padding(.top, SettingsTitleRow.clearance(metrics))
         .padding(.bottom, isTV ? metrics.screenMarginVertical : 24)
         .macWindowTop()
+    }
+
+    /// The button and list as one block, centred in its space (level with the side, if shown).
+    private var topAndList: some View {
+        VStack(spacing: isTV ? 32 : 16) {
+            top
+                // In line with the rows (the Mac's grouped list insets its rows).
+                .padding(.horizontal, isTV ? 0 : 20)
+            list()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// No side: the list across the page. The profile's picture, stats and switch head the list
+    /// (and scroll with it), as on iPhone.
+    private var narrow: some View {
+        Group {
+            if case .profile = side {
+                list(header: profileHeader)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                topAndList
+            }
+        }
+        .padding(.horizontal, metrics.screenMargin)
+        .padding(.top, SettingsTitleRow.clearance(metrics))
+        .padding(.bottom, 24)
+        .macWindowTop()
+    }
+
+    /// The profile's picture, stats and primary action, at the top of a list with no side.
+    @ViewBuilder
+    private var profileHeader: some View {
+        if case let .profile(name, imageURL, stats) = side {
+            VStack(spacing: 20) {
+                ProfileSummary(name: name, imageURL: imageURL, stats: stats)
+                top
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 8)
+            .textCase(nil)
+        }
+    }
+
+    private func list(header: some View = EmptyView()) -> some View {
+        Form {
+            if !(header is EmptyView) {
+                Section {} header: { header }
+            }
+            content
+        }
+            .formStyle(.grouped)
+            #if !os(tvOS)
+            // The rows' own grouped backgrounds on the app's ground, not a second panel colour.
+            .scrollContentBackground(.hidden)
+            #endif
+            #if os(tvOS)
+            // The system's own focused look (dark text on the white row), not the app's
+            // white text and amber tint.
+            .tint(nil)
+            // A focused row grows past the list's sides: clip only top and bottom.
+            .scrollClipDisabled()
+            .mask { Rectangle().padding(.horizontal, -80) }
+            #endif
+            .modifier(FitsContentHeight(slack: isTV ? 24 : 0))
+            .reportsScrollOffset()
+            .frame(maxWidth: .infinity)
     }
 
     private func symbol(_ name: String) -> some View {
@@ -271,11 +336,19 @@ struct SettingsPage<Content: View>: View {
         Form {
             Section {
             } header: {
-                Text(title)
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(.primary)
-                    .textCase(nil)
-                    .accessibilityAddTraits(.isHeader)
+                if case .profile = side {
+                    // iPhone: the picture and stats head the list, in place of the large title.
+                    profileHeader
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(title)
+                            .font(.largeTitle.bold())
+                            .foregroundStyle(.primary)
+                            .textCase(nil)
+                            .accessibilityAddTraits(.isHeader)
+                        top
+                    }
+                }
             }
             content
         }
@@ -288,33 +361,66 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// A list shorter than its space sits in the middle of it (level with the symbol beside it); a
-/// longer one starts at the top and scrolls. Allows for insets the list adds itself (Apple TV
-/// lists have their own top and bottom spacing).
-private struct CentersShortContent: ViewModifier {
-    @State private var inset: CGFloat = 0
-    /// Hidden until the first measurement, so the list appears in place instead of jumping.
-    @State private var measured = false
+extension SettingsPage where Top == EmptyView {
+    init(title: String, side: SettingsSide, @ViewBuilder content: () -> Content) {
+        self.init(title: title, side: side, top: { EmptyView() }, content: content)
+    }
+}
+
+/// A wide settings page's two columns: the symbol, preview or profile on the left, the list on the
+/// right taking at least half the width (owner, 2026-12-01: the list was squeezed into the right
+/// with empty space on the left). Apple TV: the left side is a fixed width, so every settings page
+/// has the list in the same place, starting just left of centre as in the Settings app.
+private struct SideAndList: Layout {
+    /// A fixed width for the left side; nil: `1 - listShare` of the width.
+    var sideWidth: CGFloat?
+    var spacing: CGFloat
+    var listShare: CGFloat = 0.55
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let available = max(0, bounds.width - spacing)
+        let side = min(available, sideWidth ?? available * (1 - listShare))
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                          proposal: ProposedViewSize(width: side, height: bounds.height))
+        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+                          proposal: ProposedViewSize(width: available - side, height: bounds.height))
+    }
+}
+
+/// The list as tall as its rows, so a short one sits in the middle of its column (level with the
+/// side) and a long one fills the column and scrolls. Sizes the list's frame rather than adding
+/// scroll margins: a scroll view keeps its old offset when margins change after it appears, which
+/// left some pages at the top (owner, 2026-12-01). The content's height doesn't depend on the
+/// frame's, so this settles in one pass.
+private struct FitsContentHeight: ViewModifier {
+    /// Extra room (Apple TV: a focused row grows past the first and last rows' edges).
+    var slack: CGFloat = 0
+    @State private var height: CGFloat?
+    /// Shown even if no measurement arrives (Apple TV's tab view can leave a list unmeasured, which
+    /// left the profile page with only its switch button showing; owner, 2026-12-01).
+    @State private var timedOut = false
 
     func body(content: Content) -> some View {
         content
-            .contentMargins(.vertical, inset, for: .scrollContent)
-            .opacity(measured ? 1 : 0)
-            .onScrollGeometryChange(for: CGFloat.self) { [inset] geometry in
-                let ownInsets = geometry.contentInsets.top + geometry.contentInsets.bottom - 2 * inset
-                let free = geometry.containerSize.height - geometry.contentSize.height - max(0, ownInsets)
-                return max(0, (free / 2).rounded())
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                // No rows laid out yet: not a measurement (the insets alone would size it to a sliver).
+                guard geometry.contentSize.height > 0 else { return 0 }
+                return (geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom).rounded(.up)
             } action: { _, new in
-                if abs(new - inset) > 1 { inset = new }
-                if !measured {
-                    // After this layout pass, so the first frame shown is already centred.
-                    Task { @MainActor in measured = true }
-                }
+                guard new > 0 else { return }
+                if abs(new - (height ?? 0)) > 1 { height = new }
             }
+            .frame(maxHeight: height.map { $0 + slack })
+            // Hidden until measured, so the list appears in place instead of jumping.
+            .opacity(height == nil && !timedOut ? 0 : 1)
             .task {
-                // Never left hidden if no measurement arrives.
                 try? await Task.sleep(for: .milliseconds(200))
-                measured = true
+                timedOut = true
             }
     }
 }

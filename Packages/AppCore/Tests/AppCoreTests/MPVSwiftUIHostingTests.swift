@@ -12,7 +12,7 @@ import Testing
 /// a SwiftUI overlay with a fade-in, a clock ticking every 100 ms), checked by the pixels the
 /// window server shows. Gifted played black in the app while a plain window showed it.
 @MainActor
-@Suite(.serialized, .enabled(if: LiveSync.session != nil, "No Plex session: sign in with the Debug Mac app"))
+@Suite(.serialized, .enabled(if: LiveSync.playback, "Streams from the server: set PLEX_TEST_PLAYBACK=1 with the Debug Mac app signed in"))
 struct MPVSwiftUIHostingTests {
     @Observable @MainActor final class Model {
         var layer: CALayer?

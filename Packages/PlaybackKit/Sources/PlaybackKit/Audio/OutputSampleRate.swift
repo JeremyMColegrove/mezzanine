@@ -96,7 +96,8 @@ public final class SystemOutputSampleRate: OutputSampleRateControl {
         // Mid-switch the device still reports the rate it is leaving.
         let current = switching.flatMap { $0.device == device ? $0.rate : nil } ?? reported
         guard let target = SampleRateChoice.choose(for: hertz, supported: Self.availableRates(device)), target != current else { return }
-        if original == nil { original = (device, reported) }
+        // `current`, not `reported`: mid-restore the device still reports the track rate it's leaving.
+        if original == nil { original = (device, current) }
         if Self.setRate(target, on: device) {
             Self.logger.info("Output set to \(Int(target)) Hz for a \(Int(hertz)) Hz track (was \(Int(current)) Hz)")
             beginSwitch(to: target, on: device)

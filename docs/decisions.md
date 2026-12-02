@@ -1068,3 +1068,44 @@ home** as well as their own section in Listen. Removing a song has Undo; deletin
 - **Next (3c):** the UI: Playlists section in Listen, the Music home row, the playlist page, Add to
   Playlist in menus with the picker and toasts, the edit sheet (Move on Apple TV), Save Queue as
   Playlist.
+
+## Tests don't stream video from the server (2026-12-01)
+
+- **Why:** the live playback suites (`NativePlaybackIntegrationTests`, `NativeAudioTracksIntegrationTests`,
+  `MPVPlaybackIntegrationTests`, `MPVSwiftUIHostingTests`) ran whenever the Debug app had signed in:
+  they opened on-screen windows, took minutes, and failed with the network.
+- **Now:** they need `PLEX_TEST_PLAYBACK=1` (`LiveSync.playback`). What only the real files could show
+  (DV P5 with in-band parameter sets, P8.1 hev1 MP4, P7 FEL → 8.1 and base layer, TrueHD 7.1, five
+  audio tracks) is PlaybackKit's `ServerClipTests`, on half-second stream copies (12 frames, ~22 MB in
+  all) in `Fixtures/clips` (git-ignored: the owner's films). `ServerClipRecorder` in AppCoreTests
+  cuts them (`RECORD_CLIPS=1`); the suite skips without them. The planner's choices for those files
+  are already covered offline by the canonical fixtures, so the clip tests hand the engine the plan.
+- **No windows:** tests that need a layer in a window use `OffscreenWindow` (borderless, far off every
+  screen, accessory activation policy, so no Dock icon); it records an issue if the window lands on a screen.
+- Server API tests (PlexKit integration, `LibrarySyncIntegrationTests`) still run with a session; they
+  play nothing.
+
+## Listen's Library tab (2026-12-02)
+
+- **Why:** Listen had seven tabs (Settings, Home, Playlists, Songs, Albums, Artists, Search). The
+  iPhone's tab bar holds five; the rest went under the system's More tab, whose own navigation
+  stacked a second back button on every page opened from there.
+- **Now:** on every device Songs, Albums and Artists are one **Library** tab (`MainTab.library`),
+  a menu of Artists, Albums and Songs (`MusicLibraryScreen`), each opening its page
+  (`Route.musicSection`) with its own library choice. Listen: Settings, Home, Playlists, Library, Search.
+- A library grid that is a tab's first page (Movies, TV Shows) no longer turns the system's
+  navigation bar on (`BrowseScreen.pushed`).
+
+## Mac list rows are buttons, not navigation links (2026-12-02)
+
+- **Why:** on the Mac a `NavigationLink` in a `List` selects its row, and nothing deselects it when
+  you come back: the row stayed blue until a click elsewhere. It isn't the page controller
+  (`MacPageStack`): a real `NavigationStack` did the same.
+- **Now:** a Mac list row (`RouteLink(isRow: true)`) is a button through `openRoute`, drawn by
+  `MacListRowStyle`: the whole row clicks, a chevron at the end, the accent colour only while
+  pressed. `hostsRouteLinks` (the stand-in navigation stack those links needed) is gone.
+
+## M9 signed off (2026-12-02)
+
+- The owner signed off on Listen mode after their own listening pass. M9 (music) is done; the README
+  roadmap marks it so.

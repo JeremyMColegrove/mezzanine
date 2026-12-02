@@ -116,14 +116,14 @@ public final class PlaybackSession {
     public private(set) var selectedAudio: MediaStream?
     public private(set) var selectedSubtitle: MediaStream?
     /// Show a "Skip intro" / "Skip credits" button while set.
-    public var skipMarker: Marker? { prompts.skipMarker }
+    public private(set) var skipMarker: Marker?
     /// Offer the next episode while set (from the final credits, or the last 30 s without markers).
-    public var nextUp: MediaItem? { prompts.nextUp }
+    public private(set) var nextUp: MediaItem?
     /// With autoplay on: the playback position at which the next episode starts (the countdown's end).
     /// Counted in playback time, so pausing pauses the countdown.
-    public var nextUpAutoplayAt: TimeInterval? { prompts.nextUpAutoplayAt }
+    public private(set) var nextUpAutoplayAt: TimeInterval?
     /// The marker just jumped over by auto-skip, while its "Watch" undo is offered (about 5 s).
-    public var autoSkipped: Marker? { prompts.autoSkipped }
+    public private(set) var autoSkipped: Marker?
     /// The player's state, position and length, kept current from its events (for the UI).
     public private(set) var state: PlayerState = .idle
     public private(set) var currentTime: TimeInterval = 0
@@ -133,7 +133,7 @@ public final class PlaybackSession {
     public private(set) var fileChapters: [Chapter] = []
     /// Keep the picture black: a seek during the first opening is under way, and the frame the
     /// file opened on (the old start) isn't worth a glimpse. Until it lands.
-    public var hidesPicture: Bool { seeks.hidesPicture }
+    public private(set) var hidesPicture = false
     /// The subtitle text the app should draw now (engines with `drawsSubtitles == false`).
     public private(set) var subtitle: SubtitleText?
     /// How text subtitles look; given to the engine now and to every engine opened later.
@@ -223,10 +223,32 @@ public final class PlaybackSession {
     private let now: @MainActor () -> TimeInterval
     private var playbackSessionID: String?
     private var eventTask: Task<Void, Never>?
+    /// A player opening to take over from the playing one, and its events, held until it does (`holdEvents`).
+    private var openingEvents: (player: any PlayerAdapter, events: StandbyEvents)?
+    // Working state, updated on every time report (several a second). Not observed: views see
+    // only what it decides, published on change (`skipMarker`, `nextUp`, `hidesPicture`...).
+    // Observed, every tick redrew whatever read anything from them: the player screen, its
+    // controls, an open Subtitles or Audio menu, 10 times a second.
+
     /// The skip and next-up prompts for the current file.
-    private var prompts = MarkerPrompts()
+    @ObservationIgnored private var prompts = MarkerPrompts() {
+        didSet {
+            publish(\.skipMarker, prompts.skipMarker)
+            publish(\.nextUp, prompts.nextUp)
+            publish(\.nextUpAutoplayAt, prompts.nextUpAutoplayAt)
+            publish(\.autoSkipped, prompts.autoSkipped)
+        }
+    }
     /// Seeks in flight, and where playing starts while the file opens.
-    private var seeks = SeekTracker()
+    @ObservationIgnored private var seeks = SeekTracker() {
+        didSet { publish(\.hidesPicture, seeks.hidesPicture) }
+    }
+
+    /// Sets an observed property only when the value changes: an observed write notifies every
+    /// view that read it, even when it writes the same value.
+    private func publish<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<PlaybackSession, Value>, _ value: Value) {
+        if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
+    }
     private let progress: ProgressReporter
     /// The server conversion playing now, to stop when it's replaced.
     private var transcode: PlaybackSource?
@@ -387,6 +409,7 @@ public final class PlaybackSession {
         do {
             try await openEngine(plan, at: position, selection: selection, subtitleOffset: subtitleOffset, keepCurrent: keepCurrent)
         } catch {
+            dropHeldEvents()
             // Nothing new opened: the output rate goes back to what the playing stream needs, or
             // to the system's own when nothing plays on.
             if keepCurrent, player != nil, let current = self.plan {
@@ -417,11 +440,15 @@ public final class PlaybackSession {
             source: { PlayerSource(source: source, sidecarSubtitles: sidecars, plan: $0.plan, videoAspectRatio: videoAspectRatio) },
             willLoad: { player, attempt in
                 loadingPlayer = player
+                if keepCurrent { holdEvents(of: player) }
                 // Before the engine opens its audio output, so it starts at the right rate; again for
                 // each fallback, whose plan may decode another way.
                 if let plan = attempt.plan { matchOutputRate(plan) }
             },
-            didFail: { _ in loadingPlayer = nil },
+            didFail: { _ in
+                loadingPlayer = nil
+                dropHeldEvents()
+            },
             next: { attempt, error in
                 // The plan for the next engine, without every engine that couldn't open it.
                 failedEngines.insert(attempt.engine)
@@ -606,6 +633,7 @@ public final class PlaybackSession {
     public func stop() async {
         // First: a session whose file never opened has no player, but may have set the rate.
         outputRate?.restore()
+        dropHeldEvents()
         guard let player else { return }
         stopObserving()
         await report(.stopped, position: player.currentTime)
@@ -753,10 +781,12 @@ public final class PlaybackSession {
                 willLoad: { player, _ in
                     candidate = player
                     loadingPlayer = player
+                    if previousPlayer != nil { holdEvents(of: player) }
                 },
                 didFail: { _ in
                     candidate = nil
                     loadingPlayer = nil
+                    dropHeldEvents()
                 },
                 next: { _, error in
                     guard !error.isOpenTimeout else {
@@ -776,6 +806,7 @@ public final class PlaybackSession {
             engine = openedIn
         } catch {
             if let candidate, loadingPlayer === candidate { loadingPlayer = nil }
+            dropHeldEvents()
             candidate?.stop()
             if self.player === previousPlayer { previousPlayer?.holdReadAhead(false) }
             if let source { await backend.stopTranscode(source) }
@@ -969,6 +1000,15 @@ public final class PlaybackSession {
         // A new player's events have nothing to do with a seek on the old one; a seek made while
         // the file opened is this player's, though.
         seeks.playerChanged()
+        // Opened to take over from a playing stream: its events have been read (and dropped)
+        // since it was created; they count from here.
+        if let held = openingEvents, held.player === player {
+            openingEvents = nil
+            held.events.isLive = true
+            eventTask = held.events.task
+            return
+        }
+        dropHeldEvents()
         let events = player.events
         eventTask = Task { [weak self] in
             for await event in events {
@@ -976,6 +1016,30 @@ public final class PlaybackSession {
                 await self.handle(event)
             }
         }
+    }
+
+    /// Starts reading the events of `player`, opening to take over from the playing stream (a
+    /// quality switch), and drops them until `observe` makes it the session's player. Replayed
+    /// then, its backlog (`.loading`, the pauses and seeks of getting in step, each `.state`
+    /// waiting on a progress report) would hold the spinner up over a stream that is playing,
+    /// as `StandbyEvents` explains for the seamless switch.
+    private func holdEvents(of player: any PlayerAdapter) {
+        dropHeldEvents()
+        let events = StandbyEvents()
+        let stream = player.events
+        events.task = Task { [weak self, events] in
+            for await event in stream {
+                guard let self, !Task.isCancelled else { return }
+                if events.isLive { await self.handle(event) } else { events.dropped += 1 }
+            }
+        }
+        openingEvents = (player, events)
+    }
+
+    /// Stops reading a player that won't take over after all.
+    private func dropHeldEvents() {
+        openingEvents?.events.task?.cancel()
+        openingEvents = nil
     }
 
     private func stopObserving() {

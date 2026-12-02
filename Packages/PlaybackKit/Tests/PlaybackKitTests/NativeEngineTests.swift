@@ -20,15 +20,9 @@ struct NativeEngineTests {
     }
 
     #if os(macOS)
-    /// The layer only displays frames inside a window.
+    /// The layer only displays frames inside a window; this one is off every screen.
     func show(_ engine: NativeEngine) -> NSWindow {
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 640, height: 360), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView?.wantsLayer = true
-        engine.displayLayer.frame = window.contentView?.bounds ?? .zero
-        window.contentView?.layer?.addSublayer(engine.displayLayer)
-        window.orderFrontRegardless()
-        return window
+        OffscreenWindow.hosting(engine.displayLayer)
     }
 
     @Test(arguments: ["audio_flac.mkv", "multi_track.mkv", "h264_aac.mp4", "hevc_hvc1.mp4", "hevc_hdr10.mkv", "av1.mkv"])

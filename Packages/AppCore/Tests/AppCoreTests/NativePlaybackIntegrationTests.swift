@@ -12,9 +12,10 @@ import Testing
 /// The native engine on the owner's real Dolby Vision files, streamed from the server: the
 /// provisional plan, FFmpeg over HTTPS, the hand-built Dolby Vision format description, and an
 /// hvcC rebuilt from in-band parameter sets (Blocks). Read-only (range requests on the file; no progress is reported, so nothing
-/// reaches the server's history). Runs when the Debug Mac app has written its developer session.
+/// reaches the server's history). Opt-in (`PLEX_TEST_PLAYBACK=1`); `ServerClipTests` covers the same
+/// files offline.
 @MainActor
-@Suite(.serialized, .enabled(if: LiveSync.session != nil, "No Plex session: sign in with the Debug Mac app"))
+@Suite(.serialized, .enabled(if: LiveSync.playback, "Streams from the server: set PLEX_TEST_PLAYBACK=1 with the Debug Mac app signed in"))
 struct NativePlaybackIntegrationTests {
     /// Mac with an HDR display, the native engine as built.
     nonisolated static let environment = PlaybackEnvironment(

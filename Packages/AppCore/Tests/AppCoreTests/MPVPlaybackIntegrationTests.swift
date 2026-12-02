@@ -12,7 +12,7 @@ import Testing
 /// what mpv reports (decoder, output, network speed, warnings) is printed for diagnosis.
 /// Read-only: no progress is reported. Runs when the Debug Mac app has written its developer session.
 @MainActor
-@Suite(.serialized, .enabled(if: LiveSync.session != nil, "No Plex session: sign in with the Debug Mac app"))
+@Suite(.serialized, .enabled(if: LiveSync.playback, "Streams from the server: set PLEX_TEST_PLAYBACK=1 with the Debug Mac app signed in"))
 struct MPVPlaybackIntegrationTests {
     struct Case: Sendable, CustomTestStringConvertible {
         let key: String

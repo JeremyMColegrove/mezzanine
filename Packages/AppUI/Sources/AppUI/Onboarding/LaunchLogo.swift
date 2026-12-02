@@ -57,6 +57,7 @@ struct LaunchLogoView: View {
             lockup(elapsed: elapsed)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { PosterWallBackground() }
         .task {
             let remaining = Self.slideDelay + Self.slideDuration - Date.now.timeIntervalSince(start)
             if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }

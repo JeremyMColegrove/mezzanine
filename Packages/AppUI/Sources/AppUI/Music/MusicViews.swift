@@ -11,6 +11,8 @@ import SwiftUI
 /// Play and Shuffle for an album or artist, with Play Next and Add to Queue in a menu.
 struct MusicActions: View {
     let item: MediaItem
+    /// Focus to start on Play (album and artist pages).
+    var playFocus: FocusState<Bool>.Binding? = nil
     @Environment(LibraryModel.self) private var library
     @Environment(\.metrics) private var metrics
 
@@ -20,6 +22,7 @@ struct MusicActions: View {
             Button { Task { await library.music.play(item) } } label: { Label("Play", systemImage: "play.fill") }
                 .actionButton(.primary, fillsWidth: compact)
                 .defaultAction()
+                .modifier(OptionalFocus(binding: playFocus))
             Button { Task { await library.music.play(item, shuffled: true) } } label: { Label("Shuffle", systemImage: "shuffle") }
                 .actionButton(.secondary, fillsWidth: compact)
             GlassMenu(round: true) {
@@ -30,6 +33,15 @@ struct MusicActions: View {
             .help("Play Next, Add to Queue or Add to Playlist")
         }
         .focusGroup()
+    }
+}
+
+/// `.focused` when there's a binding to focus with.
+private struct OptionalFocus: ViewModifier {
+    let binding: FocusState<Bool>.Binding?
+
+    func body(content: Content) -> some View {
+        if let binding { content.focused(binding) } else { content }
     }
 }
 
@@ -209,13 +221,15 @@ private struct MiniPlayerContent: View {
                 .accessibilityAction(named: "Previous Song") { music.previous() }
                 .accessibilityAction(named: "Stop") { stop() }
 
-                Button { music.togglePlayPause() } label: {
-                    Image(systemName: music.isPlaying ? "pause.fill" : "play.fill")
+                Button { if !music.isLoading { music.togglePlayPause() } } label: {
+                    Image(systemName: music.playPauseSymbol)
                         .contentTransition(.symbolEffect(.replace))
+                        .loadingSpinner(music.isLoading)
                         .frame(width: controlSize, height: controlSize)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel(music.isPlaying ? "Pause" : "Play")
+                .disabledWhileLoading(music.isLoading)
+                .accessibilityLabel(music.playPauseTitle)
                 if showsAllControls {
                     Group {
                         Button { music.next() } label: {
@@ -301,17 +315,155 @@ private struct MusicProgressLine: View {
     }
 }
 
-/// Apple TV's top bar: opens Now Playing while music is loaded.
-struct NowPlayingButton: View {
+#if os(tvOS)
+/// Apple TV's way back into Now Playing once Back has closed it (the system tab bar has no room
+/// for a mini player): a card the page's full width under Listen's hero while music is loaded,
+/// washed in a blur of the cover's own colours like Now Playing itself. Choosing it opens Now
+/// Playing; Play/Pause on the remote while it's focused plays or pauses.
+struct NowPlayingCard: View {
     let music: MusicPlayer
+    @Environment(\.metrics) private var metrics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The cover blurred (Now Playing's own, usually cached already) and its brightened colour.
+    @State private var blurred: BlurredArtwork.Result?
+
+    private static let coverSize: CGFloat = 176
 
     var body: some View {
-        if music.isActive {
+        if let song = music.current {
+            let card = RoundedRectangle(cornerRadius: metrics.cardRadius * 1.2, style: .continuous)
             Button { music.showsNowPlaying = true } label: {
-                GlassIcon("Now Playing", systemImage: music.isPlaying ? "waveform" : "music.note")
+                HStack(spacing: 40) {
+                    RemoteImage(url: music.artworkURL(for: song, size: metrics.pixels(Int(Self.coverSize * 2))),
+                                maxPixelSize: metrics.pixels(Int(Self.coverSize * 2)), systemImage: "music.note")
+                        .frame(width: Self.coverSize, height: Self.coverSize)
+                        .clipShape(RoundedRectangle(cornerRadius: metrics.cardRadius * 0.8, style: .continuous))
+                        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+                        .id(song.id)
+                        .transition(.opacity)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: metrics.captionSize * 0.5) {
+                            // Now Playing's own bars: dancing while playing, low and still when paused.
+                            EqualizerBars(playing: music.isPlaying && !music.isBuffering,
+                                          color: blurred?.tint ?? Palette.textBody)
+                                .frame(width: metrics.captionSize * 0.8, height: metrics.captionSize * 0.75)
+                            Text("Now Playing")
+                                .textRole(.caption)
+                                .fontWeight(.bold)
+                                .textCase(.uppercase)
+                                .tracking(1.2)
+                                .foregroundStyle(blurred?.tint ?? Palette.textBody)
+                        }
+                        Text(song.title)
+                            .textRole(.title)
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                        if let line = detailLine(song) {
+                            Text(line)
+                                .textRole(.body)
+                                .foregroundStyle(Palette.textSecondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        HStack(spacing: 20) {
+                            MusicProgressLine(music: music)
+                            Text(times)
+                                .textRole(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.textSecondary)
+                                .fixedSize()
+                        }
+                    }
+                    .id(song.id)
+                    .transition(.opacity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                }
+                .frame(height: Self.coverSize)
+                .padding(28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background { backdrop(card) }
+                .clipShape(card)
+                // A gentle lift: the usual focus scale would grow a page-wide card by ~170 pt.
+                .cardFocusTarget(scale: 1.02)
             }
-            .glassIconButton()
-            .help("Now Playing")
+            .buttonStyle(TileButtonStyle())
+            .onPlayPauseCommand { music.togglePlayPause() }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: song.id)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(nowPlayingLabel(song))
+            .accessibilityHint("Opens Now Playing")
+            .padding(.horizontal, metrics.screenMargin)
+            .task(id: blurURL) {
+                let found = await BlurredArtwork.load(blurURL)
+                withAnimation(.easeInOut(duration: 0.8)) { blurred = found }
+            }
         }
+    }
+
+    private var blurURL: URL? {
+        music.current.flatMap { music.artworkURL(for: $0, size: NowPlayingBackdrop.sourcePixels) }
+    }
+
+    /// The cover's colours under a dark veil (darker to the right, where the time is), over the
+    /// material until they've loaded.
+    private func backdrop(_ card: RoundedRectangle) -> some View {
+        ZStack {
+            Rectangle().fill(.regularMaterial)
+            if let image = blurred?.image {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .scaleEffect(1.3)
+                    .transition(.opacity)
+                LinearGradient(colors: [Palette.background.opacity(0.35), Palette.background.opacity(0.6)],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+        }
+        .overlay { card.strokeBorder(Palette.text.opacity(0.08), lineWidth: 1) }
+        .accessibilityHidden(true)
+    }
+
+    /// Artist and album, as far as they're known.
+    private func detailLine(_ song: MediaItem) -> String? {
+        let parts = [MusicPlayer.artist(of: song), song.parentTitle].compactMap { $0?.isEmpty == false ? $0 : nil }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var times: String {
+        guard music.duration > 0 else { return ItemText.clock(music.currentTime) }
+        return "\(ItemText.clock(music.currentTime)) / \(ItemText.clock(music.duration))"
+    }
+
+    private func nowPlayingLabel(_ song: MediaItem) -> String {
+        if let artist = MusicPlayer.artist(of: song) { return "Now Playing: \(song.title), \(artist)" }
+        return "Now Playing: \(song.title)"
+    }
+}
+#endif
+
+// MARK: Play/pause while loading
+
+extension MusicPlayer {
+    /// Play/pause's symbol: a spinner while a song loads (`isLoading`), not a paused-looking play.
+    var playPauseSymbol: String { isLoading ? "progress.indicator" : isPlaying ? "pause.fill" : "play.fill" }
+    var playPauseTitle: String { isLoading ? "Loading" : isPlaying ? "Pause" : "Play" }
+}
+
+extension View {
+    /// Turns the `progress.indicator` symbol inside into a spinner while `loading`.
+    func loadingSpinner(_ loading: Bool) -> some View {
+        symbolEffect(.variableColor.iterative, options: .repeating, isActive: loading)
+    }
+
+    /// Play/pause can't be pressed while a song loads. Disabled, except on TV, where a disabled
+    /// button would lose focus (Now Playing opens focused on it); there the press is ignored.
+    @ViewBuilder
+    func disabledWhileLoading(_ loading: Bool) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        disabled(loading)
+        #endif
     }
 }

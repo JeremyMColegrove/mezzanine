@@ -11,7 +11,7 @@ import Testing
 /// Every audio track of a Dolby demo with several (TrueHD 7.1 Atmos, AC3 5.1 ×n) plays sound on
 /// the native engine: switching to each one, the audio renderer keeps going. Read-only.
 @MainActor
-@Suite(.serialized, .enabled(if: LiveSync.session != nil, "No Plex session: sign in with the Debug Mac app"))
+@Suite(.serialized, .enabled(if: LiveSync.playback, "Streams from the server: set PLEX_TEST_PLAYBACK=1 with the Debug Mac app signed in"))
 struct NativeAudioTracksIntegrationTests {
     @Test(arguments: ["Leviathan"])
     func everyAudioTrackPlays(_ title: String) async throws {
