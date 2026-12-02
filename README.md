@@ -1,6 +1,6 @@
 # Mezzanine
 
-A native Plex client for Apple TV, Mac and iPhone, for movies, TV and music, built for people who care how their library looks and sounds.
+A native Plex client for Apple TV, Mac and iPhone, for movies, TV and music.
 
 ## Why
 
@@ -10,33 +10,13 @@ Mezzanine is a third option. It's for anyone with Apple devices and a Plex serve
 high-quality experience without compromise. Plex is first; more servers are coming.
 
 ## What makes it good
-- **Auto quality.** It can automatically adjust your quality on the fly (transcoding enabled servers only) to avoid buffering even when network conditions change.
-- **Highest-quality playback.** It plays the original file by default. Dolby Vision (including profile 7,
-  converted on the device), HDR10 and HLG are supported, and audio is decoded losslessly.
-- **Our own playback engine.** It decodes with VideoToolbox and draws PGS, VobSub and styled ASS subtitles
-  itself. AVPlayer and libmpv are there as fallbacks, so nearly any file plays.
-- **Native Apple TV.** It uses real tvOS focus, Liquid Glass, Siri Remote scrubbing and Top Shelf.
-- **Fast.** Your library is cached locally, so it opens instantly and search works offline. The player
-  controls stay smooth during 4K playback.
-- **Simple.** Sign in once with a link code. Every server on your account is merged into one library,
-  so there's no server picker and nothing to configure.
-- **The details.** Skip intro and credits, a next-episode countdown, audio and subtitles remembered for each
-  series, scrubbing thumbnails, a sleep timer, Plex Home users, and watch progress that syncs with the official
-  Plex apps.
-- **Watch and Listen.** The app has two modes. Watch is for movies and TV shows. Listen is a full music
-  app with its own home, library and search. Switch between them from the Settings tab (or ⌘1 / ⌘2 on the Mac).
-  If your account only has one kind of library, you won't see the switch.
-- **Music.** Music has its own audio engine, separate from the video player. Playback is gapless and
-  lossless, plays at each file's own sample rate, and handles a change of headphones or DAC without a hiccup.
-  The Listen home has On Repeat, Recently Played, Mixes for You, Top Songs, Recently Added and
-  Forgotten Favourites. You can browse artists, albums and songs, and use a queue with Play Next, shuffle and repeat.
-  Playlists sync with Plex and can be created, edited and reordered, with Undo.
-- **Now Playing.** A full-screen view built for the TV: the album cover sits over a slowly moving blur of
-  its colours, and the controls fade away while music plays. There's a mini player on every device. On
-  Apple TV the Siri Remote controls everything, and on iPhone you can pick AirPlay or Bluetooth
-  speakers. Music keeps playing in the background.
-- **One layout everywhere.** Every device uses the system tab view, drawn the way each platform
-  draws it. On the Mac you can swipe back on the trackpad.
+- **Highest quality.** Original files by default, Dolby Vision (including profile 7), HDR10, HLG and lossless audio.
+- **Auto quality.** Adjusts on the fly to avoid buffering (needs a server that can transcode).
+- **Its own engine.** VideoToolbox decoding and PGS, VobSub and ASS subtitles, with AVPlayer and libmpv as fallbacks.
+- **Music.** A separate Listen mode with gapless, lossless playback, a queue, Plex playlists and a full-screen Now Playing.
+- **Native everywhere.** tvOS focus, Liquid Glass, Siri Remote scrubbing and Top Shelf on Apple TV; trackpad swipe-back on Mac.
+- **Fast and simple.** A local library cache, offline search, one sign-in and every server merged into one library.
+- **The details.** Skip intro and credits, remembered audio and subtitles, scrubbing thumbnails, Plex Home users and synced watch progress.
 
 ## Roadmap
 
