@@ -22,7 +22,8 @@ struct MusicLibraryScreen: View {
                 .padding(.bottom, metrics.rowSpacing * 0.4)
                 .plainListRow(inset: 0)
             ForEach(MusicSection.allCases) { section in
-                RouteLink(.musicSection(section), isRow: true) {
+                // Not `isRow`: the Mac's row style would win over this one.
+                RouteLink(.musicSection(section)) {
                     Label {
                         Text(section.title)
                             .font(.system(size: metrics.layout == .tv ? 34 : 20))
@@ -33,17 +34,24 @@ struct MusicLibraryScreen: View {
                             .foregroundStyle(Palette.accent)
                             .frame(width: metrics.layout == .tv ? 48 : 28)
                     }
-                    .padding(.vertical, metrics.layout == .tv ? 14 : 10)
+                    .padding(.vertical, metrics.layout == .tv ? 0 : 2)
                 }
-                .listRowInsets(EdgeInsets(top: 0, leading: metrics.screenMargin, bottom: 0, trailing: metrics.screenMargin))
-                #if !os(tvOS)
+                // The app's own row on every device, not the system's list cell (on Apple TV a white
+                // platter the light text vanishes on, scaled past the screen's edges): a dark raised
+                // fill when focused or pressed and a slight lift on TV, full width, the label lined
+                // up with the title (owner, 2026-12-02).
+                .buttonStyle(ListRowButtonStyle())
+                .listRowInsets(EdgeInsets(top: metrics.layout == .tv ? 4 : 1, leading: metrics.screenMargin - rowPadding,
+                                          bottom: metrics.layout == .tv ? 4 : 1, trailing: metrics.screenMargin - rowPadding))
                 .listRowBackground(Color.clear)
-                #endif
             }
         }
         .pageList()
         .reportsScrollOffset()
     }
+
+    /// `ListRowButtonStyle`'s padding at the label's sides, taken back off the row's insets.
+    private var rowPadding: CGFloat { metrics.layout == .tv ? 20 : 10 }
 }
 
 /// One of Library's sections: the library grid (Artists, Albums) or list (Songs), with the

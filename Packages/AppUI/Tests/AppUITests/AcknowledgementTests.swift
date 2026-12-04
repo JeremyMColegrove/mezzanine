@@ -38,6 +38,12 @@ import Testing
         #expect(Legal.appLicense == (try Self.repoFile("LICENSE")))
     }
 
+    /// PRIVACY.md is the privacy policy URL in App Store Connect; the app shows the same text.
+    @Test func bundledPrivacyPolicyIsTheRepositoryPolicy() throws {
+        #expect(Legal.privacyPolicy.contains("collects nothing"))
+        #expect(Legal.privacyPolicy == (try Self.repoFile("PRIVACY.md")))
+    }
+
     @Test func termsOfUseHaveNoPlaceholders() {
         #expect(Legal.termsOfUse.contains("Apache License 2.0"))
         #expect(!Legal.termsOfUse.contains("OWNER TO FILL"))

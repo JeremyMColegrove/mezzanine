@@ -44,7 +44,8 @@ uses gnutls), `Libsmbclient` (GPL, `MPVKit-GPL` only) and LuaJIT (macOS only in 
 
 **Empty stubs:** the app's `Frameworks/` folder holds 27 MPVKit `.framework` bundles (1.6 MB) whose
 binaries are placeholder dylibs with no code. Xcode adds them when it embeds static xcframeworks;
-nothing loads them.
+nothing loads them. Release builds remove them (`scripts/strip-stub-frameworks.sh`): their `MinimumOSVersion 100.0`
+fails App Store validation.
 
 ## libdovi and Apple's frameworks
 

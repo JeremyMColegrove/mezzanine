@@ -31,7 +31,7 @@ These change the brief; later milestones follow them.
 
 - **Sign-in first, so the token comes from our own code.** `PlexKit.PinSignIn` runs the link-code flow (create PIN, poll every 2 s, replace the code when it expires or disappears, tolerate brief network loss while polling, fetch the user). The Mac and TV apps use it through `AppCore.AppModel`.
 - **`strong=false` PINs** (see plex-api-notes.md): short codes for plex.tv/link.
-- **Keychain layout** (`AppCore.KeychainStore`, service `app.mezzanine`): `plex.clientIdentifier` (generated once, kept on sign-out), `plex.accountToken`, `plex.user` (JSON, so the app opens signed in while offline). Items use `AfterFirstUnlockThisDeviceOnly`. On macOS this is the login keychain, which works with ad-hoc signing; the data-protection keychain would need a team ID.
+- **Keychain layout** (`AppCore.KeychainStore`, service `app.mezzanine`): `plex.clientIdentifier` (generated once, kept on sign-out), `plex.accountToken`, `plex.user` (JSON, so the app opens signed in while offline). Items use `AfterFirstUnlockThisDeviceOnly`. On macOS this is the login keychain, which works with ad-hoc signing; the data-protection keychain would need a team ID. With ad-hoc signing every rebuild is a new app to the login keychain, which asks for the password once per item each time; a developer with a team signs the Mac app with Apple Development (`CODE_SIGN_IDENTITY[sdk=macosx*]` in `Config/Local.xcconfig`), so "Always Allow" lasts across rebuilds (2026-12-02).
 - **On launch** the saved account is shown immediately, then re-checked with plex.tv: a 401 signs out; offline keeps the account.
 - **Integration tests reuse the app's sign-in (owner request).** Tests can't read the app's Keychain item without a macOS permission prompt, and the prompt comes back after every rebuild. So **Debug** Mac builds also write `~/Library/Application Support/MezzanineDev/session.json` (token, client identifier, username; folder 0700, file 0600) on sign-in and on launch, and delete it on sign-out. `MacApp-Debug.entitlements` adds a sandbox exception for that folder only; Release uses `MacApp.entitlements` with no exceptions, and `DeveloperSession.liveDirectory` is nil outside `DEBUG && os(macOS)`. PlexKit's integration suite (`PlexIntegrationTests`, tag `integration`) runs whenever the file exists, and is skipped otherwise. `PLEX_TEST_TOKEN`/`PLEX_TEST_URL` in the environment override it. This replaces the brief's `.env`-only setup and an earlier `plex-dev` command-line tool, which was dropped.
 - **Fixture scrubber** (PlexKit test support, used when `RECORD=1`) removes tokens, identifiers, names, emails, IP addresses (including the dashed form in plex.direct hostnames), plex.direct certificate hashes and geolocation. It uses stable placeholders so cross-references survive. It collects identifiers in a first pass, so one embedded in a URL is caught regardless of key order.
@@ -1109,3 +1109,13 @@ home** as well as their own section in Listen. Removing a song has Undo; deletin
 
 - The owner signed off on Listen mode after their own listening pass. M9 (music) is done; the README
   roadmap marks it so.
+
+## Back in the players: one press per step, no dead zone (owner, 2026-12-02)
+
+- **Was (2026-12-01):** a Back within a second of one that put something away did nothing, so a
+  normal-pace double press couldn't leave by accident. In use it made the player feel stuck: after
+  Back hid the controls, the next Back was swallowed, and only a snap double press left.
+- **Now (`PlayerControls.back`, movie player and Now Playing):** each Back takes one step — the
+  open layer (panel, Up Next, scrub, the row of option buttons → timeline), then the controls, then
+  the player. With the controls hidden, one Back leaves. Two quick Backs (under 0.25 s) leave from
+  anywhere, e.g. with Subtitles focused.

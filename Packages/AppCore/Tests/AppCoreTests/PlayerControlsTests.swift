@@ -148,26 +148,42 @@ import Testing
         #expect(controls.back { false })
     }
 
-    /// The accident this guards against: controls up, Back twice at a normal pace left the movie.
-    @Test func quickDoubleBackNeverLeaves() {
+    /// Controls up: Back hides them, the next Back (at a normal pace) leaves (owner, 2026-12-02).
+    @Test func backHidesThenLeaves() {
         let clock = Clock()
         let controls = Self.playing(clock)
         #expect(!controls.back { false })   // hides the controls
+        #expect(!controls.isShown)
         clock.time += 0.4
-        #expect(!controls.back { false })   // same double press: stays
-        clock.time += 0.4
-        #expect(!controls.back { false })   // still pressing: stays
-        clock.time += 1.5
-        #expect(controls.back { false })    // a deliberate press leaves
+        #expect(controls.back { false })
     }
 
-    @Test func backRightAfterOutsideHandlingDoesNotLeave() {
+    /// Controls hidden (the idle timer, or a Back a moment ago): one Back leaves.
+    @Test func backWithControlsHiddenLeaves() {
         let clock = Clock()
         let controls = Self.playing(clock)
         controls.idleTimeUp()
-        controls.backHandled()   // the panel's own Back closed it
-        clock.time += 0.4
-        #expect(!controls.back { false })
+        #expect(controls.back { false })
+    }
+
+    /// Subtitles focused: Back to the timeline (the row's own Back), Back hides, Back leaves.
+    @Test func backFromTheButtonsStepsDown() {
+        let clock = Clock()
+        let controls = Self.playing(clock)
+        controls.backHandled()   // the row's Back moved focus to the timeline
+        clock.time += 0.5
+        #expect(!controls.back { false })   // hides the controls
+        clock.time += 0.5
+        #expect(controls.back { false })
+    }
+
+    /// Subtitles focused: two quick Backs leave.
+    @Test func snapDoubleBackFromTheButtonsLeaves() {
+        let clock = Clock()
+        let controls = Self.playing(clock)
+        controls.backHandled()
+        clock.time += 0.15
+        #expect(controls.back { false })
     }
 
     @Test func backWhilePausedHidesUntilInput() {

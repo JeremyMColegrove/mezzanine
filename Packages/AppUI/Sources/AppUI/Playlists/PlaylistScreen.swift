@@ -12,7 +12,7 @@ import PhotosUI
 /// playlist from it. Smart playlists are read-only, with a Smart badge.
 ///
 /// The page is one system list (owner, 2026-11-30), so the system keeps focus, deleting and
-/// reordering: removing a song leaves focus on its neighbour. Each song's menu has Move Up, Move
+/// reordering; removing a song from its menu moves focus to the song above. Each song's menu has Move Up, Move
 /// Down and Remove from This Playlist, sent at once; iPhone and iPad also swipe to delete.
 ///
 /// Edit (in ⋯) turns the page itself into the editor, with no sheet: the name and description
@@ -321,8 +321,10 @@ private struct EditFields: View {
         VStack(alignment: centred ? .center : .leading, spacing: metrics.bodySize * 0.5) {
             #if os(tvOS)
             TextField("Name", text: $session.title, prompt: Text("Name"))
+                .focused($focus, equals: .name)
                 .accessibilityLabel("Playlist name")
             TextField("Description", text: $session.summary, prompt: Text("Add Description"))
+                .focused($focus, equals: .description)
             #else
             TextField("Name", text: $session.title, prompt: Text("Playlist Name").foregroundStyle(Palette.textTertiary))
                 .textRole(metrics.layout == .compact ? .title : .display)
@@ -346,6 +348,11 @@ private struct EditFields: View {
         #if !os(tvOS)
         .textFieldStyle(.plain)
         .multilineTextAlignment(centred ? .center : .leading)
+        #endif
+        #if os(tvOS)
+        // Edit is chosen in ⋯, which goes with edit mode: focus would fall to the tab bar. It goes
+        // to the name instead, once the fields exist (the next update).
+        .onAppear { Task { focus = .name } }
         #endif
         .animation(.easeOut(duration: 0.15), value: focus)
     }
@@ -510,6 +517,8 @@ private struct PlaylistSongs: View {
     let playlist: Playlist
     @Environment(LibraryModel.self) private var library
     @Environment(\.metrics) private var metrics
+    /// The focused song, so removing one can hand focus to the song above.
+    @FocusState private var focusedEntry: PlaylistEntryID?
 
     var body: some View {
         let playlists: PlaylistsModel = library.playlists
@@ -539,7 +548,12 @@ private struct PlaylistSongs: View {
                     let entry = row.element
                     let index = row.index
                     SongListRow(song: entry.item, showsAlbumColumn: true, striped: index.isMultiple(of: 2),
-                                onRemove: editable ? { remove([entry.id]) } : nil,
+                                onRemove: editable ? {
+                                    // Focus goes to the song above (the one below, for the first).
+                                    let neighbour = index > 0 ? entries[index - 1].id
+                                        : index + 1 < entries.count ? entries[index + 1].id : nil
+                                    remove([entry.id], focusing: neighbour)
+                                } : nil,
                                 onMoveUp: editable && index > 0 ? {
                                     move(entry.id, after: index >= 2 ? entries[index - 2].id : nil)
                                 } : nil,
@@ -548,6 +562,7 @@ private struct PlaylistSongs: View {
                                 } : nil) { _ in
                         Task { await playlists.play(id, from: entry.id) }
                     }
+                    .focused($focusedEntry, equals: entry.id)
                     .plainListRow(inset: inset)
                 }
                 .onDelete(perform: editable ? { offsets in remove(offsets.map { entries[$0].id }) } : nil)
@@ -557,10 +572,14 @@ private struct PlaylistSongs: View {
         }
     }
 
-    private func remove(_ entries: [PlaylistEntryID]) {
+    private func remove(_ entries: [PlaylistEntryID], focusing neighbour: PlaylistEntryID? = nil) {
         let playlists: PlaylistsModel = library.playlists
         let id = playlist.id
-        Task { await playlists.remove(entries, from: id) }
+        Task {
+            await playlists.remove(entries, from: id)
+            // Once the row is gone (and the menu has handed focus back): else focus is lost.
+            if let neighbour { focusedEntry = neighbour }
+        }
     }
 
     private func move(_ entry: PlaylistEntryID, after: PlaylistEntryID?) {

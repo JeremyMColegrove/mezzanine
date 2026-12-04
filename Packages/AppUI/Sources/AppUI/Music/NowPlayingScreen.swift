@@ -213,7 +213,7 @@ struct NowPlayingScreen: View {
     }
 
     /// The remote's Back, as in the movie player: Up Next if it's open, then the controls if
-    /// they're showing, then the screen (never on the second press of a quick double Back).
+    /// they're showing, then the screen (a snap double Back leaves from anywhere).
     private func remoteBack() {
         let leaves = controls.back {
             guard showsQueue else { return false }

@@ -3,4 +3,8 @@
 // Your Apple developer team, needed to run on a real Apple TV.
 // DEVELOPMENT_TEAM = ABCDE12345
 // CODE_SIGN_IDENTITY = Apple Development
+
+// With a team, sign the Mac app too, so the Keychain doesn't ask for your password after every
+// rebuild (an ad-hoc signature changes with each build; a certificate signature doesn't).
+// CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development
 // BUNDLE_ID_PREFIX = com.yourname.mezzanine

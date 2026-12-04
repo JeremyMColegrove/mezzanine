@@ -10,10 +10,11 @@ import Observation
 ///   Paused, they stay up (unless Back put them away).
 /// - A click (the remote's center, a tap on a wake surface) with the controls hidden only shows
 ///   them; with them showing, it acts (`click()`).
-/// - Back puts away one thing at a time: the screen's own layer (a panel, Up Next, a scrub), then
-///   the controls, then it leaves. A Back soon after one that put something away is the same
-///   double press and doesn't leave (an accident, owner 2026-12-01), unless it came very fast: a
-///   snap double press is on purpose, and leaves.
+/// - Back puts away one thing at a time: the screen's own layer (a panel, Up Next, a row of
+///   buttons, a scrub), then the controls, then it leaves; with the controls hidden, one Back
+///   leaves. A snap double press (two quick Backs) leaves at once from anywhere (owner,
+///   2026-12-02, replacing the 2026-12-01 rule that a second Back within a second did nothing:
+///   it left the player feeling stuck once the controls had hidden).
 @MainActor
 @Observable
 public final class PlayerControls {
@@ -48,10 +49,7 @@ public final class PlayerControls {
         }
     }
 
-    /// How soon after one Back another is taken as the same double press.
-    public static let backRepeatGuard: TimeInterval = 1
-    /// A second Back sooner than this is a deliberate snap double press: it leaves. Between this
-    /// and `backRepeatGuard` (a normal double press) it does nothing.
+    /// A second Back sooner than this is a snap double press: it leaves, whatever was showing.
     public static let snapDoubleBack: TimeInterval = 0.25
 
     /// Up for good: no hiding at all (iPhone's Now Playing, VoiceOver there).
@@ -151,11 +149,11 @@ public final class PlayerControls {
             hide()
             return false
         }
-        return gap >= Self.backRepeatGuard
+        return true
     }
 
     /// Back put something away outside `back` (a panel's own Back, leaving a row of buttons): a
-    /// Back right after it is still the same double press.
+    /// Back right after it still counts toward a snap double press.
     public func backHandled() { lastBack = now() }
 
     /// The screen started leaving: the controls go and stay gone.

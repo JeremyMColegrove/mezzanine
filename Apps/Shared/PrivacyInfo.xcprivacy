@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- The privacy manifest of all three apps (Mac, Apple TV, iPhone): project.yml adds this one file
+     to each app target. Mezzanine has no backend and no analytics: nothing is collected or tracked.
+     Plex traffic goes to the user's own account and servers.
+
+     Required-reason APIs, checked against the Release binaries' symbols (nm -u) on 2026-12-02:
+     - UserDefaults: the app's own settings (CA92.1).
+     - System boot time: ProcessInfo.systemUptime and mach_absolute_time (FFmpeg, mpv) time
+       playback events inside the app (35F9.1).
+     - File timestamp: stat, fstat, lstat, fstatat (FFmpeg, mpv, SQLite) on files in the app's own
+       container: the library cache, image cache and app group (C617.1).
+     - Disk space: fstatfs (FFmpeg, mpv, SQLite) before writing caches (E174.1).
+     Keep in step with the code: re-run nm -u on a Release build when a library changes. -->
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

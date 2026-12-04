@@ -100,6 +100,9 @@ public struct ProgressBar: View {
                             .frame(width: geometry.size.width * 0.3)
                             .offset(x: (geometry.size.width * 1.3) * phase - geometry.size.width * 0.3)
                     }
+                    // Fill the track before clipping: on its own the timeline is only as wide
+                    // as the highlight, so the clip would hide the sweep past the first 30%.
+                    .frame(width: geometry.size.width, alignment: .leading)
                     .clipShape(Capsule())
                 }
             }

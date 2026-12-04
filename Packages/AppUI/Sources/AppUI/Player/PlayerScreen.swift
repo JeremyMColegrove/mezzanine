@@ -14,7 +14,7 @@ import SwiftUI
 /// and glides on after the finger lifts until a touch catches it (click to jump there, Back to
 /// cancel); swipe up (controls showing) for the Subtitles, Audio and Quality
 /// buttons, whose system menus open beside them; swipe down for the Info / Episodes panel
-/// (subtitle timing and audio delay are there, on every device); Back leaves the buttons, closes the panel or hides the controls, then the player (a normal double Back stops there; a snap one leaves). iPhone: tap shows the controls; drag to scrub.
+/// (subtitle timing and audio delay are there, on every device); Back leaves the buttons, closes the panel or hides the controls, then the player (hidden controls: one Back leaves; a snap double Back leaves from anywhere). iPhone: tap shows the controls; drag to scrub.
 struct PlayerScreen: View {
     @Bindable var model: PlayerModel
     /// Whether the controls show (the rules shared with Now Playing: idle hiding, Back, holds).
@@ -387,8 +387,8 @@ struct PlayerScreen: View {
         }
     }
 
-    /// Back: the panel or a scrub, then the controls, then the player; a normal double Back never
-    /// leaves, a snap one does (`PlayerControls.back`). An error has nothing to put away.
+    /// Back: the panel or a scrub, then the controls, then the player; a snap double Back leaves
+    /// from anywhere (`PlayerControls.back`). An error has nothing to put away.
     private func exit() {
         if model.isFailed { return model.close() }
         let leaves = controls.back {

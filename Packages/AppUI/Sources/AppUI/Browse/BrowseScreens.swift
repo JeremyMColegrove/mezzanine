@@ -184,21 +184,23 @@ final class SearchQuery {
 
 /// Where the search field goes.
 enum SearchPlacement {
-    /// iPhone and iPad on iOS 26: the system's, on the tab view; the system's search tab turns
-    /// into the field (in the bottom bar on iPhone).
+    /// iPad on iOS 26: the system's, on the tab view; the system's search tab turns into the field.
     case tabView
     /// The Search page's own system field: Apple TV's full-screen keyboard (dictation, typing from
-    /// an iPhone); iOS 18–25's search bar (a tab view's field would show in every tab's bar).
+    /// an iPhone); iPhone's, pinned open under the page's bar (owner, 2026-12-03: the tab view's
+    /// field sat at the top, collapsed under the bar until the page was pulled down); iOS 18–25's
+    /// search bar on iPad (a tab view's field would show in every tab's bar).
     case page
     /// Mac: the Search tab's page has our own large glass field and scope pills (`MacSearchHeader`).
     case macPage
 
-    static var current: SearchPlacement {
+    @MainActor static var current: SearchPlacement {
         #if os(tvOS)
         return .page
         #elseif os(macOS)
         return .macPage
         #else
+        if UIDevice.current.userInterfaceIdiom == .phone { return .page }
         if #available(iOS 26, *) { return .tabView }
         return .page
         #endif
@@ -219,7 +221,15 @@ private struct SearchField: ViewModifier {
     func body(content: Content) -> some View {
         let scopes = SearchScope.available(in: library)
         content
+            #if os(iOS)
+            // The Search page's own field (`SearchPlacement.page`) always shown, never collapsed
+            // under the bar.
+            .searchable(text: $query.text,
+                        placement: SearchPlacement.current == .page ? .navigationBarDrawer(displayMode: .always) : .automatic,
+                        prompt: query.scope.prompt)
+            #else
             .searchable(text: $query.text, prompt: query.scope.prompt)
+            #endif
             .searchScopes($query.scope) {
                 if scopes.count > 1 {
                     ForEach(scopes, id: \.self) { Text($0.title).tag($0) }

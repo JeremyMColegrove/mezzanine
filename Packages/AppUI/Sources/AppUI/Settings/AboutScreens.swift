@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 // Settings > About: the version, the source code, the app's licence (Apache 2.0), its terms of use
-// (the custom EULA also entered in App Store Connect) and the acknowledgements. The texts are
+// (the custom EULA also entered in App Store Connect), the privacy policy and the acknowledgements. The texts are
 // resources (Resources/Legal), so the screen and the release workflow read the same list
 // (docs/licenses.md, .github/workflows/release.yml).
 
@@ -46,6 +46,8 @@ enum Legal {
     static func licenseText(_ file: String) -> String? { text(file, in: "Legal/Licenses") }
 
     static var termsOfUse: String { text("EULA.txt", in: "Legal") ?? "" }
+    /// The same text as PRIVACY.md at the repository root, which is the App Store privacy policy URL.
+    static var privacyPolicy: String { text("PrivacyPolicy.md", in: "Legal") ?? "" }
     static var appLicense: String { licenseText("Apache-2.0.txt") ?? "" }
 
     private static func text(_ file: String, in folder: String) -> String? {
@@ -59,7 +61,7 @@ enum Legal {
 
 /// The pages under Settings > About.
 enum LegalPage: Hashable {
-    case appLicense, termsOfUse, acknowledgements
+    case appLicense, termsOfUse, privacyPolicy, acknowledgements
     case component(String)
 }
 
@@ -129,6 +131,7 @@ struct AboutSettingsSections: View {
             RouteLink(.legal(.appLicense), isRow: true) {
                 LabeledContent("Licence", value: "Apache 2.0")
             }
+            RouteLink("Privacy Policy", route: .legal(.privacyPolicy), isRow: true)
             RouteLink("Terms of Use", route: .legal(.termsOfUse), isRow: true)
             RouteLink("Acknowledgements", route: .legal(.acknowledgements), isRow: true)
         }
@@ -177,6 +180,9 @@ private struct LegalDocument {
         case .termsOfUse:
             title = "Terms of Use"
             parts = [Part(id: 0, heading: nil, paragraphs: LegalText.paragraphs(Legal.termsOfUse))]
+        case .privacyPolicy:
+            title = "Privacy Policy"
+            parts = [Part(id: 0, heading: nil, paragraphs: LegalText.paragraphs(Legal.privacyPolicy))]
         case .acknowledgements:
             title = "Acknowledgements"
         case let .component(id):
