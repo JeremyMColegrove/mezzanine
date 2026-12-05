@@ -31,7 +31,7 @@ sips --padToHeightWidth 1800 2880 --padColor 000000 tmp.png --out mac-01.png
 4. **A TV show**: seasons and episodes, Up Next.
 5. **Listen / Now Playing**: full-screen Now Playing with album art.
 6. **Search**.
-7. (Apple TV) **Top Shelf**: the Apple TV home screen with Mezzanine's Top Shelf.
+7. (Apple TV) **Top Shelf**: the Apple TV home screen with Orpheum's Top Shelf.
 
 Captions are optional; if you add them, keep them to a few words ("Dolby Vision, as it was made").
 

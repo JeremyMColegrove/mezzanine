@@ -61,9 +61,9 @@ enum PlaybackStats {
         add("Subtitles", session.selectedSubtitle.map(ItemText.trackTitle) ?? "Off")
         if session.selectedSubtitle != nil, let renderer = plan?.subtitles.renderer {
             let name = switch renderer {
-            case .overlayText: "Mezzanine (text)"
+            case .overlayText: "Orpheum (text)"
             case .libass: "libass"
-            case .overlayBitmap: "Mezzanine (bitmap)"
+            case .overlayBitmap: "Orpheum (bitmap)"
             case .engine: "MPV"
             }
             add("Subtitle Renderer", name)

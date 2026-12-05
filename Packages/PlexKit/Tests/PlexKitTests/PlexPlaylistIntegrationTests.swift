@@ -35,13 +35,13 @@ struct PlexPlaylistReadIntegrationTests {
     }
 }
 
-/// Creates, edits and deletes throwaway playlists ("Mezzanine test — delete me") on the real
+/// Creates, edits and deletes throwaway playlists ("Orpheum test — delete me") on the real
 /// server; never touches existing ones. Each is deleted afterwards, even when a check fails.
 /// Run with PLEX_TEST_MUTATIONS=1.
 @Suite(.tags(.integration), .enabled(if: LiveSession.current != nil && ProcessInfo.processInfo.environment["PLEX_TEST_MUTATIONS"] == "1",
                                      "Writes to the server: set PLEX_TEST_MUTATIONS=1 to run"))
 struct PlexPlaylistMutationIntegrationTests {
-    static let title = "Mezzanine test — delete me"
+    static let title = "Orpheum test — delete me"
 
     func firstItems(_ server: PlexServerAPI, library type: ItemType, of itemType: ItemType, count: Int) async throws -> [MediaItem] {
         let library = try #require(try await server.libraries().first { $0.type == type }, "no \(type.rawValue) library")

@@ -84,10 +84,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" "$GITHUB_SHA" -m "Mezzanine $VERSION ($BUILD)"
+          git tag -a "$TAG" "$GITHUB_SHA" -m "Orpheum $VERSION ($BUILD)"
           git push origin "refs/tags/$TAG"
           {
-            echo "Mezzanine $VERSION, build $BUILD, built from $GITHUB_SHA."
+            echo "Orpheum $VERSION, build $BUILD, built from $GITHUB_SHA."
             echo
             echo "The app's own source is the archive GitHub attaches to this release (Apache License 2.0)."
             echo "The other files are the exact sources, with MPVKit's build scripts and patches, of the"
@@ -97,5 +97,5 @@ jobs:
             echo "Sources:"
             sed 's/^/- /' "$RUNNER_TEMP/source-urls.txt"
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --verify-tag --title "Mezzanine $VERSION ($BUILD)" \
+          gh release create "$TAG" --verify-tag --title "Orpheum $VERSION ($BUILD)" \
             --notes-file "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP"/sources/*

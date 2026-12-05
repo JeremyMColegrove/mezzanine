@@ -1,4 +1,4 @@
-# Submitting Mezzanine to the App Store
+# Submitting Orpheum to the App Store
 
 The walkthrough, in order. Each step links to the page with the details or the text to paste.
 
@@ -28,8 +28,8 @@ The walkthrough, in order. Each step links to the page with the details or the t
 ## Step 0: decisions (made 2026-12-02)
 
 1. **One App Store app for all three platforms** (universal purchase): one name, page and set of
-   ratings. All three apps share the bundle ID `app.mezzanine`; the Top Shelf is
-   `app.mezzanine.topshelf`. Never change it after launch. Side effect on your own devices: the
+   ratings. All three apps share the bundle ID `app.orpheum`; the Top Shelf is
+   `app.orpheum.topshelf`. Never change it after launch. Side effect on your own devices: the
    apps install as new apps, so sign in once more and the library cache rebuilds.
 2. **Free.** No Paid Apps agreement needed; declare *not a trader* under the EU DSA.
 3. **Version 1.0.0 (1)** in every target.
@@ -60,17 +60,17 @@ Start this early: everything below depends on the reviewer getting in.
 
 Apps > + > New App:
 - Platforms: iOS, macOS, tvOS (all three, with one record)
-- Name: `Mezzanine` (this reserves it; if it's taken, see [metadata.md](metadata.md))
+- Name: `Orpheum Player` (creating the record reserves it). "Mezzanine" and "Orpheum" were both taken; the app is still called Orpheum on devices
 - Primary language: English (U.S.)
-- Bundle ID: `app.mezzanine` (register it first if it isn't listed: developer.apple.com > Identifiers > +, or let Xcode create it with the first archive)
-- SKU: `mezzanine`
+- Bundle ID: `app.orpheum` (register it first if it isn't listed: developer.apple.com > Identifiers > +, or let Xcode create it with the first archive)
+- SKU: `orpheum`
 - User access: Full Access
 
 ## Step 5: archive and upload (in Xcode, each of MacApp, TVApp, iOSApp)
 
 1. Scheme → destination **Any … Device (arm64)** / **Any Mac** → Product > Archive.
 2. In the Organizer, right-click the archive > Show in Finder > Show Package Contents >
-   Products/Applications/Mezzanine.app (> Contents on the Mac): **there should be no `Frameworks`
+   Products/Applications/Orpheum.app (> Contents on the Mac): **there should be no `Frameworks`
    folder full of `Lib*.framework`** (the Mac and Apple TV may keep only what's real). If the MPVKit
    frameworks are still there, tell me: the strip phase ran before Xcode embedded them and needs
    to move.

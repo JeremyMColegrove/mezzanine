@@ -1,15 +1,15 @@
-Mezzanine Terms of Use (End User Licence Agreement)
+Orpheum Terms of Use (End User Licence Agreement)
 
-These terms are an agreement between you and Jeremy Colegrove ("the Developer"), the developer of Mezzanine ("the App"). They are not an agreement with Apple Inc. ("Apple"). The Developer, not Apple, is solely responsible for the App and its content.
+These terms are an agreement between you and Jeremy Colegrove ("the Developer"), the developer of Orpheum ("the App"). They are not an agreement with Apple Inc. ("Apple"). The Developer, not Apple, is solely responsible for the App and its content.
 
 1. Licence to use the App
 The Developer grants you a non-transferable licence to use the App on any Apple-branded products that you own or control, as permitted by the Usage Rules set out in the Apple Media Services Terms and Conditions, except that the App may also be accessed and used by other accounts associated with you through Family Sharing or volume purchasing.
 
 2. Open source
-The App's own source code is published under the Apache License 2.0 at https://github.com/JeremyMColegrove/mezzanine. The App also contains open-source components, listed with their licences under Settings > About > Acknowledgements. Those components are licensed to you under their own licences, not under these terms, and the Developer does not own them. Nothing in these terms limits any right those licences give you. In particular, you may modify the App and the libraries it uses, relink the App with modified libraries, and reverse engineer the App to debug such modifications. The complete source of every LGPL-licensed component, with the build scripts used, is attached to each release at https://github.com/JeremyMColegrove/mezzanine/releases.
+The App's own source code is published under the Apache License 2.0 at https://github.com/JeremyMColegrove/orpheum. The App also contains open-source components, listed with their licences under Settings > About > Acknowledgements. Those components are licensed to you under their own licences, not under these terms, and the Developer does not own them. Nothing in these terms limits any right those licences give you. In particular, you may modify the App and the libraries it uses, relink the App with modified libraries, and reverse engineer the App to debug such modifications. The complete source of every LGPL-licensed component, with the build scripts used, is attached to each release at https://github.com/JeremyMColegrove/orpheum/releases.
 
 3. Your media and accounts
-The App plays media from servers you choose to connect to, such as your own Plex Media Server. You are responsible for having the right to access and play that media. Mezzanine is not affiliated with, endorsed by or sponsored by Plex, Inc. Plex is a trademark of Plex, Inc. Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories. Other names may be trademarks of their owners.
+The App plays media from servers you choose to connect to, such as your own Plex Media Server. You are responsible for having the right to access and play that media. Orpheum is not affiliated with, endorsed by or sponsored by Plex, Inc. Plex is a trademark of Plex, Inc. Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories. Other names may be trademarks of their owners.
 
 4. Privacy
 The App has no server of its own. It talks only to the media servers and accounts you sign in to, and it keeps your library data on your device.
@@ -40,4 +40,4 @@ Questions, complaints or claims about the App go to:
 Jeremy Colegrove
 4496 Klein Meadows, New Braunfels, TX 78130, USA
 jeremy.colegrove@icloud.com
-Issues: https://github.com/JeremyMColegrove/mezzanine/issues
+Issues: https://github.com/JeremyMColegrove/orpheum/issues

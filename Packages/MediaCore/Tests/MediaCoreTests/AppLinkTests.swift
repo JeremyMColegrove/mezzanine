@@ -9,7 +9,7 @@ import Testing
         for link in [AppLink.play(Self.id), .show(Self.id)] {
             #expect(AppLink(url: link.url) == link)
         }
-        #expect(AppLink.play(Self.id).url.absoluteString == "mezzanine://play?server=abc123&key=4100")
+        #expect(AppLink.play(Self.id).url.absoluteString == "orpheum://play?server=abc123&key=4100")
     }
 
     @Test func keysWithReservedCharactersSurvive() {
@@ -19,9 +19,9 @@ import Testing
 
     @Test func rejectsOtherURLs() {
         #expect(AppLink(url: URL(string: "https://example.com/play?server=a&key=b")!) == nil)
-        #expect(AppLink(url: URL(string: "mezzanine://delete?server=a&key=b")!) == nil)
-        #expect(AppLink(url: URL(string: "mezzanine://play?server=a")!) == nil)
-        #expect(AppLink(url: URL(string: "mezzanine://play?server=&key=b")!) == nil)
+        #expect(AppLink(url: URL(string: "orpheum://delete?server=a&key=b")!) == nil)
+        #expect(AppLink(url: URL(string: "orpheum://play?server=a")!) == nil)
+        #expect(AppLink(url: URL(string: "orpheum://play?server=&key=b")!) == nil)
     }
 
     @Test func snapshotReadsWhatWasWritten() throws {

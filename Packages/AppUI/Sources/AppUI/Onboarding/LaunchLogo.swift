@@ -72,14 +72,14 @@ struct LaunchLogoView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isSwitch ? "Switching to \(target.title)" : "Mezzanine is starting \(target.title)")
+        .accessibilityLabel(isSwitch ? "Switching to \(target.title)" : "Orpheum is starting \(target.title)")
     }
 
     private func lockup(elapsed: TimeInterval) -> some View {
         let markIn = Self.easeOut(elapsed / Self.markFade)
         let travel = Self.easeInOut((elapsed - Self.slideDelay) / Self.slideDuration)
         return VStack(alignment: .leading, spacing: markSize * 0.03) {
-            Text("Mezzanine")
+            Text("Orpheum")
                 .font(.system(size: markSize * 0.36, weight: .heavy))
                 .tracking(-markSize * 0.008)
                 .foregroundStyle(Palette.text)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A link into the app (`mezzanine://…`): what Top Shelf items open. The app and its Top Shelf
+/// A link into the app (`orpheum://…`): what Top Shelf items open. The app and its Top Shelf
 /// extension both use this type, so the two can't disagree on the format.
 public enum AppLink: Equatable, Sendable {
     /// Plays the item straight away (resuming where it was left).
@@ -8,7 +8,7 @@ public enum AppLink: Equatable, Sendable {
     /// Opens the item's page.
     case show(ItemID)
 
-    public static let scheme = "mezzanine"
+    public static let scheme = "orpheum"
 
     public var url: URL {
         var components = URLComponents()
@@ -37,7 +37,7 @@ public enum AppLink: Equatable, Sendable {
     }
 }
 
-/// What the Apple TV Top Shelf shows when Mezzanine is in the top row: the Home screen's Continue
+/// What the Apple TV Top Shelf shows when Orpheum is in the top row: the Home screen's Continue
 /// Watching and Up Next, written by the app into the shared app-group container and read by the
 /// Top Shelf extension (which has no network access to the servers of its own). Artwork is saved
 /// beside it as files, so no server address or token is ever written there.
@@ -75,7 +75,7 @@ public struct TopShelfSnapshot: Codable, Equatable, Sendable {
     }
 
     /// The Info.plist key both targets carry with the app group's identifier.
-    public static let appGroupInfoKey = "MezzanineAppGroup"
+    public static let appGroupInfoKey = "OrpheumAppGroup"
     public static let fileName = "TopShelf.json"
     public static let folderName = "TopShelf"
 

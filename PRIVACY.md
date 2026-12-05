@@ -1,6 +1,6 @@
-# Mezzanine Privacy Policy
+# Orpheum Privacy Policy
 
-Effective 2 December 2026. This policy covers Mezzanine for Apple TV, Mac and iPhone ("the App"), made by Jeremy Colegrove ("the Developer").
+Effective 2 December 2026. This policy covers Orpheum for Apple TV, Mac and iPhone ("the App"), made by Jeremy Colegrove ("the Developer").
 
 ## The short version
 
@@ -32,10 +32,10 @@ The App is not directed at children and collects no personal information from an
 
 ## Changes
 
-If this policy changes, the new version will be published at https://github.com/JeremyMColegrove/mezzanine/blob/main/PRIVACY.md and in the App, with a new effective date.
+If this policy changes, the new version will be published at https://github.com/JeremyMColegrove/orpheum/blob/main/PRIVACY.md and in the App, with a new effective date.
 
 ## Contact
 
 Jeremy Colegrove
 jeremy.colegrove@icloud.com
-https://github.com/JeremyMColegrove/mezzanine/issues
+https://github.com/JeremyMColegrove/orpheum/issues

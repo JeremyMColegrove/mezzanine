@@ -124,7 +124,7 @@ extension PlexServerAPI {
             ("X-Plex-Platform-Version", client.platformVersion),
             ("X-Plex-Device", client.device),
             // Verified 2026-11-28 (PMS 1.43.6): without a profile Plex knows for this client (it has none
-            // for "Mezzanine" on "macOS"), every decision and start request is refused with HTTP 400.
+            // for "Orpheum" on "macOS"), every decision and start request is refused with HTTP 400.
             ("X-Plex-Client-Profile-Name", "Generic"),
             // Audio: Dolby Digital Plus only (`profileExtra`).
             ("X-Plex-Client-Profile-Extra", Self.profileExtra),

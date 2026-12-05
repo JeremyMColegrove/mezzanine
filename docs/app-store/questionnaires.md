@@ -7,7 +7,7 @@ The answers are the same for all three platforms.
 **Data collection: "No, we do not collect data from this app."** → the page shows *Data Not Collected*.
 
 Why that's right: Apple counts data as collected when it leaves the device and the developer (or a
-partner of the developer) can access it. Mezzanine has no server, analytics, crash SDK or ads
+partner of the developer) can access it. Orpheum has no server, analytics, crash SDK or ads
 (checked in the code: the only hosts are plex.tv and the user's own servers). Data the user sends to
 their own Plex account and servers goes to a service they chose and signed in to, not to us or a
 partner of ours. This matches `Apps/Shared/PrivacyInfo.xcprivacy` (no collected data types, no
@@ -18,7 +18,7 @@ and the privacy manifest must change in the same release.
 
 ## Age rating
 
-The questionnaire asks about the app's own content. Mezzanine ships no content: everything it shows
+The questionnaire asks about the app's own content. Orpheum ships no content: everything it shows
 comes from a server the user chose.
 
 | Question | Answer |

@@ -79,7 +79,7 @@ public struct ClientInfo: Sendable, Equatable {
     public var device: String
     public var deviceName: String
 
-    public init(product: String = "Mezzanine", version: String, clientIdentifier: String, platform: String,
+    public init(product: String = "Orpheum", version: String, clientIdentifier: String, platform: String,
                 platformVersion: String, device: String, deviceName: String) {
         self.product = product
         self.version = version

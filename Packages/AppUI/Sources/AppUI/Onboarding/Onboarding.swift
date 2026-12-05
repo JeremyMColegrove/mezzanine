@@ -51,7 +51,7 @@ struct WelcomeScreen: View {
                     .padding(.top, metrics.bodySize * 1.5)
                     .frame(maxWidth: metrics.layout == .compact ? .infinity : nil)
                 Spacer()
-                Text("Mezzanine isn't affiliated with \(serviceName). You need a \(serviceName) account and a media server.")
+                Text("Orpheum isn't affiliated with \(serviceName). You need a \(serviceName) account and a media server.")
                     .textRole(.caption)
                     .foregroundStyle(Palette.textTertiary)
                     .multilineTextAlignment(.center)

@@ -9,75 +9,66 @@ The number after each field is Apple's limit; the counts were checked.
 
 | Field | Value |
 | --- | --- |
-| Name (30) | `Mezzanine` (9). If taken: `Mezzanine Player` (16) |
+| Name (30) | `Orpheum Player` (14). Plain "Orpheum" is taken; the name under the icon stays `Orpheum` (`CFBundleDisplayName` in project.yml) |
 | Subtitle (30) | `Movies, TV & Music for Plex` (27) |
 | Primary category | Entertainment |
 | Secondary category | Music |
 | Content rights | Yes, it accesses third-party content, and yes, you have the rights it needs (see [questionnaires](questionnaires.md)) |
 | Age rating | see [questionnaires](questionnaires.md) |
 | License Agreement | Custom: paste `Packages/AppUI/Sources/AppUI/Resources/Legal/EULA.txt` |
-| Privacy Policy URL | `https://github.com/JeremyMColegrove/mezzanine/blob/main/PRIVACY.md` |
+| Privacy Policy URL | `https://github.com/JeremyMColegrove/orpheum/blob/main/PRIVACY.md` |
 
 "Plex" stays out of the name and keywords: Apple rejects other companies' trademarks there
 (guideline 2.3.7), but "for Plex" in a subtitle is the accepted way to say what a client works with.
 
 ## Version page (per platform)
 
-**Support URL:** `https://github.com/JeremyMColegrove/mezzanine/blob/main/SUPPORT.md`
-**Marketing URL (optional):** `https://github.com/JeremyMColegrove/mezzanine`
+**Support URL:** `https://github.com/JeremyMColegrove/orpheum/blob/main/SUPPORT.md`
+**Marketing URL (optional):** `https://github.com/JeremyMColegrove/orpheum`
 **Copyright:** `2026 Jeremy Colegrove`
 
 ### Promotional text (170)
 
+Shown above the description; you can change it any time without a new version.
+
 ```
-Your Plex library at its best: original quality, Dolby Vision and lossless audio, in a home that feels like a streaming service. On Apple TV, Mac and iPhone.
+Everything on your server, beautifully played. Your movies, shows and music in their original quality, on Apple TV, Mac and iPhone.
 ```
 
 ### Keywords (100, commas, no spaces)
 
+The App Store already searches the name and subtitle, so these leave out "player", "movies", "TV",
+"music" and "Plex" and spend the space on other words people search for.
+
 ```
-media player,movies,tv shows,dolby vision,hdr,4k,lossless,flac,music,home server,mkv,subtitles
+media,video,home theater,dolby vision,hdr,4k,lossless,flac,gapless,subtitles,library,server,mkv
 ```
 
 ### Description (4000)
 
+Short paragraphs, one idea each, no lists: the way Apple writes its own App Store pages.
+
 ```
-Mezzanine is a native player for your Plex library, made for people who care how their movies, shows and music look and sound.
+Orpheum is a beautiful way to watch and listen to your Plex library on Apple TV, Mac and iPhone.
 
-HIGHEST QUALITY
-• Plays your original files by default: no conversion, no loss.
-• Dolby Vision (including profile 7), HDR10 and HLG, with frame rate and dynamic range matching on Apple TV.
-• Lossless audio and gapless music playback.
-• PGS, VobSub, SRT and styled ASS subtitles.
-• Auto quality adjusts on the fly to avoid buffering, when your server can convert files.
+Sign in once and everything is there: your movies, shows and music, in one place. Videos play in their original quality, with Dolby Vision, HDR and lossless audio when your files have them.
 
-A HOME THAT FEELS LIKE A STREAMING SERVICE
-• Continue Watching, Up Next and rows by genre, decade and collection.
-• "Because you watched" picks from your own library.
-• Every server you can use merged into one library, with fast offline search.
+Watch
+Pick up where you left off, see what's next, and browse by genre, decade or collection. Skip intros and credits with a click, and your audio and subtitle choices are remembered.
 
-MUSIC
-• A separate Listen mode for artists, albums and your Plex playlists.
-• A queue, a full-screen Now Playing and playback that keeps going in the background.
+Listen
+Switch to Listen for your artists, albums and playlists. Albums play without gaps, and music keeps playing when you leave the app.
 
-NATIVE ON EVERY DEVICE
-• Apple TV: Siri Remote scrubbing with thumbnails, Top Shelf and focus that feels at home.
-• Mac: a real Mac app with trackpad swipe-back and keyboard control.
-• iPhone: portrait and landscape, with playback on the lock screen.
+At home on every device
+Top Shelf and the Siri Remote on Apple TV. Keyboard shortcuts and trackpad gestures on Mac. Lock Screen controls on iPhone.
 
-THE DETAILS
-• Skip intro and credits.
-• Remembers your audio and subtitle choices.
-• Plex Home users with PINs, and watch progress synced with every other Plex app.
+Private
+No ads, no tracking and no account to create. Orpheum talks only to Plex and your own servers.
 
-PRIVATE AND OPEN
-Mezzanine has no account of its own, no ads and no tracking, and collects no data. It is open source under the Apache License 2.0.
+Requires a Plex account and access to a Plex Media Server. Watching away from home may require a Plex Pass or Remote Watch Pass.
 
-You need a Plex account and access to a Plex Media Server. Playing away from home may need a Plex Pass or Remote Watch Pass, as Plex requires.
-
-Mezzanine is an independent app and is not affiliated with, endorsed by or sponsored by Plex, Inc. Plex is a trademark of Plex, Inc. Dolby Vision is a trademark of Dolby Laboratories.
+Orpheum is an independent app and is not affiliated with Plex, Inc.
 ```
 
-Before pasting, check every claim in the description against the build you submit: the Mac's
-keyboard control and the iPhone lock-screen controls in particular. App Review rejects features
-the app doesn't have (guideline 2.3.1).
+Before pasting, check every claim against the build you submit. App Review rejects features the app
+doesn't have (guideline 2.3.1).

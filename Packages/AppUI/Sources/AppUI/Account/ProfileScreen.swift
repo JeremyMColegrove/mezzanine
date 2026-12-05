@@ -64,7 +64,7 @@ struct ProfileScreen: View {
             Button("Sign Out", role: .destructive) { model.signOut() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Mezzanine forgets your servers and library on this device. You'll need to sign in with Plex again.")
+            Text("Orpheum forgets your servers and library on this device. You'll need to sign in with Plex again.")
         }
     }
 

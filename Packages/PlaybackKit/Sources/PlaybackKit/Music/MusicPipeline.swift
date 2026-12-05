@@ -73,8 +73,8 @@ final class MusicPipeline: @unchecked Sendable {
     let renderer: AVSampleBufferAudioRenderer
     private let clockTime: @Sendable () -> TimeInterval
     private let send: @Sendable (Event) -> Void
-    private let queue = DispatchQueue(label: "app.mezzanine.music.feed", qos: .userInitiated)
-    private let openQueue = DispatchQueue(label: "app.mezzanine.music.open", qos: .utility)
+    private let queue = DispatchQueue(label: "app.orpheum.music.feed", qos: .userInitiated)
+    private let openQueue = DispatchQueue(label: "app.orpheum.music.open", qos: .utility)
     private static let logger = Logger(subsystem: AppLog.subsystem, category: "PlaybackKit.Music")
 
     // MARK: Shared (under `lock`)

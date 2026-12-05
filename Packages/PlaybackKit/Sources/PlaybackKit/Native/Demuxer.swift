@@ -75,7 +75,7 @@ final class Demuxer {
         if !url.isFileURL, cache == nil {
             let headerLines = headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)\r\n" }.joined()
             if !headerLines.isEmpty { av_dict_set(&options, "headers", headerLines, 0) }
-            av_dict_set(&options, "user_agent", "Mezzanine", 0)
+            av_dict_set(&options, "user_agent", "Orpheum", 0)
             av_dict_set(&options, "reconnect", "1", 0)
             av_dict_set(&options, "reconnect_streamed", "1", 0)
             av_dict_set(&options, "reconnect_on_network_error", "1", 0)

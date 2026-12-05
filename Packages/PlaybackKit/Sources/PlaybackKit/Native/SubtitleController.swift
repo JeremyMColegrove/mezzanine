@@ -155,7 +155,7 @@ final class ASSRenderScheduler {
         let selection: Int
     }
 
-    private let queue = DispatchQueue(label: "app.mezzanine.native.ass", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.orpheum.native.ass", qos: .userInitiated)
     private let makeJob: @MainActor () -> Job?
     private let deliver: @MainActor (Job, [SubtitleImage]?) -> Void
     private var rendering = false

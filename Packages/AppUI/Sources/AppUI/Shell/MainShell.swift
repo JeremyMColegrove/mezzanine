@@ -284,7 +284,7 @@ struct MainShell: View {
         tab = chosen
     }
 
-    /// A Top Shelf tile (or another `mezzanine://` link): play straight away, or open the page on Home.
+    /// A Top Shelf tile (or another `orpheum://` link): play straight away, or open the page on Home.
     /// Both are Watch's: in Listen, the switch happens first and the new shell opens the link.
     private func open(_ link: AppLink?) {
         guard let link else { return }
@@ -376,7 +376,7 @@ struct MainShell: View {
         #endif
         .collapsesOnScroll($miniPlayerCollapsed)
         .environment(\.openRoute, OpenRouteAction { route in paths[tab, default: []].append(route) })
-        // Mac: Mezzanine → Settings… (⌘,) opens the page on the tab that's showing.
+        // Mac: Orpheum → Settings… (⌘,) opens the page on the tab that's showing.
         .onChange(of: model.showsSettings) { _, shows in
             guard shows, tab == self.tab else { return }
             model.showsSettings = false

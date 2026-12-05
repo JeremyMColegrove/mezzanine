@@ -108,10 +108,40 @@ private struct PillBody: View {
     }
 
     var body: some View {
+        #if os(tvOS)
+        tvBody
+        #else
+        standardBody
+        #endif
+    }
+
+    /// Apple TV: the native lift. The focused tab is solid white with dark text, raised and
+    /// shadowed; the selected tab, unfocused, is a lighter translucent pill, as in the system's
+    /// tab bar (owner, 2026-12-04: glass on the bar's glass didn't show focus).
+    private var tvBody: some View {
+        configuration.label
+            .font(.system(size: metrics.headlineSize, weight: .semibold))
+            .foregroundStyle(isFocused ? Palette.onPrimary : selected ? Palette.text : Palette.text.opacity(0.9))
+            .padding(.horizontal, metrics.headlineSize * 0.65)
+            .padding(.vertical, metrics.headlineSize * 0.3)
+            .background {
+                if isFocused {
+                    Capsule().fill(Palette.primaryFill)
+                } else if selected {
+                    Capsule().fill(Palette.text.opacity(0.28))
+                }
+            }
+            .scaleEffect(isFocused ? 1.1 : 1)
+            .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 16, y: 8)
+            .animation(Motion.focus, value: isFocused)
+            .animation(Motion.focus, value: selected)
+            .contentShape(Capsule())
+    }
+
+    private var standardBody: some View {
         configuration.label
             .font(.system(size: metrics.headlineSize, weight: .semibold))
             .foregroundStyle(selected ? Palette.onPrimary : highlighted ? Palette.text : Palette.text.opacity(0.9))
-            // TV: slimmer pills, so the bar doesn't look cramped.
             .padding(.horizontal, metrics.headlineSize * (metrics.layout == .tv ? 0.65 : 0.8))
             .padding(.vertical, metrics.headlineSize * (metrics.layout == .tv ? 0.3 : 0.38))
             .modifier(PillGlass(highlighted: highlighted))
@@ -127,7 +157,6 @@ private struct PillBody: View {
                         .padding(selected ? -(metrics.focusRingWidth + 3) : 0)
                 }
             }
-            .scaleEffect(isFocused && metrics.layout == .tv ? 1.05 : 1)
             .animation(Motion.focus, value: isFocused)
             .animation(Motion.focus, value: highlighted)
             .contentShape(Capsule())
@@ -209,7 +238,7 @@ public struct LogoMark: View {
             .clipShape(shape)
             // A hairline edge so the dark icon still reads against the app's dark background.
             .overlay(shape.strokeBorder(.white.opacity(0.1), lineWidth: max(0.5, size / 160)))
-            .accessibilityLabel("Mezzanine")
+            .accessibilityLabel("Orpheum")
     }
 }
 
@@ -225,7 +254,7 @@ public struct Wordmark: View {
     public var body: some View {
         HStack(spacing: size * 0.28) {
             LogoMark(size: size).accessibilityHidden(true)
-            Text("Mezzanine")
+            Text("Orpheum")
                 .font(.system(size: size * 0.92, weight: .heavy))
                 .tracking(-size * 0.025)
                 .foregroundStyle(Palette.text)

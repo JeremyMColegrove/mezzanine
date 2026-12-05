@@ -1,7 +1,7 @@
 // Settings shared by every target. Per-developer values (team, bundle prefix) go in
 // Config/Local.xcconfig, which is git-ignored. Copy Local.xcconfig.example to start.
 
-BUNDLE_ID_PREFIX = app.mezzanine
+BUNDLE_ID_PREFIX = app.orpheum
 
 // Without a team, macOS builds are ad-hoc signed ("Sign to Run Locally").
 CODE_SIGN_STYLE = Automatic

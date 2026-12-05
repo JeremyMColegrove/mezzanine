@@ -1,4 +1,4 @@
-# Mezzanine
+# Orpheum
 
 A native Plex client for Apple TV, Mac and iPhone, for movies, TV and music.
 
@@ -6,7 +6,7 @@ A native Plex client for Apple TV, Mac and iPhone, for movies, TV and music.
 
 People are using AI to build Photoshop clones overnight. Meanwhile, if you're a video enthusiast with a
 library you've carefully built, you still have two choices for quality playback: Plex or Infuse.
-Mezzanine is a third option. It's for anyone with Apple devices and a Plex server who wants a premium,
+Orpheum is a third option. It's for anyone with Apple devices and a Plex server who wants a premium,
 high-quality experience without compromise. Plex is first; more servers are coming.
 
 ## What makes it good
@@ -40,7 +40,7 @@ through.
 Requires Xcode 27 with the tvOS platform, plus `brew install xcodegen ffmpeg`.
 
 ```sh
-xcodegen generate              # creates Mezzanine.xcodeproj from project.yml
+xcodegen generate              # creates Orpheum.xcodeproj from project.yml
 ./scripts/make-fixtures.sh     # test media into Fixtures/media (git-ignored)
 ./scripts/test.sh              # builds every package for macOS/tvOS/iOS and runs all tests
 ```
@@ -59,14 +59,14 @@ a new package next to `PlexKit`.
 
 ## About me
 
-I'm a full-time software engineer. I built Mezzanine with Claude as a pair programmer: I set the
+I'm a full-time software engineer. I built Orpheum with Claude as a pair programmer: I set the
 direction, made the product and design calls, reviewed every change, and tested the results on my own
 Apple TV, Mac and iPhone. It's the app I wanted for my own library.
 
 ## License
 
-Mezzanine's own code is licensed under the [Apache License 2.0](LICENSE). Third-party libraries keep
+Orpheum's own code is licensed under the [Apache License 2.0](LICENSE). Third-party libraries keep
 their own licences (several are LGPL); see [`docs/licenses.md`](docs/licenses.md).
 
-The Mezzanine name and icon are not covered by that licence: builds you distribute yourself must use a
+The Orpheum name and icon are not covered by that licence: builds you distribute yourself must use a
 different name and icon.

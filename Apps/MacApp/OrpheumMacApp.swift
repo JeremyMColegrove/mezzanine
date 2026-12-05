@@ -3,10 +3,10 @@ import AppKit
 import AppUI
 import SwiftUI
 
-/// The Mac app: one window of the shared screens (AppUI), Sync Now, and in the Mezzanine menu
+/// The Mac app: one window of the shared screens (AppUI), Sync Now, and in the Orpheum menu
 /// Settings… (⌘,), which opens the in-app Settings page, Switch User… and Sign Out. Everything else is shared with tvOS and iOS.
 @main
-struct MezzanineMacApp: App {
+struct OrpheumMacApp: App {
     @State private var model = AppModel.live(
         deviceName: Host.current().localizedName ?? "Mac",
         version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"

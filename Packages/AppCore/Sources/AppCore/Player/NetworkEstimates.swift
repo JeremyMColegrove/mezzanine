@@ -30,7 +30,7 @@ final class NetworkEstimates {
             let signature = Self.signature(of: path)
             Task { @MainActor in self?.pathChanged(to: signature) }
         }
-        monitor.start(queue: DispatchQueue(label: "app.mezzanine.network-path"))
+        monitor.start(queue: DispatchQueue(label: "app.orpheum.network-path"))
         self.monitor = monitor
     }
 

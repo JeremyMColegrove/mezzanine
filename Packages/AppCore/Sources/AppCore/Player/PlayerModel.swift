@@ -439,7 +439,7 @@ public final class PlayerModel: Identifiable {
         case PlaybackSession.SessionError.playback(.network):
             return AlertContent(title: "Playback Stopped", message: "The connection to the server was lost.", retryTitle: "Try Again")
         case PlaybackSession.SessionError.playback:
-            return AlertContent(title: "Can't Play This File", message: "None of Mezzanine's players could open this file.")
+            return AlertContent(title: "Can't Play This File", message: "None of Orpheum's players could open this file.")
         default:
             return .forError(error, serverName: serverName)
         }

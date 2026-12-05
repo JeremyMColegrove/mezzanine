@@ -51,7 +51,7 @@ def fresh_catalog(app: str) -> Path:
 
 def ios():
     iconset = fresh_catalog("iOSApp") / "AppIcon.appiconset"
-    render(SRC / "Mezzanine-iOS-1024.svg", iconset / "AppIcon-1024.png", 1024, 1024, opaque=True)
+    render(SRC / "Orpheum-iOS-1024.svg", iconset / "AppIcon-1024.png", 1024, 1024, opaque=True)
     write_json(iconset / "Contents.json", {
         "images": [{"filename": "AppIcon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
         "info": INFO,
@@ -61,7 +61,7 @@ def ios():
 # ---------- macOS: the same art inside Apple's rounded-square grid (824 of 1024, with a soft shadow) ----------
 
 def mac_svg() -> Path:
-    art = (SRC / "Mezzanine-iOS-1024.svg").read_text()
+    art = (SRC / "Orpheum-iOS-1024.svg").read_text()
     # Nest the iOS artwork in the macOS icon grid. The inner <svg> keeps its own viewBox and ids.
     inner = re.sub(r'<svg ', '<svg x="100" y="100" width="824" height="824" ', art, count=1)
     wrapped = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
@@ -73,7 +73,7 @@ def mac_svg() -> Path:
 <g clip-path="url(#mac-shape)">{inner}</g>
 <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
 </svg>'''
-    out = BUILD / "Mezzanine-macOS-1024.svg"
+    out = BUILD / "Orpheum-macOS-1024.svg"
     out.write_text(wrapped)
     return out
 
@@ -91,11 +91,11 @@ def mac():
     write_json(iconset / "Contents.json", {"images": images, "info": INFO})
 
 
-# ---------- tvOS: layered parallax icons plus Top Shelf images ----------
+# ---------- tvOS: the flat icon (as the two layers tvOS requires) plus Top Shelf images ----------
 
 def top_shelf_svg(width: int, height: int) -> Path:
     """The tvOS artwork re-framed for a wide banner: background widened, reel kept centred."""
-    art = (SRC / "Mezzanine-tvOS-1280x768.svg").read_text()
+    art = (SRC / "Orpheum-tvOS-1280x768.svg").read_text()
     view_h = 960 * 1.25  # pull back a little so the reel sits comfortably in the shorter banner
     view_w = view_h * width / height
     art = re.sub(r'width="\d+" height="\d+" viewBox="[^"]+"',
@@ -106,12 +106,21 @@ def top_shelf_svg(width: int, height: int) -> Path:
                       f'<rect x="{-view_w:.0f}" y="{-view_h:.0f}" width="{2 * view_w:.0f}" height="{2 * view_h:.0f}"')
     # The icon's film strip stops just past the icon's edge; carry it on off the side of the banner.
     art = art.replace("C 360 470, 620 430, 900 330", "C 360 470, 620 430, 900 330 S 1700 170, 2600 250")
-    out = BUILD / f"Mezzanine-TopShelf-{width}x{height}.svg"
+    out = BUILD / f"Orpheum-TopShelf-{width}x{height}.svg"
     out.write_text(art)
     return out
 
 
-LAYERS = ("Front", "Middle", "Back")  # listed front to back, as Xcode expects
+# tvOS requires a layered icon (two to five layers). Orpheum's icon is flat (owner, 2026-12-04: no
+# layers or 3D effect): the whole artwork is the back layer and the front layer is fully transparent,
+# so nothing separates when the icon is focused; the system only lifts and tilts it as one card.
+LAYERS = ("Front", "Back")  # listed front to back, as Xcode expects
+
+
+def transparent_svg(w: int, h: int) -> Path:
+    out = BUILD / f"transparent-{w}x{h}.svg"
+    out.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"></svg>')
+    return out
 
 
 def image_stack(stack: Path, base: int, scales):
@@ -124,9 +133,11 @@ def image_stack(stack: Path, base: int, scales):
         images = []
         for scale in scales:
             name = f"{layer}@{scale}x.png"
-            # The back layer must be opaque; the front layers keep their transparency.
-            render(SRC / f"Mezzanine-tvOS-{layer}-1280x768.svg", imageset / name, w * scale, h * scale,
-                   opaque=(layer == "Back"))
+            if layer == "Back":
+                # The back layer must be opaque: the flat artwork.
+                render(SRC / "Orpheum-tvOS-1280x768.svg", imageset / name, w * scale, h * scale, opaque=True)
+            else:
+                render(transparent_svg(w * scale, h * scale), imageset / name, w * scale, h * scale)
             images.append({"filename": name, "idiom": "tv", "scale": f"{scale}x"})
         write_json(imageset / "Contents.json", {"images": images, "info": INFO})
 
@@ -168,7 +179,7 @@ def in_app_logo():
     images = []
     for scale in (1, 2, 3):
         name = f"LogoMark@{scale}x.png"
-        render(SRC / "Mezzanine-iOS-1024.svg", imageset / name, 160 * scale, 160 * scale, opaque=True)
+        render(SRC / "Orpheum-iOS-1024.svg", imageset / name, 160 * scale, 160 * scale, opaque=True)
         images.append({"filename": name, "idiom": "universal", "scale": f"{scale}x"})
     write_json(imageset / "Contents.json", {"images": images, "info": INFO})
 

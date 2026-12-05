@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <!-- The privacy manifest of all three apps (Mac, Apple TV, iPhone): project.yml adds this one file
-     to each app target. Mezzanine has no backend and no analytics: nothing is collected or tracked.
+     to each app target. Orpheum has no backend and no analytics: nothing is collected or tracked.
      Plex traffic goes to the user's own account and servers.
 
      Required-reason APIs, checked against the Release binaries' symbols (nm -u) on 2026-12-02:

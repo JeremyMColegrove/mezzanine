@@ -28,7 +28,7 @@ final class VideoFeed: @unchecked Sendable {   // Mutable state is confined to `
     /// Below the main thread's priority (`userInteractive`): the feeds work ahead of the clock, so
     /// they can wait a moment, and on Apple TV they must never take the CPU from focus moves and
     /// menu animations. Same for the audio feed and libass.
-    private let queue = DispatchQueue(label: "app.mezzanine.native.video-feed", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.orpheum.native.video-feed", qos: .userInitiated)
     private let queues: SampleQueues
     private let events: PipelineEvents
     private let clock: NativePipeline.Clock?
@@ -209,7 +209,7 @@ struct FrameLead {
 /// or compressed for the system).
 final class AudioFeed: @unchecked Sendable {   // The renderer is only fed on `queue`.
     let renderer: AVSampleBufferAudioRenderer
-    private let queue = DispatchQueue(label: "app.mezzanine.native.audio-feed", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.orpheum.native.audio-feed", qos: .userInitiated)
     private let queues: SampleQueues
     private let events: PipelineEvents
 

@@ -22,7 +22,7 @@ public final class AppModel {
     public var alert: AlertContent?
     /// The household-user picker is showing (Account → Switch User…).
     public var showsUserSwitcher = false
-    /// Set to open the Settings page (Mac: Mezzanine → Settings…, ⌘,); the shell pushes it and clears this.
+    /// Set to open the Settings page (Mac: Orpheum → Settings…, ⌘,); the shell pushes it and clears this.
     public var showsSettings = false
     /// Set to go to Search with its field focused (Mac: View → Search, ⌘F); the shell clears this.
     public var showsSearch = false
@@ -30,7 +30,7 @@ public final class AppModel {
     /// it is showing and sets this back to nil; until then (signing in, first sync) it waits.
     public var pendingLink: AppLink?
 
-    /// Handles a `mezzanine://` URL; false for anything else.
+    /// Handles a `orpheum://` URL; false for anything else.
     @discardableResult
     public func open(_ url: URL) -> Bool {
         guard let link = AppLink(url: url) else {
@@ -225,7 +225,7 @@ public final class AppModel {
             try accounts.save(switched)
         } catch {
             alert = AlertContent(title: "Keychain Problem",
-                                 message: "Switched user, but couldn't save it to the Keychain. Mezzanine will open as the previous user next time.")
+                                 message: "Switched user, but couldn't save it to the Keychain. Orpheum will open as the previous user next time.")
         }
         exportDeveloperSession(switched)
         phase = .signedIn(switched.account)

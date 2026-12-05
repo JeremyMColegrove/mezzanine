@@ -185,10 +185,15 @@ public final class HomeModel {
     }
 
     /// Unwatched titles with a backdrop, those with a title logo first; never one already in Continue Watching.
+    /// When that leaves none (a small library whose new titles are all started or watched), any of
+    /// them with a backdrop: Home without its hero looks broken.
     static func pickFeatured(from candidates: [MediaItem], excluding: Set<ItemID>) -> [MediaItem] {
-        let usable = candidates.filter { item in
-            item.backdrop != nil && !excluding.contains(item.id) && !ItemText.isWatched(item)
-        }
+        let withBackdrop = candidates.filter { $0.backdrop != nil }
+        let fresh = withBackdrop.filter { !excluding.contains($0.id) && !ItemText.isWatched($0) }
+        return rankFeatured(fresh.isEmpty ? withBackdrop : fresh)
+    }
+
+    private static func rankFeatured(_ usable: [MediaItem]) -> [MediaItem] {
         let withLogo = usable.filter { $0.logo != nil }
         let withoutLogo = usable.filter { $0.logo == nil }
         // Interleave movies and shows (they arrive grouped), keeping each list's order.

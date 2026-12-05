@@ -156,7 +156,7 @@
       "id": "libdovi", "name": "dolby_vision (libdovi)", "version": "3.3.2",
       "license": "MIT",
       "copyright": "Copyright © 2026 quietvoid",
-      "usedFor": "Dolby Vision metadata in the mpv engine. Mezzanine's profile 7 to 8.1 conversion is a Swift port of its code.",
+      "usedFor": "Dolby Vision metadata in the mpv engine. Orpheum's profile 7 to 8.1 conversion is a Swift port of its code.",
       "homepage": "https://github.com/quietvoid/dovi_tool",
       "licenseFiles": ["libdovi.txt"]
     },

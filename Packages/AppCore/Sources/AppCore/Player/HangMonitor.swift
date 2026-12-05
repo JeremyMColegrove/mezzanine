@@ -13,7 +13,7 @@ final class HangMonitor: @unchecked Sendable {   // `pendingSince` and `timer` a
     static let shared = HangMonitor()
 
     static let threshold: Duration = .milliseconds(150)
-    private let queue = DispatchQueue(label: "app.mezzanine.hang-monitor", qos: .utility)
+    private let queue = DispatchQueue(label: "app.orpheum.hang-monitor", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var pendingSince: ContinuousClock.Instant?
     private var reportedLong = false

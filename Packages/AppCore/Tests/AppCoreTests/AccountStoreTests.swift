@@ -35,7 +35,7 @@ import Testing
 
     /// Exercises the real Keychain with a throwaway service name.
     @Test func keychainRoundTrip() throws {
-        let store = KeychainStore(service: "app.mezzanine.tests.\(UUID().uuidString)")
+        let store = KeychainStore(service: "app.orpheum.tests.\(UUID().uuidString)")
         defer { try? store.set(nil, for: "k") }
         #expect(try store.string(for: "k") == nil)
         try store.set("one", for: "k")

@@ -10,7 +10,7 @@ import Testing
         let request = PlexAccountAPI.Endpoint.pin(base, id: 1).urlRequest(client: PlexFixtures.client)
         let headers = request.allHTTPHeaderFields ?? [:]
         #expect(headers["Accept"] == "application/json")
-        #expect(headers["X-Plex-Product"] == "Mezzanine")
+        #expect(headers["X-Plex-Product"] == "Orpheum")
         #expect(headers["X-Plex-Version"] == "1.2.3")
         #expect(headers["X-Plex-Client-Identifier"] == "test-client-id")
         #expect(headers["X-Plex-Platform"] == "macOS")

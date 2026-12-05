@@ -105,7 +105,12 @@ private struct MusicHero: View {
             }
             .padding(.horizontal, metrics.screenMargin)
             .padding(.bottom, metrics.rowSpacing * 0.5)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tallest = max(tallest, $0) }
+            // Measured at its own height, and written only when it grows: `tallest` sets the
+            // hero's minHeight, so measuring the offered space loops (as Home's hero did, 2026-12-04).
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { height in
+                if height > tallest + 0.5 { tallest = height }
+            }
             // A fixed distance from the top, as on album and playlist pages (owner, 2026-12-01).
             // iPhone: below the status bar, as the album page's header (owner, 2026-12-02: the
             // cover sat under the Dynamic Island when it outgrew a share of the screen).

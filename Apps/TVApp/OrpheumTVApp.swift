@@ -3,9 +3,10 @@ import AppUI
 import SwiftUI
 import UIKit
 
-/// The iPhone app: the shared screens (AppUI) with a bottom tab bar.
+/// The Apple TV app: the shared screens (AppUI), plus the Top Shelf's links (`orpheum://`,
+/// from the TVTopShelf extension).
 @main
-struct MezzanineiOSApp: App {
+struct OrpheumTVApp: App {
     @State private var model = AppModel.live(
         deviceName: UIDevice.current.name,
         version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -16,6 +17,7 @@ struct MezzanineiOSApp: App {
             AppRoot()
                 .environment(model)
                 .task { await model.start() }
+                .onOpenURL { model.open($0) }
         }
     }
 }

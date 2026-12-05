@@ -22,7 +22,7 @@ public actor ImagePipeline {
         var waiters: Int
     }
     private var inFlight: [String: Load] = [:]
-    private static let logger = Logger(subsystem: "app.mezzanine", category: "DesignSystem.Images")
+    private static let logger = Logger(subsystem: "app.orpheum", category: "DesignSystem.Images")
 
     public init(diskCapacity: Int = 512 * 1024 * 1024, memoryCostLimit: Int = 256 * 1024 * 1024) {
         let configuration = URLSessionConfiguration.default

@@ -126,7 +126,7 @@ records `server/playlists.json`, `server/playlist-items.json`), and the whole li
 `PLEX_TEST_MUTATIONS=1 swift test --package-path Packages/PlexKit --filter PlexPlaylistMutationIntegrationTests`
 (throwaway playlists, deleted afterwards). PlexKit sends `uri` with `:`, `/` and `,` unencoded;
 Plex reads it the same as fully encoded (verified by the lifecycle test). Every write went to
-throwaway playlists ("Mezzanine probe — delete me"), which were deleted afterwards; the owner's own
+throwaway playlists ("Orpheum probe — delete me"), which were deleted afterwards; the owner's own
 playlists were only read. `{mid}` is the server's `machineIdentifier`. Full CRUD works with the
 owner's token. Item URIs always have the form
 `server://{mid}/com.plexapp.plugins.library/library/metadata/{ratingKey}[,{ratingKey}…]`.

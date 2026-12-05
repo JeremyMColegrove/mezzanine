@@ -62,7 +62,7 @@ if [[ -z "${SKIP_APPS:-}" && -z "${ONLY:-}" ]]; then
   step "xcodegen generate"                bash -c "cd '$ROOT' && xcodegen generate --quiet"
   for spec in "MacApp|generic/platform=macOS" "TVApp|generic/platform=tvOS Simulator" "iOSApp|generic/platform=iOS Simulator"; do
     scheme="${spec%%|*}"; dest="${spec#*|}"
-    step "$scheme: build ($dest)" bash -c "cd '$ROOT' && xcodebuild build -project Mezzanine.xcodeproj \
+    step "$scheme: build ($dest)" bash -c "cd '$ROOT' && xcodebuild build -project Orpheum.xcodeproj \
       -scheme '$scheme' -destination '$dest' -derivedDataPath '$DERIVED/apps' -quiet CODE_SIGNING_ALLOWED=NO"
   done
 fi

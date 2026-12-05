@@ -39,6 +39,21 @@ import Testing
         #expect(home.featured.map(\.id.key) == ["newest", "old", "new"])
     }
 
+    @Test func featuredFallsBackWhenEveryNewTitleIsStarted() async throws {
+        let store = try LibraryStore.inMemory()
+        let library = Library(id: "1", serverID: "s", title: "Movies", type: .movie, updatedAt: nil)
+        try await store.saveLibraries([library], serverID: "s")
+        try await store.upsert([
+            Self.movie("startedA", added: 20, logo: true, resume: 600, played: 50),
+            Self.movie("startedB", added: 30, resume: 600, played: 60),
+            Self.movie("bare", added: 35, backdrop: false),
+        ], in: library)
+        let home = HomeModel(store: store, now: { Date(timeIntervalSince1970: 100) })
+        await home.reload()
+        // Nothing fresh to feature: the started titles hold the hero rather than leave it empty.
+        #expect(home.featured.map(\.id.key) == ["startedA", "startedB"])
+    }
+
     @Test func ratingsReadTheWayProvidersWriteThem() {
         var item = MediaItem(id: ItemID(serverID: "s", key: "1"), type: .movie, title: "T")
         item.ratings = [

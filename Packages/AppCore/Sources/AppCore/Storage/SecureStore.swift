@@ -16,7 +16,7 @@ public struct SecureStoreError: Error, Equatable {
 public struct KeychainStore: SecureStore {
     let service: String
 
-    public init(service: String = "app.mezzanine") {
+    public init(service: String = "app.orpheum") {
         self.service = service
     }
 

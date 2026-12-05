@@ -8,7 +8,7 @@ import Testing
 /// Comes from, in order:
 /// 1. `PLEX_TEST_TOKEN` (and optional `PLEX_TEST_URL`, `PLEX_CLIENT_ID`) in the environment;
 /// 2. the session the Debug Mac app writes after you sign in:
-///    `~/Library/Application Support/MezzanineDev/session.json` (see AppCore/DeveloperSession.swift).
+///    `~/Library/Application Support/OrpheumDev/session.json` (see AppCore/DeveloperSession.swift).
 struct LiveSession: Sendable {
     let token: String
     let clientIdentifier: String
@@ -21,7 +21,7 @@ struct LiveSession: Sendable {
     static var sessionFile: URL? {
         #if os(macOS)
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/MezzanineDev/session.json")
+            .appendingPathComponent("Library/Application Support/OrpheumDev/session.json")
         #else
         nil
         #endif
@@ -31,7 +31,7 @@ struct LiveSession: Sendable {
         let environment = ProcessInfo.processInfo.environment
         let serverURL = environment["PLEX_TEST_URL"].flatMap { $0.isEmpty ? nil : URL(string: $0) }
         if let token = environment["PLEX_TEST_TOKEN"], !token.isEmpty {
-            return LiveSession(token: token, clientIdentifier: environment["PLEX_CLIENT_ID"] ?? "mezzanine-integration-tests", serverURL: serverURL)
+            return LiveSession(token: token, clientIdentifier: environment["PLEX_CLIENT_ID"] ?? "orpheum-integration-tests", serverURL: serverURL)
         }
         guard let sessionFile, let data = try? Data(contentsOf: sessionFile),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -43,7 +43,7 @@ struct LiveSession: Sendable {
 
     var client: ClientInfo {
         ClientInfo(version: "0.1.0-tests", clientIdentifier: clientIdentifier, platform: "macOS",
-                       platformVersion: "15.0", device: "Mac", deviceName: "Mezzanine Integration Tests")
+                       platformVersion: "15.0", device: "Mac", deviceName: "Orpheum Integration Tests")
     }
 
     /// `RECORD=1` saves scrubbed responses into Fixtures/plex.
