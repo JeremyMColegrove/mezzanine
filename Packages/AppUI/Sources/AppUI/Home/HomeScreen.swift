@@ -102,12 +102,11 @@ private struct HeroCarousel: View {
                          ambient: item.ambientColors?.swiftUIColors, leadingFade: metrics.layout != .compact)
                 .id(item.id)
                 .transition(.opacity)
-            VStack(alignment: metrics.layout == .compact ? .center : .leading, spacing: metrics.bodySize * 0.7) {
+            VStack(alignment: .leading, spacing: metrics.bodySize * 0.7) {
                 TitleLogo(title: item.title,
                           logoURL: library.imageURL(item.logo, serverID: item.id.serverID, width: metrics.pixels(800), height: metrics.pixels(300)),
                           maxHeight: metrics.layout == .tv ? 200 : metrics.layout == .regular ? 120 : 90)
-                    .frame(maxWidth: metrics.layout == .compact ? 300 : metrics.heroTextWidth * 0.8,
-                           alignment: metrics.layout == .compact ? .center : .leading)
+                    .frame(maxWidth: metrics.layout == .compact ? 300 : metrics.heroTextWidth * 0.8, alignment: .leading)
                 MetadataLine(ItemText.metadataLine(item) + [ItemText.genres(item)].compactMap(\.self),
                              badges: ItemText.titleBadges(item))
                 if metrics.layout != .compact, let summary = item.summary, !summary.isEmpty {
@@ -146,7 +145,7 @@ private struct HeroCarousel: View {
             // of the screen (owner, 2026-12-01). iPhone: never under the top bar; the hero is a
             // share of the screen.
             .padding(.top, pageTopInset + (metrics.layout == .compact ? 0 : metrics.pageHeaderTop))
-            .frame(maxWidth: .infinity, alignment: metrics.layout == .compact ? .center : .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: metrics.layout == .compact ? height : pageTopInset + metrics.pageHeaderTop + tallest)
         .frame(maxWidth: .infinity)
